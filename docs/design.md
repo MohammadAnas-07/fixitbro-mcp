@@ -73,11 +73,12 @@ Shortcuts: `j/k` move in feed, `Enter` open, `f` fix, `u` undo, `r` re-scan, `?`
 - Touch targets at least 44x44 px.
 
 ## 10. Motion
+- All transitions 250 ms or less.
 - Only `transform` and `opacity`. No layout animation.
 - Entering: scale from 0.97 + fade, 150-200 ms, ease-out. Exiting: shorter, ease-in.
 - Dropdowns and popovers: 200 ms or less, start at 0.95.
 - Press feedback on buttons: scale 0.97.
-- Invalid field: short horizontal shake, 300 ms.
+- Invalid field: short horizontal shake, 250 ms.
 - New feed rows: stagger 30-40 ms, cap at 8 rows.
 - Detail panel slides from the right; going back slides to the right.
 - Expand/collapse: `grid-template-rows 0fr -> 1fr`.
@@ -98,7 +99,7 @@ Shortcuts: `j/k` move in feed, `Enter` open, `f` fix, `u` undo, `r` re-scan, `?`
 - Von Restorff: Fix all button is the only filled accent button.
 - Zeigarnik: scan and fix progress bar, "3 of 8 fixed" checklist.
 - Progressive disclosure: feed shows title and severity; detail panel shows evidence and diff.
-- Hick's law: max 3 actions per issue (Fix, Dry run, Ignore).
+- Hick's law: max 3 primary actions per issue (Fix, Dry run, Ignore); Undo and Copy for AI go in a menu.
 - Fitts's law: large Fix button at the bottom of the detail panel, near the thumb on mobile.
 - Proximity and common region: evidence, diff and actions grouped in cards.
 - Recognition over recall: command palette lists every action by name.

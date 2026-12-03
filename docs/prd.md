@@ -87,5 +87,5 @@ Critical (leaked key, exposed `.env`), High (5xx, CORS wrong, auth broken), Medi
 - No telemetry, no outbound network calls except to the local target (and the package manager audit when the user runs it).
 
 ## 9. Open questions
-- SQLite vs JSON for local storage (see `database.md`); decide in chunk 1.
+- Decided in chunk 1: storage is JSON files in `.fixitbro/` (see `database.md`).
 - Which dev servers get first-class log capture (spawn vs attach to existing process).

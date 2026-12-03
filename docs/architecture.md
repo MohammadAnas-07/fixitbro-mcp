@@ -55,7 +55,7 @@ FixItBro is one local Node process. It drives a Chromium browser against a local
 | Fixer | core | Build a patch for an issue, back up the file, apply or dry-run, undo. |
 | Verifier | core | Re-run the scanner(s) that produced an issue; set `verified` or `failed`. |
 | Event bus | core | In-process typed emitter: `issue.found`, `issue.updated`, `fix.started`, `fix.done`, `scan.progress`, `run.done`. |
-| Store | core | Persist runs, issues and fixes in `.fixitbro/` (see `database.md`). |
+| Store | core | Persist runs, issues and fixes as JSON files in `.fixitbro/` (atomic writes; see `database.md`). |
 | Types and config | shared | zod schemas, inferred TS types, config loader (env + file). |
 | MCP server | mcp-server | Register tools, validate input with zod, call core, return redacted output. |
 | Dashboard server | mcp-server | Small HTTP server: static UI, REST for actions, SSE for live events. |
@@ -83,7 +83,7 @@ FixItBro is one local Node process. It drives a Chromium browser against a local
 - **File access:** `read_file_and_fix` resolves the real path (`fs.realpath`) and requires it to stay inside `PROJECT_ROOT`. Blocks `..`, absolute paths outside root, and symlinks that point outside. Blocks `.git/`, `node_modules/` and `.fixitbro/` writes.
 - **Redaction:** secrets are masked (keep a short prefix/suffix) before they reach logs, the store, the UI or MCP output.
 - **Fixes:** every write makes a backup in `.fixitbro/backups/`, supports dry-run (diff only) and undo. No fix runs shell commands.
-- **No telemetry.** No network calls except to the localhost target. Dependency audit runs only when the user asks.
+- **No telemetry.** No network calls except to the localhost target. One opt-in exception: the dependency audit queries the npm registry, and only when the user asks.
 - **Least output:** MCP tools return summaries with limits (e.g. last 100 log lines) to keep payloads small.
 
 ## 7. Error handling

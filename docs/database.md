@@ -1,24 +1,28 @@
-# database.md
+# database.md (local store)
 
 ## 1. Approach
 No server database. All data is local, per project, in `PROJECT_ROOT/.fixitbro/` (gitignored).
-- Default: SQLite file `.fixitbro/fixitbro.db` (one file, transactions, easy queries).
-- Fallback: JSON files (`runs.json`, `issues.json`, `fixes.json`) if SQLite cannot load.
-- Final choice is made in chunk 1; the schema below applies to both.
+- Storage is plain JSON files (decided in chunk 1). No SQLite, no native modules.
+- One file per record kind: `runs.json`, `issues.json`, `fixes.json`.
+- Writes are atomic: write a temp file in the same folder, then rename over the old one.
+- Writes are serialized per file inside the process (one writer at a time).
 
 ```
 .fixitbro/
-  fixitbro.db        # or *.json fallback
+  runs.json
+  issues.json
+  fixes.json
   backups/<fix_id>/  # original files before each fix
   logs/              # FixItBro's own logs (redacted)
 ```
 
-## 2. Tables
+## 2. Records
+Field names are stored as written below (snake_case). zod schemas in `packages/shared` match them 1:1.
 
 ### run
 | Field | Type | Notes |
 |---|---|---|
-| id | uuid | primary key |
+| id | uuid | unique |
 | target_url | text | localhost only |
 | started_at | timestamp (ISO 8601) | |
 | finished_at | timestamp, nullable | null while running |
@@ -28,8 +32,8 @@ No server database. All data is local, per project, in `PROJECT_ROOT/.fixitbro/`
 ### issue
 | Field | Type | Notes |
 |---|---|---|
-| id | uuid | primary key |
-| run_id | uuid | FK -> run.id |
+| id | uuid | unique |
+| run_id | uuid | refers to run.id |
 | fingerprint | text | hash of type + file + line + rule; dedupes across runs |
 | type | enum | `console`, `network`, `server_log`, `secret`, `exposure`, `header`, `seo`, `asset`, `dependency`, `dev_prod` |
 | severity | enum | `critical`, `high`, `medium`, `low` |
@@ -44,8 +48,8 @@ No server database. All data is local, per project, in `PROJECT_ROOT/.fixitbro/`
 ### fix
 | Field | Type | Notes |
 |---|---|---|
-| id | uuid | primary key |
-| issue_id | uuid | FK -> issue.id |
+| id | uuid | unique |
+| issue_id | uuid | refers to issue.id |
 | diff | text | unified diff, redacted |
 | backup_path | text | inside `.fixitbro/backups/` |
 | dry_run | boolean | true = diff only, nothing written |
@@ -53,13 +57,12 @@ No server database. All data is local, per project, in `PROJECT_ROOT/.fixitbro/`
 | created_at | timestamp | |
 | updated_at | timestamp | |
 
-## 3. Indexes
-- `issue(run_id)`, `issue(fingerprint)`, `issue(status, severity)`
-- `fix(issue_id)`
+## 3. Lookups
+- No indexes. Data is small (last 20 runs); core filters in memory by `run_id`, `fingerprint`, `status`, `severity` and `issue_id`.
 
 ## 4. Rules
 - Every write goes through zod schemas from `packages/shared`.
-- `evidence_redacted` and `diff` pass the redactor before insert. A test asserts no planted fake secret ever appears in the DB.
+- `evidence_redacted` and `diff` pass the redactor before they are saved. A test asserts no planted fake secret ever appears in the store files.
 - Status changes only via core functions that also emit bus events.
 - `fixed` / `verified` only after `check_if_fixed` passes.
 
