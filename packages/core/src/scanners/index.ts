@@ -1,0 +1,85 @@
+import type { Logger } from '@fixitbro/shared';
+import type { IssueDraft } from '../issues/build.js';
+import { assetsScanner } from './assets.js';
+import { browserSecretsScanner } from './browserSecrets.js';
+import type { ScanContext, Scanner, ScannerName } from './context.js';
+import { dependenciesScanner } from './dependencies.js';
+import { exposureScanner } from './exposure.js';
+import { headersScanner } from './headers.js';
+import { prodRiskScanner } from './prodRisk.js';
+import { projectSecretsScanner } from './projectSecrets.js';
+import { seoScanner } from './seo.js';
+
+export const SCANNERS: Record<ScannerName, Scanner> = {
+  browser_secrets: browserSecretsScanner,
+  project_secrets: projectSecretsScanner,
+  exposure: exposureScanner,
+  headers: headersScanner,
+  seo: seoScanner,
+  assets: assetsScanner,
+  dependencies: dependenciesScanner,
+  prod_risk: prodRiskScanner,
+};
+
+export type ScanGroup = 'security' | 'seo' | 'assets' | 'dependencies' | 'full';
+
+const SECURITY: ScannerName[] = [
+  'browser_secrets',
+  'project_secrets',
+  'exposure',
+  'headers',
+  'prod_risk',
+];
+
+/** Scanners per tool. `full` adds dependencies only when the network audit is opted in. */
+export function scannersFor(group: ScanGroup, networkAudit: boolean): ScannerName[] {
+  switch (group) {
+    case 'security':
+      return SECURITY;
+    case 'seo':
+      return ['seo'];
+    case 'assets':
+      return ['assets'];
+    case 'dependencies':
+      return ['dependencies'];
+    case 'full':
+      return [...SECURITY, 'seo', 'assets', ...(networkAudit ? (['dependencies'] as const) : [])];
+  }
+}
+
+/**
+ * Runs scanners in parallel on one shared context (one page snapshot, one response cache).
+ * A failing scanner adds a note and does not stop the others.
+ */
+export async function runScanners(
+  names: readonly ScannerName[],
+  ctx: ScanContext,
+  logger: Logger,
+): Promise<IssueDraft[]> {
+  const results = await Promise.all(
+    names.map(async (name) => {
+      try {
+        return await SCANNERS[name].scan(ctx);
+      } catch (error) {
+        logger.warn('scanner failed', { scanner: name, error });
+        ctx.notes.push(
+          `Scanner ${name} failed (${error instanceof Error ? error.message : 'unknown error'}).`,
+        );
+        return [];
+      }
+    }),
+  );
+  return results.flat();
+}
+
+export { AUDIT_SKIPPED, parseAudit, type Advisory } from './dependencies.js';
+export { PROBE_PATHS } from './exposure.js';
+export { LocalFetcher, type FetchFn, type FetchResult } from './fetcher.js';
+export { runCommand } from './runCommand.js';
+export {
+  SEVERITY_RANK,
+  type CommandRunner,
+  type ScanContext,
+  type ScannerName,
+} from './context.js';
+export { PageRecorder, takeSnapshot, type PageSnapshot } from './snapshot.js';
