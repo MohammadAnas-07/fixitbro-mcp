@@ -1,0 +1,26 @@
+import { z } from 'zod';
+import { FixSchema, IssueSchema, LocalTargetUrlSchema, RunSchema } from './schemas.js';
+
+// Event bus payloads (docs/architecture.md §3, §7). Also the SSE wire format.
+
+export const EventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('issue.found'), issue: IssueSchema }),
+  z.object({ type: z.literal('issue.updated'), issue: IssueSchema }),
+  z.object({ type: z.literal('fix.started'), fix: FixSchema }),
+  z.object({ type: z.literal('fix.done'), fix: FixSchema }),
+  z.object({
+    type: z.literal('scan.progress'),
+    run_id: z.uuid(),
+    scanner: z.string().min(1),
+    done: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+  }),
+  z.object({ type: z.literal('run.done'), run: RunSchema }),
+  z.object({
+    type: z.literal('target.offline'),
+    target_url: LocalTargetUrlSchema,
+    reason: z.string(),
+  }),
+]);
+export type FixItBroEvent = z.infer<typeof EventSchema>;
+export type EventType = FixItBroEvent['type'];
