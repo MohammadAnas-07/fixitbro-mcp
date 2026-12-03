@@ -17,6 +17,15 @@ async function open(page: Page, path = '/'): Promise<void> {
 }
 
 async function axe(page: Page, include?: string) {
+  // Let enter animations finish: axe would measure contrast mid-fade.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']);
   const result = await (include === undefined ? builder : builder.include(include)).analyze();
   return result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
@@ -164,7 +173,7 @@ test('404 page links back to Overview', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 });
 
-test('axe: no serious or critical violations on Overview and feed, dark and light', async ({
+test('axe: no serious or critical violations on Overview, feed and detail, dark and light', async ({
   page,
 }) => {
   for (const theme of ['dark', 'light'] as const) {
@@ -175,5 +184,8 @@ test('axe: no serious or critical violations on Overview and feed, dark and ligh
     expect(await axe(page)).toEqual([]);
     await open(page, '/issues');
     expect(await axe(page)).toEqual([]);
+    await page.locator('[data-issue-row]').first().click();
+    await expect(page.getByTestId('detail')).toBeVisible();
+    expect(await axe(page, '[data-testid="detail"]')).toEqual([]);
   }
 });

@@ -71,7 +71,7 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 ## 7. Running
 
 - `pnpm test` (unit + integration; dashboard hooks and reducers run under happy-dom), `pnpm test:e2e`, `pnpm test:security` (scripts added in chunk 1).
-- `pnpm test:e2e` needs `pnpm build` first. It starts FixItBro on a copy of broken-app (`tests/e2e/global-setup.ts`), collects console errors and a fix suggestion like an AI client would, then drives the dashboard. axe runs on Overview, feed and detail panel in dark and light; serious/critical must be zero.
+- `pnpm test:e2e` needs `pnpm build` first. It starts FixItBro on a copy of broken-app (`tests/e2e/global-setup.ts`), collects console errors and a fix suggestion like an AI client would, then drives the dashboard. axe runs on Overview, feed and detail panel in dark and light (after enter animations finish); serious/critical must be zero.
 - Screenshots: `SCREENSHOTS=1 pnpm test:e2e -g screens` rewrites `docs/screens/*.png`.
-- Lighthouse (manual, chunk 4): accessibility, best practices, SEO 100 on the live dashboard; performance 100 desktop and mobile on the same build without COOP (Lighthouse cannot trace across the COOP process swap).
+- Lighthouse (manual, chunk 4), live dashboard on broken-app data: desktop performance, accessibility, best practices, SEO all 100; mobile performance 89 (simulated slow 4G), the rest 100. Measured through a local proxy that drops only COOP (Lighthouse cannot trace the COOP process swap) and blocks the never-ending SSE stream (it stalls Lighthouse's network-idle wait).
 - CI runs all of them on every PR. Coverage report goes to `coverage/` and is summarized in `COVERAGE.md` (chunk 6).
