@@ -24,13 +24,17 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 2: MCP server + 5 core tools
 
-- [ ] stdio MCP server with tool registration and zod input validation
-- [ ] Browser driver (Playwright + CDP), localhost-only guard
-- [ ] Log collector (last 100 lines ring buffer)
-- [ ] `get_console_errors`, `get_network_errors`, `get_server_logs`
-- [ ] `read_file_and_fix` with root guard, backup, dry-run
-- [ ] `check_if_fixed`
-- [ ] Fixture app with console error, 500 route, CORS error
+- [x] stdio MCP server with tool registration and strict zod input validation
+- [x] Browser driver (Playwright launch or CDP attach), localhost-only guard
+- [x] Server logs: spawn `DEV_COMMAND` (500-line ring buffer) or tail `LOG_FILE`
+- [x] JSON store in `.fixitbro/` (atomic, redacted) and typed event bus
+- [x] `get_console_errors`, `get_network_errors`, `get_server_logs`
+- [x] `read_file_and_fix` read-only: root guard, code window, suggested diff (writing in chunk 5)
+- [x] `check_if_fixed` (reload, fingerprint compare, status update)
+- [x] `get_dashboard_url` placeholder (real URL in chunk 4)
+- [x] Fixture app with console TypeError, 500 route, 404 asset, CORS error, server-side error
+- [x] Security tests: traversal, symlink escape, `.env`, size cap, non-local URLs, redaction, strict inputs
+- [x] `pnpm mcp:inspect` and stdio smoke test (`pnpm mcp:smoke`)
 
 ## Chunk 3: scanners
 
@@ -54,6 +58,7 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 5: fixer, fix_all, check_if_fixed, undo
 
+- [ ] `read_file_and_fix` applies the fix: backup, dry-run
 - [ ] Fix generators per issue type
 - [ ] `fix_all` in severity order, then verify each
 - [ ] Undo from backup (tool + dashboard button)

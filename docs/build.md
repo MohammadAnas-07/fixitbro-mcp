@@ -1,11 +1,11 @@
 # build.md
 
-Commands below are the target set; they are wired up in chunk 1.
+Commands below are the target set; most are wired up (chunks 1-2).
 
 ## 1. Requirements
 
 - Node 22+, pnpm 9+ (`corepack enable`)
-- Chromium for Playwright: `pnpm exec playwright install chromium`
+- Chromium for Playwright: `pnpm exec playwright install chromium` (browsers are never committed; CI installs them the same way)
 
 ## 2. Install
 
@@ -18,16 +18,18 @@ cp .env.example .env   # then edit values
 
 ## 3. Develop
 
-| Command              | What it does                              |
-| -------------------- | ----------------------------------------- |
-| `pnpm dev`           | MCP server + dashboard in watch mode      |
-| `pnpm build`         | Build all packages and the dashboard      |
-| `pnpm test`          | Unit + integration tests                  |
-| `pnpm test:e2e`      | Dashboard e2e (Playwright)                |
-| `pnpm test:security` | Security tests against localhost fixtures |
-| `pnpm lint`          | ESLint + Prettier check                   |
-| `pnpm typecheck`     | `tsc --noEmit` in every package           |
-| `pnpm secrets`       | Secret scan of the repo                   |
+| Command              | What it does                                                                                           |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`           | MCP server + dashboard in watch mode                                                                   |
+| `pnpm build`         | Build all packages and the dashboard                                                                   |
+| `pnpm test`          | Unit + integration tests                                                                               |
+| `pnpm test:e2e`      | Dashboard e2e (Playwright)                                                                             |
+| `pnpm test:security` | Security tests against localhost fixtures                                                              |
+| `pnpm lint`          | ESLint + Prettier check                                                                                |
+| `pnpm typecheck`     | `tsc --noEmit` in every package                                                                        |
+| `pnpm scan:secrets`  | Secret scan of the repo                                                                                |
+| `pnpm mcp:smoke`     | Real stdio smoke test (needs `pnpm build`): lists tools, calls `get_console_errors` on the fixture app |
+| `pnpm mcp:inspect`   | Build, then open the server in the MCP Inspector (reads env or `.env`)                                 |
 
 ## 4. Register in Claude Code (stdio)
 
@@ -35,8 +37,11 @@ cp .env.example .env   # then edit values
 claude mcp add fixitbro \
   -e TARGET_URL=http://localhost:3000 \
   -e PROJECT_ROOT=/path/to/your/project \
-  -- node /path/to/fixitbro-mcp/packages/mcp-server/dist/index.js
+  -e DEV_COMMAND="node server.js" \
+  -- node /path/to/fixitbro-mcp/packages/mcp-server/dist/cli.js
 ```
+
+Build first (`pnpm build`). `DEV_COMMAND` is optional: FixItBro then starts your dev server and stops it on exit. Use `LOG_FILE` instead if you start it yourself. To drive your own Chrome, start it with `--remote-debugging-port=9222` and add `-e BROWSER_MODE=attach -e CDP_URL=http://127.0.0.1:9222`.
 
 Check with `claude mcp list`. Then ask: "use fixitbro to get console errors".
 
@@ -49,7 +54,7 @@ Add to `claude_desktop_config.json`:
   "mcpServers": {
     "fixitbro": {
       "command": "node",
-      "args": ["/path/to/fixitbro-mcp/packages/mcp-server/dist/index.js"],
+      "args": ["/path/to/fixitbro-mcp/packages/mcp-server/dist/cli.js"],
       "env": {
         "TARGET_URL": "http://localhost:3000",
         "PROJECT_ROOT": "/path/to/your/project"

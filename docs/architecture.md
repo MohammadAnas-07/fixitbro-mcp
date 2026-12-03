@@ -48,21 +48,21 @@ FixItBro is one local Node process. It drives a Chromium browser against a local
 
 ## 3. Components
 
-| Component        | Package        | Responsibility                                                                                                    |
-| ---------------- | -------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Browser driver   | core           | Launch Chromium, open target, attach CDP listeners, reload on demand.                                             |
-| Log collector    | core           | Capture dev-server output (spawned child or tailed log file), ring buffer of last N lines.                        |
-| Collectors       | core           | Turn raw CDP/log events into typed records; validate with zod.                                                    |
-| Scanners         | core           | Pure functions: records in, issues out. One scanner per check family.                                             |
-| Redactor         | core           | Mask secrets in any string before it leaves core.                                                                 |
-| Fixer            | core           | Build a patch for an issue, back up the file, apply or dry-run, undo.                                             |
-| Verifier         | core           | Re-run the scanner(s) that produced an issue; set `verified` or `failed`.                                         |
-| Event bus        | core           | In-process typed emitter: `issue.found`, `issue.updated`, `fix.started`, `fix.done`, `scan.progress`, `run.done`. |
-| Store            | core           | Persist runs, issues and fixes as JSON files in `.fixitbro/` (atomic writes; see `database.md`).                  |
-| Types and config | shared         | zod schemas, inferred TS types, config loader (env + file).                                                       |
-| MCP server       | mcp-server     | Register tools, validate input with zod, call core, return redacted output.                                       |
-| Dashboard server | mcp-server     | Small HTTP server: static UI, REST for actions, SSE for live events.                                              |
-| Dashboard UI     | apps/dashboard | React app; subscribes to SSE; sends actions with token.                                                           |
+| Component        | Package        | Responsibility                                                                                                                                                                                                                                         |
+| ---------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Browser driver   | core           | `BROWSER_MODE=launch` (Playwright Chromium, headless by default) or `attach` (CDP to a local `CDP_URL`). One reused page on `TARGET_URL`; CDP listeners; reload on demand; navigations to non-local origins are recorded, never scanned as the target. |
+| Log collector    | core           | Spawn `DEV_COMMAND` from config (args array, no shell; never from tool input; killed on exit) into a 500-line timestamped ring buffer, or read the tail of `LOG_FILE`. Detects stack traces, `Error:`, exit codes, `EADDRINUSE`, module not found.     |
+| Collectors       | core           | Turn raw CDP/log events into typed records; validate with zod.                                                                                                                                                                                         |
+| Scanners         | core           | Pure functions: records in, issues out. One scanner per check family.                                                                                                                                                                                  |
+| Redactor         | core           | Mask secrets in any string before it leaves core.                                                                                                                                                                                                      |
+| Fixer            | core           | Build a patch for an issue, back up the file, apply or dry-run, undo.                                                                                                                                                                                  |
+| Verifier         | core           | Re-run the scanner(s) that produced an issue; set `verified` or `failed`.                                                                                                                                                                              |
+| Event bus        | core           | In-process typed emitter: `scan.started`, `issue.found`, `issue.updated`, `scan.finished`, `fix.started`, `fix.done`, `scan.progress`.                                                                                                                 |
+| Store            | core           | Persist runs, issues, evidence (and fixes) as JSON files in `.fixitbro/`; redacted, atomic writes (see `database.md`).                                                                                                                                 |
+| Types and config | shared         | zod schemas, inferred TS types, config loader (env + file).                                                                                                                                                                                            |
+| MCP server       | mcp-server     | Register tools, validate input with zod, call core, return redacted output.                                                                                                                                                                            |
+| Dashboard server | mcp-server     | Small HTTP server: static UI, REST for actions, SSE for live events.                                                                                                                                                                                   |
+| Dashboard UI     | apps/dashboard | React app; subscribes to SSE; sends actions with token.                                                                                                                                                                                                |
 
 ## 4. Data flow
 
@@ -85,12 +85,13 @@ FixItBro is one local Node process. It drives a Chromium browser against a local
 - **Bind:** dashboard listens on `127.0.0.1` only, never `0.0.0.0`.
 - **Session token:** random 32-byte token generated at start, required on every request (query param once, then header). Never logged.
 - **Origin / Host check:** reject requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` (blocks DNS rebinding) and whose `Origin` is not the dashboard origin (blocks CSRF). State-changing routes are POST only.
-- **Target allowlist:** browser driver and scanners only talk to `localhost`, `127.0.0.1` or `::1`. Any other host is refused.
-- **File access:** `read_file_and_fix` resolves the real path (`fs.realpath`) and requires it to stay inside `PROJECT_ROOT`. Blocks `..`, absolute paths outside root, and symlinks that point outside. Blocks `.git/`, `node_modules/` and `.fixitbro/` writes.
+- **Target allowlist:** `TARGET_URL` and `CDP_URL` must be `localhost`, `127.0.0.1` or `::1` (same validator in `packages/shared`). Requests the page makes to other origins are only recorded as network findings (`external`), never treated as the target.
+- **File access:** `read_file_and_fix` resolves the real path (`fs.realpath`) and requires it to stay inside `PROJECT_ROOT`. Blocks `..`, absolute paths outside root, and symlinks that point outside. Blocks `.git/`, `node_modules/`, `.fixitbro/`, `.env*` and key files, and files over 200 KB. MCP never takes a free-form path: `read_file_and_fix` takes an issue id and reads the file mapped from its stack trace.
 - **Redaction:** secrets are masked (keep a short prefix/suffix) before they reach logs, the store, the UI or MCP output.
 - **Fixes:** every write makes a backup in `.fixitbro/backups/`, supports dry-run (diff only) and undo. No fix runs shell commands.
 - **No telemetry.** No network calls except to the localhost target. One opt-in exception: the dependency audit queries the npm registry, and only when the user asks.
-- **Least output:** MCP tools return summaries with limits (e.g. last 100 log lines) to keep payloads small.
+- **Least output:** MCP tools return compact JSON: lists capped at 50 items (`N more`), at most 100 log lines, 24k chars per response, all redacted.
+- **Strict tool input:** every tool input is a strict zod object (unknown keys rejected, advertised as `additionalProperties: false`). Errors return a short message; details go to the stderr log only.
 
 ## 7. Error handling
 
@@ -106,4 +107,4 @@ FixItBro is one local Node process. It drives a Chromium browser against a local
 
 ## 9. Configuration
 
-Env vars (see `.env.example`): `PORT`, `DASHBOARD_PORT`, `TARGET_URL`, `PROJECT_ROOT`, `LOG_LEVEL`. Optional `fixitbro.config.json` at project root for ignore rules and scanner toggles. Loaded and validated in `packages/shared`.
+Env vars (see `.env.example`): `PORT`, `DASHBOARD_PORT`, `TARGET_URL`, `PROJECT_ROOT`, `LOG_LEVEL`, `BROWSER_MODE` (`launch`|`attach`), `HEADLESS`, `CDP_URL` (local only, required for attach), `DEV_COMMAND` or `LOG_FILE` (inside root; not both). Optional `fixitbro.config.json` at project root for ignore rules and scanner toggles. Loaded and validated in `packages/shared`.
