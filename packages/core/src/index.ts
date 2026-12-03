@@ -1,2 +1,27 @@
-// Scanners, fixer, verifier, store and event bus arrive in later chunks.
 export const CORE_PACKAGE = '@fixitbro/core';
+
+export { BrowserDriver } from './browser/driver.js';
+export { ConsoleCollector } from './collectors/console.js';
+export { NetworkCollector, redactQuery } from './collectors/network.js';
+export {
+  detectServerErrors,
+  RING_SIZE,
+  ServerLogs,
+  type LogLine,
+  type LogSource,
+} from './collectors/serverLogs.js';
+export { FixItBroError } from './errors.js';
+export { EventBus, type EventOf, type EventType } from './events/bus.js';
+export { readProjectFile, resolveProjectFile, type FileWindow } from './files/fileReader.js';
+export { suggestFix, type FixSuggestion } from './fixer/suggest.js';
+export { buildIssue, dedupe, type IssueDraft } from './issues/build.js';
+export type { NetworkCause, RawEvent } from './issues/raw.js';
+export {
+  firstMapped,
+  mapFrame,
+  parseStack,
+  type Frame,
+  type SourceLocation,
+} from './issues/stack.js';
+export { Session, type CheckResult, type CollectOptions, type FixReport } from './session.js';
+export { JsonStore } from './store/jsonStore.js';

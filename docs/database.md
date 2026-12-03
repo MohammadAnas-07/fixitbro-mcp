@@ -5,7 +5,7 @@
 No server database. All data is local, per project, in `PROJECT_ROOT/.fixitbro/` (gitignored).
 
 - Storage is plain JSON files (decided in chunk 1). No SQLite, no native modules.
-- One file per record kind: `runs.json`, `issues.json`, `fixes.json`.
+- One file per record kind: `runs.json`, `issues.json`, `evidence.json`, `fixes.json` (chunk 5).
 - Writes are atomic: write a temp file in the same folder, then rename over the old one.
 - Writes are serialized per file inside the process (one writer at a time).
 
@@ -13,6 +13,7 @@ No server database. All data is local, per project, in `PROJECT_ROOT/.fixitbro/`
 .fixitbro/
   runs.json
   issues.json
+  evidence.json      # last 5 redacted samples per issue
   fixes.json
   backups/<fix_id>/  # original files before each fix
   logs/              # FixItBro's own logs (redacted)
@@ -35,20 +36,30 @@ Field names are stored as written below (snake_case). zod schemas in `packages/s
 
 ### issue
 
-| Field             | Type              | Notes                                                                                                        |
-| ----------------- | ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| id                | uuid              | unique                                                                                                       |
-| run_id            | uuid              | refers to run.id                                                                                             |
-| fingerprint       | text              | hash of type + file + line + rule; dedupes across runs                                                       |
-| type              | enum              | `console`, `network`, `server_log`, `secret`, `exposure`, `header`, `seo`, `asset`, `dependency`, `dev_prod` |
-| severity          | enum              | `critical`, `high`, `medium`, `low`                                                                          |
-| title             | text              | short, human readable                                                                                        |
-| file              | text, nullable    | path relative to project root                                                                                |
-| line              | integer, nullable |                                                                                                              |
-| evidence_redacted | text              | never raw secrets                                                                                            |
-| status            | enum              | `found`, `fixing`, `fixed`, `verified`, `failed`, `ignored`                                                  |
-| created_at        | timestamp         |                                                                                                              |
-| updated_at        | timestamp         |                                                                                                              |
+| Field             | Type              | Notes                                                                                                           |
+| ----------------- | ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| id                | uuid              | unique                                                                                                          |
+| run_id            | uuid              | refers to run.id                                                                                                |
+| fingerprint       | text              | hash of type + kind + normalized message (no line, column, query values or numbers) + file; dedupes across runs |
+| type              | enum              | `console`, `network`, `server_log`, `secret`, `exposure`, `header`, `seo`, `asset`, `dependency`, `dev_prod`    |
+| severity          | enum              | `critical`, `high`, `medium`, `low`                                                                             |
+| title             | text              | short, human readable                                                                                           |
+| file              | text, nullable    | path relative to project root                                                                                   |
+| line              | integer, nullable |                                                                                                                 |
+| evidence_redacted | text              | never raw secrets                                                                                               |
+| count             | integer           | times seen in the latest run that saw it                                                                        |
+| details           | json              | small typed facts per type: `kind`, `column`, `method`, `status`, `cause`, `path`, `external`                   |
+| status            | enum              | `found`, `fixing`, `fixed`, `verified`, `failed`, `ignored`                                                     |
+| created_at        | timestamp         |                                                                                                                 |
+| updated_at        | timestamp         |                                                                                                                 |
+
+### evidence
+
+| Field      | Type      | Notes                                         |
+| ---------- | --------- | --------------------------------------------- |
+| issue_id   | uuid      | refers to issue.id                            |
+| updated_at | timestamp |                                               |
+| samples    | text[]    | up to 5 redacted raw records (stack, request) |
 
 ### fix
 

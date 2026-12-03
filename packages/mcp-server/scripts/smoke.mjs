@@ -1,0 +1,110 @@
+// Real stdio smoke test: spawns the built server against a copy of the broken fixture app,
+// lists the tools and calls each one. Prints one line per tool; exits non-zero on failure.
+import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+
+const fixture = fileURLToPath(new URL('../../../tests/fixtures/broken-app/', import.meta.url));
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-smoke-')));
+cpSync(fixture, root, { recursive: true });
+const [port, corsPort] = [await freePort(), await freePort()];
+
+const transport = new StdioClientTransport({
+  command: process.execPath,
+  args: [fileURLToPath(new URL('../dist/cli.js', import.meta.url))],
+  env: {
+    ...process.env,
+    TARGET_URL: `http://127.0.0.1:${port}/`,
+    PROJECT_ROOT: root,
+    DEV_COMMAND: `node server.js ${port} ${corsPort}`,
+    LOG_LEVEL: 'warn',
+  },
+  stderr: 'inherit',
+});
+const client = new Client({ name: 'fixitbro-smoke', version: '0.0.0' });
+
+async function call(name, args = {}) {
+  const res = await client.callTool({ name, arguments: args });
+  const text = res.content.map((c) => c.text ?? '').join('');
+  if (res.isError) throw new Error(`${name} returned an error: ${text}`);
+  if (text.includes('FAKE_API_KEY_EXAMPLE_123456')) throw new Error(`${name} leaked a secret`);
+  return { text, json: JSON.parse(text) };
+}
+
+function check(name, ok, summary) {
+  if (!ok) throw new Error(`${name}: unexpected result: ${summary}`);
+  console.log(`${name}: ${summary}`);
+}
+
+let failed = false;
+try {
+  await client.connect(transport);
+  const { tools } = await client.listTools();
+  check('tools/list', tools.length === 6, tools.map((t) => t.name).join(', '));
+
+  const con = (await call('get_console_errors', { reload: true, waitMs: 1500 })).json;
+  const typeError = con.issues.find((i) => i.message.includes('TypeError'));
+  check(
+    'get_console_errors',
+    typeError?.file === 'app.js' && typeError.line === 5,
+    con.issues.map((i) => `${i.kind} ${i.file}:${i.line} "${i.message}"`).join(' | '),
+  );
+
+  const net = (await call('get_network_errors', { waitMs: 0 })).json;
+  const api = net.groups.find((g) => g.path === '/api/data');
+  check(
+    'get_network_errors',
+    api?.calls[0]?.status === 500,
+    net.groups.map((g) => `${g.path} ${g.calls[0].status ?? g.calls[0].cause}`).join(' | '),
+  );
+
+  const logs = (await call('get_server_logs', { lines: 10 })).json;
+  const dbError = logs.errors.find((e) => e.message.includes('Database connection failed'));
+  check(
+    'get_server_logs',
+    dbError?.file === 'server.js',
+    `${logs.lines.length} lines; ${logs.errors.map((e) => `${e.file}:${e.line} "${e.message}"`).join(' | ')}`,
+  );
+
+  const fix = (await call('read_file_and_fix', { issueId: typeError.id })).json;
+  check(
+    'read_file_and_fix',
+    fix.mapped && fix.fix.diff?.includes('user.profile?.name'),
+    `${fix.file}:${fix.line} ${fix.fix.confidence} ${fix.fix.diff?.split('\n').at(-1)}`,
+  );
+
+  const unmapped = (await call('read_file_and_fix', { issueId: api.calls[0].id })).json;
+  check('read_file_and_fix (network)', unmapped.mapped === false, `mapped=${unmapped.mapped}`);
+
+  const recheck = (await call('check_if_fixed', { issueId: typeError.id })).json;
+  check(
+    'check_if_fixed',
+    recheck.checked[0]?.result === 'still broken',
+    `${recheck.checked[0]?.result}; new=${recheck.new_issues.length}`,
+  );
+
+  const dash = await call('get_dashboard_url');
+  check('get_dashboard_url', dash.text.includes('dashboard not built yet'), dash.text);
+  console.log('smoke ok');
+} catch (error) {
+  failed = true;
+  console.error('smoke failed:', error);
+} finally {
+  await client.close();
+  rmSync(root, { recursive: true, force: true });
+}
+process.exit(failed ? 1 : 0);

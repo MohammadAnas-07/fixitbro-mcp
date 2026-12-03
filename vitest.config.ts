@@ -9,5 +9,8 @@ export default defineConfig({
   ssr: { resolve: { conditions } },
   test: {
     include: ['packages/*/src/**/*.test.ts'],
+    // Integration tests drive real Chromium against the fixture app.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
   },
 });

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './config.js';
-import { isLocalTargetUrl } from './target.js';
+import { isLocalCdpUrl, isLocalTargetUrl } from './target.js';
 
 const root = mkdtempSync(join(tmpdir(), 'fixitbro-config-'));
 const file = join(root, 'not-a-dir.txt');
@@ -22,7 +22,58 @@ describe('loadConfig', () => {
       targetUrl: 'http://localhost:3000',
       projectRoot: realpathSync(root),
       logLevel: 'info',
+      browserMode: 'launch',
+      cdpUrl: null,
+      headless: true,
+      devCommand: null,
+      logFile: null,
     });
+  });
+
+  it('splits DEV_COMMAND into an args array without a shell', () => {
+    const config = loadConfig({
+      ...base,
+      DEV_COMMAND: `node "my app/server.js" --port 3000 ; rm -rf /`,
+    });
+    expect(config.devCommand).toEqual([
+      'node',
+      'my app/server.js',
+      '--port',
+      '3000',
+      ';',
+      'rm',
+      '-rf',
+      '/',
+    ]);
+  });
+
+  it('accepts attach mode with a local CDP_URL', () => {
+    const config = loadConfig({
+      ...base,
+      BROWSER_MODE: 'attach',
+      CDP_URL: 'http://127.0.0.1:9222',
+    });
+    expect(config).toMatchObject({ browserMode: 'attach', cdpUrl: 'http://127.0.0.1:9222' });
+  });
+
+  it.each(['http://example.com:9222', 'ws://10.0.0.5:9222/devtools', 'file:///tmp/x'])(
+    'rejects non-local CDP_URL %s',
+    (url) => {
+      expect(() => loadConfig({ ...base, BROWSER_MODE: 'attach', CDP_URL: url })).toThrow(
+        /CDP_URL/,
+      );
+    },
+  );
+
+  it('requires CDP_URL in attach mode', () => {
+    expect(() => loadConfig({ ...base, BROWSER_MODE: 'attach' })).toThrow(/CDP_URL is required/);
+  });
+
+  it('keeps LOG_FILE inside PROJECT_ROOT', () => {
+    expect(() => loadConfig({ ...base, LOG_FILE: '../outside.log' })).toThrow(/LOG_FILE/);
+    expect(loadConfig({ ...base, LOG_FILE: 'dev.log' }).logFile).toBe(
+      join(realpathSync(root), 'dev.log'),
+    );
   });
 
   it('parses explicit ports and log level', () => {
@@ -86,5 +137,13 @@ describe('isLocalTargetUrl', () => {
     'not a url',
   ])('rejects %s', (url) => {
     expect(isLocalTargetUrl(url)).toBe(false);
+  });
+});
+
+describe('isLocalCdpUrl', () => {
+  it('accepts local http and ws endpoints only', () => {
+    expect(isLocalCdpUrl('ws://127.0.0.1:9222/devtools/browser/abc')).toBe(true);
+    expect(isLocalCdpUrl('http://localhost:9222')).toBe(true);
+    expect(isLocalCdpUrl('ws://evil.com:9222')).toBe(false);
   });
 });

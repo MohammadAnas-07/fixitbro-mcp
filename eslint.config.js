@@ -36,6 +36,11 @@ export default defineConfig(
     rules: { 'no-restricted-syntax': 'off' },
   },
   {
+    files: ['tests/fixtures/**/*.js'],
+    ignores: ['tests/fixtures/**/server.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     files: ['apps/dashboard/src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
   },

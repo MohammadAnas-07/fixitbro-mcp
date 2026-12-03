@@ -70,6 +70,10 @@ export const IssueSchema = z.object({
   line: z.number().int().positive().nullable(),
   evidence_redacted: z.string(),
   status: IssueStatusSchema,
+  /** Times seen in the latest run that saw it. */
+  count: z.number().int().positive(),
+  /** Small typed facts per issue type (kind, column, method, status, cause...). */
+  details: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
   created_at: timestamp,
   updated_at: timestamp,
 });
@@ -86,3 +90,11 @@ export const FixSchema = z.object({
   updated_at: timestamp,
 });
 export type Fix = z.infer<typeof FixSchema>;
+
+export const EvidenceSchema = z.object({
+  issue_id: z.uuid(),
+  updated_at: timestamp,
+  /** Redacted raw records (stack, location, request), newest first. */
+  samples: z.array(z.string()).max(5),
+});
+export type Evidence = z.infer<typeof EvidenceSchema>;

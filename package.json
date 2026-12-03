@@ -16,6 +16,8 @@
     "lint": "eslint --max-warnings=0 . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "mcp:smoke": "pnpm --filter @fixitbro/mcp-server smoke",
+    "mcp:inspect": "pnpm build && pnpm --filter @fixitbro/mcp-server inspect",
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "prepare": "simple-git-hooks"
   },
@@ -36,6 +38,7 @@
     "eslint-config-prettier": "10.1.9",
     "globals": "17.15.0",
     "lint-staged": "17.6.3",
+    "playwright": "1.65.2",
     "prettier": "3.10.1",
     "simple-git-hooks": "2.14.0",
     "typescript": "6.0.3",
