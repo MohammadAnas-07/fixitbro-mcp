@@ -52,7 +52,8 @@ function scanFile(file, content) {
     .forEach((line, i) => {
       for (const [name, pattern] of RULES) {
         const match = pattern.exec(line);
-        if (match && !ALLOW.test(match[0])) findings.push(`${file}:${i + 1}  ${name}`);
+        // Judge the value, not the key name: `fake_password = "real"` must still be caught.
+        if (match && !ALLOW.test(match[1] ?? match[0])) findings.push(`${file}:${i + 1}  ${name}`);
       }
     });
   return findings;
