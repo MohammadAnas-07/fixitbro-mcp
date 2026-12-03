@@ -7,7 +7,8 @@ import {
   type CallToolResult,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { TOOLS } from './tools.js';
+import { DashboardServer } from './dashboard/server.js';
+import { TOOLS, type ToolContext } from './tools.js';
 
 export const SERVER_VERSION = '0.0.0';
 /** Hard cap on one tool response, in characters. */
@@ -28,6 +29,20 @@ export function createFixItBro(config: Config, logger: Logger): FixItBro {
     { capabilities: { tools: {} } },
   );
   const tools = new Map(TOOLS.map((t) => [t.name, t]));
+  let dashboard: Promise<DashboardServer> | null = null;
+  const startDashboard = (): Promise<DashboardServer> => {
+    dashboard ??= DashboardServer.start({ session, logger, port: config.dashboardPort }).catch(
+      (error: unknown) => {
+        dashboard = null;
+        throw error;
+      },
+    );
+    return dashboard;
+  };
+  const ctx: ToolContext = { dashboardUrl: async () => (await startDashboard()).url };
+  const toolEvent = (tool: string, status: 'started' | 'ok' | 'failed') => {
+    session.bus.emit({ type: 'tool.called', tool, status, at: new Date().toISOString() });
+  };
 
   server.server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: TOOLS.map((t) => ({
@@ -44,10 +59,13 @@ export function createFixItBro(config: Config, logger: Logger): FixItBro {
       if (tool === undefined) return fail('Unknown tool.');
       const parsed = tool.input.safeParse(request.params.arguments ?? {});
       if (!parsed.success) return fail(`Invalid input: ${describeIssues(parsed.error)}`);
+      toolEvent(tool.name, 'started');
       try {
-        const result = await tool.run(session, parsed.data);
-        return { content: [{ type: 'text', text: render(result) }] };
+        const result = await tool.run(session, parsed.data, ctx);
+        toolEvent(tool.name, 'ok');
+        return { content: [{ type: 'text', text: render(result, tool.skipRedact !== true) }] };
       } catch (error) {
+        toolEvent(tool.name, 'failed');
         if (error instanceof FixItBroError) return fail(error.message);
         logger.error('tool failed', { tool: tool.name, error });
         return fail('Tool failed. Details are in the FixItBro log.');
@@ -58,9 +76,13 @@ export function createFixItBro(config: Config, logger: Logger): FixItBro {
   return {
     server,
     session,
-    start: () => session.start(),
+    start: async () => {
+      await session.start();
+      if (config.dashboardAutostart) await startDashboard();
+    },
     close: async () => {
       await server.close();
+      if (dashboard !== null) await (await dashboard).close();
       await session.close();
     },
   };
@@ -79,8 +101,9 @@ function describeIssues(error: z.ZodError): string {
   return redact(text).slice(0, 300);
 }
 
-function render(result: unknown): string {
-  const text = redact(JSON.stringify(result));
+function render(result: unknown, redactOutput: boolean): string {
+  const json = JSON.stringify(result);
+  const text = redactOutput ? redact(json) : json;
   if (text.length <= MAX_OUTPUT_CHARS) return text;
   return JSON.stringify({
     truncated: true,
