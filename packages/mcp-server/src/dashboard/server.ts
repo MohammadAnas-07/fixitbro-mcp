@@ -57,7 +57,6 @@ class HttpError extends Error {
  */
 export class DashboardServer {
   readonly token = newToken();
-  readonly address = HOST;
   private readonly stream: EventStream;
   private readonly unsubscribe: (() => void)[];
   private scanning = false;
@@ -81,6 +80,12 @@ export class DashboardServer {
     const dash = new DashboardServer(opts);
     await dash.listen();
     return dash;
+  }
+
+  /** The address the socket is actually bound to. */
+  get address(): string | null {
+    const info = this.server?.address();
+    return typeof info === 'object' && info !== null ? info.address : null;
   }
 
   /** Open this; the page reads the token from the fragment, which never reaches the server. */

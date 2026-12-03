@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http';
-import { createServer, type AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { connect, createServer, type AddressInfo } from 'node:net';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from '@fixitbro/core';
 import { createLogger, loadConfig, type Issue } from '@fixitbro/shared';
@@ -179,8 +179,29 @@ describe('DashboardServer', () => {
     },
   });
 
-  it('binds 127.0.0.1 only and returns a URL with the token in the fragment', () => {
+  it('binds 127.0.0.1 only and returns a URL with the token in the fragment', async () => {
     expect(dash.address).toBe('127.0.0.1');
+    // Not reachable on any other interface.
+    const other = Object.values(networkInterfaces())
+      .flat()
+      .find((i) => i !== undefined && i.family === 'IPv4' && !i.internal);
+    if (other !== undefined) {
+      const reached = await new Promise<boolean>((resolve) => {
+        const sock = connect({ host: other.address, port: dash.port, timeout: 1000 });
+        sock.once('connect', () => {
+          sock.destroy();
+          resolve(true);
+        });
+        sock.once('error', () => {
+          resolve(false);
+        });
+        sock.once('timeout', () => {
+          sock.destroy();
+          resolve(false);
+        });
+      });
+      expect(reached).toBe(false);
+    }
     expect(dash.url).toBe(`http://127.0.0.1:${String(dash.port)}/#token=${dash.token}`);
     expect(dash.token.length).toBeGreaterThanOrEqual(40);
   });

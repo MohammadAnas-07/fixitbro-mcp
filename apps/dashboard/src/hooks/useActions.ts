@@ -9,10 +9,17 @@ import { useCountdown } from './timing';
 /** Re-scan: one at a time, no double submit, 429 becomes a countdown. */
 export function useScan() {
   const api = useApi();
+  const client = useQueryClient();
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const wait = useCountdown(retryAt);
   const mutation = useMutation({
     mutationFn: () => api.scan(),
+    // Accepted: mark it running now so the button stays disabled until scan.finished.
+    onSuccess: () => {
+      client.setQueryData<LiveState>(STATE_KEY, (old) =>
+        old === undefined ? old : { ...old, scanning: true },
+      );
+    },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 429) {
         setRetryAt(Date.now() + (error.retryAfter ?? 10) * 1000);
