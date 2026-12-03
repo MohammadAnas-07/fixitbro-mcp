@@ -42,28 +42,30 @@ FixItBro is an MCP server that watches a localhost app, collects every error and
 
 ### 5.2 Extra MCP tools
 
-| Tool                | What it returns / does                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `scan_security`     | Secrets in storage, cookies, bundles and responses; exposed `.env` / source maps; missing headers; vulnerable deps. |
-| `scan_seo`          | Meta tags, robots, sitemap, canonical, OG, viewport, lang, alt text, indexing blockers.                             |
-| `scan_assets`       | Broken images, missing files, oversized assets, mixed content.                                                      |
-| `fix_all`           | Fixes every fixable issue in order of severity, then runs `check_if_fixed` on each.                                 |
-| `get_dashboard_url` | Returns the local dashboard URL with the session token.                                                             |
+| Tool                | What it returns / does                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `scan_security`     | Secrets in the browser and in project files; exposed `.env`, `.git`, source maps, debug routes; headers, cookies, CORS; dev leftovers. |
+| `scan_seo`          | Meta tags, robots, sitemap, canonical, OG, viewport, lang, alt text, indexing blockers.                                                |
+| `scan_assets`       | Broken images, missing alt, unsized/oversized/eager images, old formats, failed fonts/CSS/JS, favicon.                                 |
+| `scan_dependencies` | Lockfile and `*`/`latest` ranges offline; `npm`/`pnpm audit` only with `ALLOW_NETWORK_AUDIT=true` and `confirm`.                       |
+| `run_full_scan`     | All scanners (audit only when opted in): counts by severity and category, top 10, run id.                                              |
+| `fix_all`           | Fixes every fixable issue in order of severity, then runs `check_if_fixed` on each.                                                    |
+| `get_dashboard_url` | Returns the local dashboard URL with the session token.                                                                                |
 
 ### 5.3 Checks
 
 - **Runtime:** red console errors, uncaught promise rejections; failed API calls (404, 500, CORS); errors in dev-server logs.
-- **Secrets:** tokens or keys in localStorage, sessionStorage, cookies, JS bundles and network responses.
-- **Exposure:** reachable `/.env`, `.git/`, source maps (`*.map`) served to the browser.
-- **Assets:** broken images, 404 fonts/scripts/styles.
+- **Secrets:** keys and tokens in localStorage, sessionStorage, cookies, IndexedDB names, window globals, inline scripts, JS bundles and responses; in project files (tracked `.env`, `.gitignore` gaps, hardcoded keys, real-looking `.env.example`). Publishable/anon keys are info only; a leaked secret is critical with "rotate this key first".
+- **Exposure:** fixed GET-only probe list: `/.env*`, `/.git/config`, `/.git/HEAD`, `.map` of loaded scripts, `/package.json`, `/debug`, `/admin`, GraphQL introspection, stack traces in errors, directory listing. No brute force.
+- **Assets:** broken images, missing alt, no width/height, > 300 KB or far larger than shown, no lazy-loading below the fold, WebP/AVIF hint, 404 fonts/scripts/styles, favicon.
 - **SEO:** missing or bad `<title>`, meta description, canonical, Open Graph, `robots` meta and robots.txt, sitemap, viewport, `lang`, image alt text, `noindex` left on.
-- **Headers:** CSP, HSTS (prod hint), X-Content-Type-Options, X-Frame-Options / frame-ancestors, Referrer-Policy, Permissions-Policy.
-- **Dependencies:** known vulnerable packages (via the package manager audit).
+- **Headers:** CSP, HSTS (low, prod hint), X-Content-Type-Options, X-Frame-Options / frame-ancestors, Referrer-Policy, Permissions-Policy, CORS `*` (+ credentials), cookie HttpOnly/Secure (low on http)/SameSite, mixed content.
+- **Dependencies:** lockfile missing, unpinned ranges; known vulnerable packages via the package manager audit (opt-in, contacts the registry).
 - **Dev vs prod:** things that work in dev but break in prod: hardcoded `localhost` URLs, dev-only env vars used in client code, case-sensitive import paths, missing build-time env, `console.log` of sensitive data.
 
 ### 5.4 Severity
 
-Critical (leaked key, exposed `.env`), High (5xx, CORS wrong, auth broken), Medium (console errors, broken images, missing headers), Low (SEO gaps, alt text). Full table in `design.md`.
+Critical (leaked key, exposed `.env`), High (5xx, CORS wrong, token in web storage, noindex), Medium (console errors, broken images, missing headers), Low (SEO gaps, http-only findings), Info (public keys, format hints). Full table in `design.md`.
 
 ### 5.5 Dashboard
 

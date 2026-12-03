@@ -38,15 +38,16 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 3: scanners
 
-- [ ] Secrets in localStorage, sessionStorage, cookies, bundles, responses (+ redactor)
-- [ ] Exposed `.env`, `.git/`, source maps
-- [ ] Security headers
-- [ ] SEO (meta, canonical, OG, robots, sitemap, viewport, lang, alt, noindex)
-- [ ] Images and assets
-- [ ] Dependencies (audit)
-- [ ] Dev-vs-prod checks
-- [ ] `scan_security`, `scan_seo`, `scan_assets` tools
-- [ ] Fixtures with each planted bug
+- [x] Secrets in localStorage, sessionStorage, cookies, bundles, responses (+ redactor)
+- [x] Exposed `.env`, `.git/`, source maps
+- [x] Security headers
+- [x] SEO (meta, canonical, OG, robots, sitemap, viewport, lang, alt, noindex)
+- [x] Images and assets
+- [x] Dependencies (audit)
+- [x] Dev-vs-prod checks
+- [x] `scan_security`, `scan_seo`, `scan_assets`, `scan_dependencies` (opt-in), `run_full_scan` tools
+- [x] Fixtures with each planted bug + `clean-app` false-positive guard
+- [x] Windows: `DEV_COMMAND` via cross-spawn (npm/pnpm/yarn/npx `.cmd`), shell metacharacters rejected
 
 ## Chunk 4: live dashboard
 
