@@ -64,7 +64,7 @@ export function TopBar({
           <Icon name="refresh" />
           {state.scanning ? 'Scanning' : 'Re-scan'}
         </Button>
-        <Button variant="ghost" onClick={onPalette} aria-label="Open command palette (Ctrl+K)">
+        <Button variant="ghost" onClick={onPalette} aria-label="Open command palette, Ctrl K">
           <Icon name="command" />
           <kbd className="hidden text-xs sm:inline">Ctrl K</kbd>
         </Button>

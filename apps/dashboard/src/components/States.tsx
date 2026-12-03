@@ -18,7 +18,7 @@ export function StateBox({
   return (
     <div
       role={role}
-      className="anim-enter mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-12 text-center"
+      className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-12 text-center"
     >
       <Icon name={icon} className="size-8 text-muted" />
       <h2 className="text-lg font-semibold">{title}</h2>
