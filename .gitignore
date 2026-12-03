@@ -1,0 +1,30 @@
+# deps and build output
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# env (keep the example)
+.env
+.env.*
+!.env.example
+
+# local tool data and backups
+.fixitbro/
+backups/
+*.bak
+
+# logs and reports
+*.log
+playwright-report/
+test-results/
+blob-report/
+
+# keys
+*.pem
+*.key
+
+# OS
+.DS_Store
+Thumbs.db
