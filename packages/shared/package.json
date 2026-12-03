@@ -8,6 +8,11 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./wire": {
+      "source": "./src/wire.ts",
+      "types": "./dist/wire.d.ts",
+      "default": "./dist/wire.js"
     }
   },
   "scripts": {

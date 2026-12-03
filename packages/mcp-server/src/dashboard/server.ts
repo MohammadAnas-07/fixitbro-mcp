@@ -3,12 +3,12 @@ import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { FixItBroError, type Session } from '@fixitbro/core';
 import {
+  DashboardStateSchema,
   EventSchema,
-  IssueStatusSchema,
-  SeveritySchema,
+  countIssues,
   redactValue,
+  type DashboardState,
   type FixItBroEvent,
-  type Issue,
   type Logger,
 } from '@fixitbro/shared';
 import { z } from 'zod';
@@ -171,17 +171,19 @@ export class DashboardServer {
     res.end(req.method === 'HEAD' ? undefined : file.body);
   }
 
-  private state() {
+  private state(): DashboardState {
     const { session } = this.opts;
     const issues = session.store.listIssues();
-    return redactValue({
-      target_url: session.targetUrl,
-      scanning: this.scanning,
-      last_event_id: this.stream.lastId,
-      runs: session.store.listRuns().slice(-RECENT_RUNS).reverse(),
-      issues,
-      counts: counts(issues),
-    });
+    return DashboardStateSchema.parse(
+      redactValue({
+        target_url: session.targetUrl,
+        scanning: this.scanning,
+        last_event_id: this.stream.lastId,
+        runs: session.store.listRuns().slice(-RECENT_RUNS).reverse(),
+        issues,
+        counts: countIssues(issues),
+      }),
+    );
   }
 
   private events(req: IncomingMessage, res: ServerResponse): void {
@@ -269,21 +271,4 @@ function parseBody<T>(schema: z.ZodType<T>, value: unknown): T {
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
-}
-
-const DONE = new Set(['verified', 'ignored']);
-
-function counts(issues: readonly Issue[]) {
-  const zero = <K extends string>(keys: readonly K[]) =>
-    Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
-  const bySeverity = zero(SeveritySchema.options);
-  const byStatus = zero(IssueStatusSchema.options);
-  let open = 0;
-  for (const issue of issues) {
-    byStatus[issue.status] += 1;
-    if (DONE.has(issue.status)) continue;
-    open += 1;
-    bySeverity[issue.severity] += 1;
-  }
-  return { total: issues.length, open, by_severity: bySeverity, by_status: byStatus };
 }
