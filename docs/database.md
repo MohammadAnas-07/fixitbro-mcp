@@ -36,22 +36,25 @@ Field names are stored as written below (snake_case). zod schemas in `packages/s
 
 ### issue
 
-| Field             | Type              | Notes                                                                                                           |
-| ----------------- | ----------------- | --------------------------------------------------------------------------------------------------------------- |
-| id                | uuid              | unique                                                                                                          |
-| run_id            | uuid              | refers to run.id                                                                                                |
-| fingerprint       | text              | hash of type + kind + normalized message (no line, column, query values or numbers) + file; dedupes across runs |
-| type              | enum              | `console`, `network`, `server_log`, `secret`, `exposure`, `header`, `seo`, `asset`, `dependency`, `dev_prod`    |
-| severity          | enum              | `critical`, `high`, `medium`, `low`                                                                             |
-| title             | text              | short, human readable                                                                                           |
-| file              | text, nullable    | path relative to project root                                                                                   |
-| line              | integer, nullable |                                                                                                                 |
-| evidence_redacted | text              | never raw secrets                                                                                               |
-| count             | integer           | times seen in the latest run that saw it                                                                        |
-| details           | json              | small typed facts per type: `kind`, `column`, `method`, `status`, `cause`, `path`, `external`                   |
-| status            | enum              | `found`, `fixing`, `fixed`, `verified`, `failed`, `ignored`                                                     |
-| created_at        | timestamp         |                                                                                                                 |
-| updated_at        | timestamp         |                                                                                                                 |
+| Field             | Type              | Notes                                                                                                                         |
+| ----------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| id                | uuid              | unique                                                                                                                        |
+| run_id            | uuid              | refers to run.id                                                                                                              |
+| fingerprint       | text              | hash of type + kind + normalized message (no line, column, query values or numbers) + file; dedupes across runs               |
+| type              | enum              | `console`, `network`, `server_log`, `secret`, `exposure`, `header`, `seo`, `asset`, `dependency`, `dev_prod`                  |
+| severity          | enum              | `critical`, `high`, `medium`, `low`, `info`                                                                                   |
+| title             | text              | short, human readable                                                                                                         |
+| file              | text, nullable    | path relative to project root                                                                                                 |
+| line              | integer, nullable |                                                                                                                               |
+| evidence_redacted | text              | never raw secrets                                                                                                             |
+| fix_kind          | enum              | `autofix`, `assisted`, `manual`                                                                                               |
+| fix_hint          | text              | short next step                                                                                                               |
+| prod_risk         | text              | one sentence: why it hurts in production                                                                                      |
+| count             | integer           | times seen in the latest run that saw it                                                                                      |
+| details           | json              | small typed facts per type: `kind`, `column`, `method`, `status`, `cause`, `path`, `external`; scanners add `scanner`, `rule` |
+| status            | enum              | `found`, `fixing`, `fixed`, `verified`, `failed`, `ignored`                                                                   |
+| created_at        | timestamp         |                                                                                                                               |
+| updated_at        | timestamp         |                                                                                                                               |
 
 ### evidence
 

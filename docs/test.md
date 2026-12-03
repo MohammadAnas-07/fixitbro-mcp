@@ -17,20 +17,28 @@ A test for a bug or fix must **fail before** the change and **pass after**. If i
 
 Small apps that start on a random localhost port, each with planted bugs and a known expected result.
 
-| Planted bug                                      | Expected issue                     | Severity |
-| ------------------------------------------------ | ---------------------------------- | -------- |
-| `FAKE_API_KEY_EXAMPLE` in localStorage           | `secret` in storage                | critical |
-| `/.env` served with fake values                  | `exposure`                         | critical |
-| `<img src="/missing.png">`                       | `asset` broken image               | medium   |
-| No `<title>`, description, canonical, `lang`     | `seo`                              | low      |
-| `/api/boom` returns 500                          | `network` 500 + `server_log` error | high     |
-| Fetch to another port without CORS headers       | `network` CORS                     | high     |
-| `throw new Error("fixture")` on load             | `console`                          | medium   |
-| No CSP / X-Content-Type-Options                  | `header`                           | medium   |
-| Hardcoded `http://localhost:3000` in client code | `dev_prod`                         | medium   |
-| A clean app                                      | no issues (false-positive check)   | n/a      |
+`broken-app` planted bugs (each found by a scanner test in `packages/mcp-server/src/scanners.integration.test.ts`):
 
-Fake secrets only, never real-looking provider formats.
+| Planted bug                                                 | Expected issue                     | Severity      |
+| ----------------------------------------------------------- | ---------------------------------- | ------------- |
+| Fake Stripe-format key in `/assets/bundle.js`               | `secret` in JS bundle              | critical      |
+| JWT written to localStorage by the bundle                   | `secret` in storage                | high          |
+| `/.env` served                                              | `exposure`                         | critical      |
+| `bundle.js.map` served                                      | `exposure` source map              | medium        |
+| No `<title>`, description, canonical; `noindex` meta        | `seo`                              | high / medium |
+| `<img src="/missing-logo.png">`                             | `asset` broken image               | medium        |
+| 470 KB BMP without alt, width, height                       | `asset` oversized / alt / unsized  | medium / low  |
+| `sid` cookie without flags                                  | `header` cookie                    | medium / low  |
+| `/api/public` with `Access-Control-Allow-Origin: *` + creds | `header` CORS                      | high          |
+| No CSP / X-Content-Type-Options                             | `header`                           | medium        |
+| `debugger`, data `console.log`, hardcoded localhost URL     | `dev_prod`                         | medium        |
+| No `.gitignore`; no lockfile                                | `secret` (project), `dependency`   | medium        |
+| `/api/data` returns 500                                     | `network` 500 + `server_log` error | high          |
+| Fetch to another port without CORS headers                  | `network` CORS                     | high          |
+
+`clean-app` is the false-positive guard: it has all security headers, robots, sitemap, favicon, sized images and benign look-alikes (`pk_test_` key, anon JWT, SRI hash, hashed bundle name, password input, the word "token"). A full scan must report no High or Critical issue.
+
+Fake secrets only. Provider-format values are derived at runtime from a hash seed, never committed as literals.
 
 ## 4. Integration flow per fixture
 
@@ -50,6 +58,8 @@ Fake secrets only, never real-looking provider formats.
 - **Bind:** server not reachable on non-loopback interfaces.
 - **Target guard:** `TARGET_URL=http://example.com` -> refused.
 - **Redaction:** planted fake secret never appears in logs, store, SSE events or MCP output (grep all outputs).
+- **Probes:** exposure probes only GET the fixed path list on the target origin, never follow redirects; non-local targets are refused.
+- **Opt-in audit:** the audit runner is never called without `ALLOW_NETWORK_AUDIT=true` and `confirm: true`.
 - **Protected paths:** writes to `.git/`, `node_modules/`, `.fixitbro/` -> rejected.
 
 ## 6. What we do not test

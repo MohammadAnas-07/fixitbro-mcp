@@ -27,24 +27,41 @@ describe('loadConfig', () => {
       headless: true,
       devCommand: null,
       logFile: null,
+      allowNetworkAudit: false,
     });
   });
 
   it('splits DEV_COMMAND into an args array without a shell', () => {
+    const config = loadConfig({ ...base, DEV_COMMAND: `pnpm run dev -- --port 3000` });
+    expect(config.devCommand).toEqual(['pnpm', 'run', 'dev', '--', '--port', '3000']);
+  });
+
+  it('keeps quoted Windows paths with spaces and parentheses as one arg', () => {
     const config = loadConfig({
       ...base,
-      DEV_COMMAND: `node "my app/server.js" --port 3000 ; rm -rf /`,
+      DEV_COMMAND: String.raw`"C:\Program Files (x86)\nodejs\npx.cmd" vite --host 127.0.0.1`,
     });
     expect(config.devCommand).toEqual([
-      'node',
-      'my app/server.js',
-      '--port',
-      '3000',
-      ';',
-      'rm',
-      '-rf',
-      '/',
+      String.raw`C:\Program Files (x86)\nodejs\npx.cmd`,
+      'vite',
+      '--host',
+      '127.0.0.1',
     ]);
+  });
+
+  it.each([
+    'node server.js ; rm -rf /',
+    'npm run dev && curl x',
+    'npm run dev & calc',
+    'npm run dev | tee log',
+    'npm run dev > out.txt',
+    'npm run dev < in.txt',
+    'node `whoami`',
+    'node $(whoami)',
+    'node server.js (x)',
+    'node server.js\ncalc',
+  ])('rejects shell metacharacters in DEV_COMMAND: %s', (line) => {
+    expect(() => loadConfig({ ...base, DEV_COMMAND: line })).toThrow(/DEV_COMMAND/);
   });
 
   it('accepts attach mode with a local CDP_URL', () => {

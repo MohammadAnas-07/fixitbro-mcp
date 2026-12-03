@@ -30,7 +30,7 @@ export class BrowserDriver {
 
   constructor(
     private readonly config: DriverConfig,
-    private readonly onSession: (cdp: CDPSession) => Promise<void>,
+    private readonly onSession: (cdp: CDPSession, page: Page) => Promise<void>,
     private readonly logger: Logger,
   ) {
     this.targetOrigin = new URL(config.targetUrl).origin;
@@ -46,6 +46,13 @@ export class BrowserDriver {
         page.goto(this.config.targetUrl, { waitUntil: 'load', timeout: NAV_TIMEOUT }),
       );
     }
+  }
+
+  /** The loaded target page. Call after load(). */
+  currentPage(): Page {
+    if (this.page === null || this.page.isClosed())
+      throw new FixItBroError('Browser page is not open.');
+    return this.page;
   }
 
   /** True when the page is open on the target origin (so buffered events belong to it). */
@@ -79,7 +86,7 @@ export class BrowserDriver {
       }
     });
     const cdp = await context.newCDPSession(page);
-    await this.onSession(cdp);
+    await this.onSession(cdp, page);
     await cdp.send('Runtime.enable');
     this.page = page;
     return page;

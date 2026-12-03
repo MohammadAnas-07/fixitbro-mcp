@@ -23,5 +23,30 @@ export {
   type Frame,
   type SourceLocation,
 } from './issues/stack.js';
-export { Session, type CheckResult, type CollectOptions, type FixReport } from './session.js';
+export {
+  Session,
+  type CheckResult,
+  type CollectOptions,
+  type FixReport,
+  type ScanOptions,
+  type ScanReport,
+} from './session.js';
 export { JsonStore } from './store/jsonStore.js';
+export {
+  AUDIT_SKIPPED,
+  LocalFetcher,
+  parseAudit,
+  PROBE_PATHS,
+  runScanners,
+  SCANNERS,
+  scannersFor,
+  SEVERITY_RANK,
+  type Advisory,
+  type CommandRunner,
+  type FetchFn,
+  type FetchResult,
+  type ScanContext,
+  type ScanGroup,
+  type ScannerRun,
+  type ScannerName,
+} from './scanners/index.js';

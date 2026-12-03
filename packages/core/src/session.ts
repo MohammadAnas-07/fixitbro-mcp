@@ -20,6 +20,11 @@ import { suggestFix, type FixSuggestion } from './fixer/suggest.js';
 import { buildIssue, dedupe, type IssueDraft } from './issues/build.js';
 import type { RawEvent } from './issues/raw.js';
 import type { MapContext } from './issues/stack.js';
+import type { ScanContext, ScannerName } from './scanners/context.js';
+import { LocalFetcher } from './scanners/fetcher.js';
+import { runScanners, SCANNERS, scannersFor, type ScanGroup } from './scanners/index.js';
+import { runCommand } from './scanners/runCommand.js';
+import { PageRecorder, takeSnapshot, type PageSnapshot } from './scanners/snapshot.js';
 import { JsonStore } from './store/jsonStore.js';
 
 export interface CollectOptions {
@@ -33,6 +38,21 @@ export interface CheckResult {
   checked: { issue: Issue; fixed: boolean }[];
   newIssues: Issue[];
 }
+
+export interface ScanOptions {
+  /** The tool call passed confirm: true (network audit still needs ALLOW_NETWORK_AUDIT). */
+  confirm: boolean;
+}
+
+export interface ScanReport {
+  run: Run;
+  issues: Issue[];
+  notes: string[];
+  durationMs: number;
+}
+
+/** Settle time after load so late fetches and console output land in the snapshot. */
+const SCAN_SETTLE_MS = 500;
 
 export interface FixReport {
   issue: Issue;
@@ -50,12 +70,13 @@ export class Session {
   private readonly driver: BrowserDriver;
   private readonly console: ConsoleCollector;
   private readonly network: NetworkCollector;
+  private readonly recorder = new PageRecorder();
   private readonly ctx: MapContext;
   private lock: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly config: Config,
-    logger: Logger,
+    private readonly logger: Logger,
   ) {
     this.ctx = { projectRoot: config.projectRoot, targetOrigin: new URL(config.targetUrl).origin };
     this.bus = new EventBus((error) => {
@@ -73,7 +94,8 @@ export class Session {
     this.network = new NetworkCollector(onInvalid);
     this.driver = new BrowserDriver(
       config,
-      async (cdp) => {
+      async (cdp, page) => {
+        this.recorder.attach(page);
         this.console.attach(cdp);
         await this.network.attach(cdp);
       },
@@ -114,6 +136,44 @@ export class Session {
     return this.exclusive(() => this.record(detectServerErrors(lines)));
   }
 
+  /** Runs a scanner group as one run: one page load, one response cache, findings deduped by fingerprint. */
+  scan(group: ScanGroup, opts: ScanOptions): Promise<ScanReport> {
+    return this.exclusive(async () => {
+      const started = Date.now();
+      const networkAudit = this.config.allowNetworkAudit && opts.confirm;
+      const ctx = this.scanContext(networkAudit);
+      const names = scannersFor(group, networkAudit);
+      // Load the page first: it waits for the dev server, so HTTP probes do not race its startup.
+      if (names.some((n) => SCANNERS[n].usesTarget)) await ctx.page();
+      const { drafts } = await runScanners(names, ctx, this.logger);
+      const { run, issues } = await this.recordDrafts(drafts);
+      return { run, issues, notes: ctx.notes, durationMs: Date.now() - started };
+    });
+  }
+
+  /** Fresh context per run. The page is loaded once, on first use. */
+  private scanContext(networkAudit: boolean): ScanContext {
+    let snapshot: Promise<PageSnapshot> | null = null;
+    return {
+      targetUrl: this.config.targetUrl,
+      projectRoot: this.config.projectRoot,
+      page: () => (snapshot ??= this.loadSnapshot()),
+      fetch: new LocalFetcher(this.config.targetUrl),
+      networkAudit,
+      run: runCommand,
+      notes: [],
+    };
+  }
+
+  private async loadSnapshot(): Promise<PageSnapshot> {
+    this.recorder.reset();
+    this.console.reset();
+    this.network.reset();
+    await this.driver.load();
+    await new Promise((r) => setTimeout(r, SCAN_SETTLE_MS));
+    return takeSnapshot(this.driver.currentPage(), this.recorder);
+  }
+
   getIssue(id: string): Issue {
     const issue = this.store.getIssue(id);
     if (issue === undefined) throw new FixItBroError('Issue not found.');
@@ -140,10 +200,16 @@ export class Session {
     const cursor = this.logs.cursor();
     const browser = await this.collectBrowser({ reload: true, waitMs });
     const server = await this.collectServer(this.logs.since(cursor));
-    const fresh = [...browser, ...server];
+    const scanned = await this.rescan(targets);
+    const fresh = [...browser, ...server, ...scanned.issues];
     const seen = new Set(fresh.map((i) => i.fingerprint));
     const checked: CheckResult['checked'] = [];
     for (const target of targets) {
+      // Not re-checked (scanner failed, or an audit advisory without a fresh confirm): never "fixed".
+      if (scanned.unchecked.has(target.id)) {
+        checked.push({ issue: target, fixed: false });
+        continue;
+      }
       const fixed = !seen.has(target.fingerprint);
       const issue = await this.setStatus(this.getIssue(target.id), fixed ? 'verified' : 'failed');
       checked.push({ issue, fixed });
@@ -151,19 +217,54 @@ export class Session {
     return { checked, newIssues: fresh.filter((i) => !known.has(i.fingerprint)) };
   }
 
+  /**
+   * Re-runs the scanners that produced the given issues (none for console/network/server issues).
+   * The dependency audit stays off (it needs a fresh confirm); its offline checks still run.
+   */
+  private async rescan(
+    targets: readonly Issue[],
+  ): Promise<{ issues: Issue[]; unchecked: Set<string> }> {
+    const scannerOf = (t: Issue): ScannerName | null => {
+      const name = t.details['scanner'];
+      return typeof name === 'string' && Object.hasOwn(SCANNERS, name)
+        ? (name as ScannerName)
+        : null;
+    };
+    const names = new Set(targets.map(scannerOf).filter((n) => n !== null));
+    if (names.size === 0) return { issues: [], unchecked: new Set() };
+    const { issues, failed } = await this.exclusive(async () => {
+      const run = await runScanners([...names], this.scanContext(false), this.logger);
+      return { issues: (await this.recordDrafts(run.drafts)).issues, failed: run.failed };
+    });
+    const unchecked = new Set(
+      targets
+        .filter((t) => {
+          const name = scannerOf(t);
+          return name !== null && (failed.includes(name) || t.details['rule'] === 'audit');
+        })
+        .map((t) => t.id),
+    );
+    return { issues, unchecked };
+  }
+
   private async record(raw: RawEvent[]): Promise<Issue[]> {
+    return (await this.recordDrafts(raw.map((e) => buildIssue(e, this.ctx)))).issues;
+  }
+
+  private async recordDrafts(
+    drafts: readonly IssueDraft[],
+  ): Promise<{ run: Run; issues: Issue[] }> {
     const run = await this.startRun();
     const issues: Issue[] = [];
     try {
-      for (const { draft, count } of dedupe(raw.map((e) => buildIssue(e, this.ctx)))) {
+      for (const { draft, count } of dedupe(drafts)) {
         issues.push(await this.upsert(draft, count, run.id));
       }
-      await this.finishRun(run, 'done', issues);
+      return { run: await this.finishRun(run, 'done', issues), issues };
     } catch (error) {
       await this.finishRun(run, 'failed', issues);
       throw error;
     }
-    return issues;
   }
 
   private async upsert(draft: IssueDraft, count: number, runId: string): Promise<Issue> {
@@ -211,7 +312,7 @@ export class Session {
     return run;
   }
 
-  private async finishRun(run: Run, status: Run['status'], issues: Issue[]): Promise<void> {
+  private async finishRun(run: Run, status: Run['status'], issues: Issue[]): Promise<Run> {
     const done: Run = {
       ...run,
       status,
@@ -220,6 +321,7 @@ export class Session {
     };
     await this.store.putRun(done);
     this.bus.emit({ type: 'scan.finished', run: done });
+    return done;
   }
 
   /** Serializes browser and store work so concurrent tool calls do not interleave. */

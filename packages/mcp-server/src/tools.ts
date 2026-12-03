@@ -1,5 +1,12 @@
 import type { Issue } from '@fixitbro/shared';
-import type { LogLine, NetworkCause, Session } from '@fixitbro/core';
+import {
+  SEVERITY_RANK,
+  type LogLine,
+  type NetworkCause,
+  type ScanGroup,
+  type ScanReport,
+  type Session,
+} from '@fixitbro/core';
 import { z } from 'zod';
 
 export const MAX_ITEMS = 50;
@@ -28,6 +35,24 @@ const issueId = z
   .describe('Issue id from get_console_errors, get_network_errors or get_server_logs.');
 
 const define = <S extends z.ZodObject>(tool: ToolDef<S>): ToolDef => tool;
+
+const scanInput = z.strictObject({});
+const confirmInput = z.strictObject({
+  confirm: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Allow the network audit (npm/pnpm audit contacts the registry). Also needs ALLOW_NETWORK_AUDIT=true.',
+    ),
+});
+
+const scanTool = (name: string, description: string, group: ScanGroup) =>
+  define({
+    name,
+    description,
+    input: scanInput,
+    run: async (session) => scanResult(await session.scan(group, { confirm: false })),
+  });
 
 export const TOOLS: ToolDef[] = [
   define({
@@ -107,7 +132,7 @@ export const TOOLS: ToolDef[] = [
   define({
     name: 'check_if_fixed',
     description:
-      'Use after editing code: reloads the target, re-collects console, network and new server-log errors, and reports each issue as "fixed" or "still broken", plus new issues.',
+      'Use after editing code: reloads the target, re-collects console, network and new server-log errors, re-runs the scanners behind scan issues, and reports each issue as "fixed" or "still broken", plus new issues.',
     input: z.strictObject({
       issueId: issueId.optional().describe('Check one issue; omit to check all open issues.'),
     }),
@@ -133,6 +158,49 @@ export const TOOLS: ToolDef[] = [
       };
     },
   }),
+  scanTool(
+    'scan_security',
+    'Use to check the localhost app for security problems before shipping: secrets in the browser, storage, bundles and project files, exposed /.env, /.git and source maps, missing security headers, weak cookie flags, CORS, and dev-only leftovers. Values are always redacted.',
+    'security',
+  ),
+  scanTool(
+    'scan_seo',
+    'Use to check SEO and indexing of the target page: title, meta description, canonical, viewport, lang, h1 and heading order, Open Graph and Twitter tags, noindex, robots.txt, sitemap.xml, favicon, JSON-LD and broken internal links.',
+    'seo',
+  ),
+  scanTool(
+    'scan_assets',
+    'Use to check images, fonts, CSS and JS of the target page: broken or oversized images, missing alt text, missing width/height, no lazy loading, old formats, failed asset loads and missing favicon.',
+    'assets',
+  ),
+  define({
+    name: 'scan_dependencies',
+    description:
+      'Use to check dependencies: lockfile present and no `*`/`latest` ranges (offline). The npm/pnpm audit runs only when ALLOW_NETWORK_AUDIT=true and confirm is true; otherwise it is skipped.',
+    input: confirmInput,
+    run: async (session, input) =>
+      scanResult(await session.scan('dependencies', { confirm: input.confirm })),
+  }),
+  define({
+    name: 'run_full_scan',
+    description:
+      'Use for a full health check of the localhost app: runs the security, SEO and asset scanners (dependency audit only when opted in) and returns counts by severity and category, the top 10 issues and the run id.',
+    input: confirmInput,
+    run: async (session, input) => {
+      const report = await session.scan('full', { confirm: input.confirm });
+      return {
+        run_id: report.run.id,
+        total: report.issues.length,
+        duration_ms: report.durationMs,
+        // Lists, not objects keyed by category: the output redactor masks values under keys like "secret".
+        by_severity: countBy(report.issues, (i) => i.severity, 'severity'),
+        by_category: countBy(report.issues, (i) => i.type, 'category'),
+        top: bySeverity(report.issues).slice(0, 10).map(scanItem),
+        ...(report.notes.length === 0 ? {} : { notes: report.notes }),
+        next: 'Call scan_security, scan_seo or scan_assets for the full list of one area.',
+      };
+    },
+  }),
   define({
     name: 'get_dashboard_url',
     description:
@@ -146,6 +214,46 @@ export const TOOLS: ToolDef[] = [
 export function cap<T>(items: readonly T[]): T[] | { items: T[]; more: string } {
   if (items.length <= MAX_ITEMS) return [...items];
   return { items: items.slice(0, MAX_ITEMS), more: `${String(items.length - MAX_ITEMS)} more` };
+}
+
+function countBy<K extends string>(
+  issues: readonly Issue[],
+  pick: (i: Issue) => string,
+  label: K,
+): ({ [P in K]: string } & { count: number })[] {
+  const counts = new Map<string, number>();
+  for (const i of issues) counts.set(pick(i), (counts.get(pick(i)) ?? 0) + 1);
+  return [...counts].map(
+    ([value, count]) => ({ [label]: value, count }) as { [P in K]: string } & { count: number },
+  );
+}
+
+function bySeverity(issues: readonly Issue[]): Issue[] {
+  return [...issues].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
+}
+
+function scanItem(i: Issue) {
+  return {
+    id: i.id,
+    severity: i.severity,
+    category: i.type,
+    title: i.title,
+    ...(i.file === null ? {} : { file: i.file, line: i.line }),
+    evidence: i.evidence_redacted,
+    fix_kind: i.fix_kind,
+    fix_hint: i.fix_hint,
+    prod_risk: i.prod_risk,
+    ...(i.count > 1 ? { count: i.count } : {}),
+  };
+}
+
+function scanResult(report: ScanReport) {
+  return {
+    run_id: report.run.id,
+    total: report.issues.length,
+    issues: cap(bySeverity(report.issues).map(scanItem)),
+    ...(report.notes.length === 0 ? {} : { notes: report.notes }),
+  };
 }
 
 function consoleItem(i: Issue) {

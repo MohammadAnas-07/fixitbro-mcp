@@ -16,6 +16,7 @@ const KEYS = [
   'LOG_FILE',
   'PORT',
   'DASHBOARD_PORT',
+  'ALLOW_NETWORK_AUDIT',
 ];
 
 if (existsSync('.env')) process.loadEnvFile('.env');

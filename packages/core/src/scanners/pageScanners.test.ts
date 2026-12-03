@@ -1,0 +1,225 @@
+import { describe, expect, it } from 'vitest';
+import { assetsScanner } from './assets.js';
+import { browserSecretsScanner } from './browserSecrets.js';
+import type { Scanner } from './context.js';
+import { headersScanner } from './headers.js';
+import { prodRiskScanner } from './prodRisk.js';
+import { seoScanner } from './seo.js';
+import type { PageImage, PageSnapshot, RecordedResponse } from './snapshot.js';
+import { fakeJwt, fakeStripeSecret, snapshot, testContext } from './testing.js';
+
+const URL0 = 'http://127.0.0.1:4400/';
+
+function doc(headers: Record<string, string> = {}, body = '<html></html>'): RecordedResponse {
+  return { url: URL0, status: 200, resourceType: 'document', headers, size: body.length, body };
+}
+
+function script(path: string, body: string): RecordedResponse {
+  const url = new URL(path, URL0).href;
+  return { url, status: 200, resourceType: 'script', headers: {}, size: body.length, body };
+}
+
+async function run(scanner: Scanner, snap: PageSnapshot, status = 404) {
+  const ctx = testContext({
+    page: () => Promise.resolve(snap),
+    fetchFn: () => Promise.resolve(new Response('not found', { status })),
+  });
+  const found = await scanner.scan(ctx);
+  return { found, titles: found.map((d) => d.title), json: JSON.stringify(found) };
+}
+
+const image = (over: Partial<PageImage>): PageImage => ({
+  src: `${URL0}img.png`,
+  alt: 'A photo',
+  widthAttr: true,
+  heightAttr: true,
+  naturalWidth: 100,
+  naturalHeight: 100,
+  displayWidth: 100,
+  displayHeight: 100,
+  top: 0,
+  loading: null,
+  decorative: false,
+  complete: true,
+  ...over,
+});
+
+describe('browser secrets scanner', () => {
+  it('flags a leaked key as critical/manual with a rotate hint, a stored token as high, and redacts both', async () => {
+    const key = fakeStripeSecret();
+    const jwt = fakeJwt('authenticated');
+    const { found, json } = await run(
+      browserSecretsScanner,
+      snapshot(
+        { localStorage: [['authToken', jwt]] },
+        { responses: [script('/assets/app.js', `const k = "${key}";`)] },
+      ),
+    );
+    const leaked = found.find((d) => d.severity === 'critical');
+    expect(leaked).toMatchObject({ fix_kind: 'manual', type: 'secret' });
+    expect(leaked?.fix_hint).toMatch(/rotate this key first/i);
+    const stored = found.find((d) => d.details['source'] === 'localStorage');
+    expect(stored).toMatchObject({ severity: 'high' });
+    expect(stored?.fix_hint).toMatch(/HttpOnly Secure SameSite cookie/);
+    expect(json).not.toContain(key);
+    expect(json).not.toContain(jwt);
+  });
+
+  it('treats publishable and anon keys as info only', async () => {
+    const pk = ['pk', 'test', 'a1B2c3D4e5F6g7H8i9J0k1L2'].join('_');
+    const { found } = await run(
+      browserSecretsScanner,
+      snapshot({ globals: [['APP_CONFIG', JSON.stringify({ pk, anon: fakeJwt('anon') })]] }),
+    );
+    expect(found.length).toBeGreaterThan(0);
+    expect(found.every((d) => d.severity === 'info')).toBe(true);
+  });
+});
+
+describe('headers scanner', () => {
+  it('reports missing security headers, CORS * with credentials and weak cookie flags', async () => {
+    const api: RecordedResponse = {
+      url: `${URL0}api/public`,
+      status: 200,
+      resourceType: 'fetch',
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-credentials': 'true' },
+      size: 2,
+      body: '{}',
+    };
+    const { found, titles } = await run(
+      headersScanner,
+      snapshot({}, { document: doc({ 'set-cookie': 'sid=abc; Path=/' }), responses: [api] }),
+    );
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        'No Content-Security-Policy header',
+        'X-Content-Type-Options is not nosniff',
+        'CORS allows any origin with credentials on /api/public',
+        'Cookie "sid" is set without HttpOnly',
+      ]),
+    );
+    // localhost is http: HSTS and Secure findings are Low with a production note.
+    for (const t of ['No Strict-Transport-Security header', 'Cookie "sid" is set without Secure']) {
+      const d = found.find((x) => x.title === t);
+      expect(d?.severity).toBe('low');
+      expect(d?.prod_risk.length).toBeGreaterThan(10);
+    }
+  });
+});
+
+describe('seo scanner', () => {
+  it('reports missing title/description/canonical, noindex and missing robots/sitemap', async () => {
+    const { titles } = await run(
+      seoScanner,
+      snapshot(
+        { metas: [{ key: 'robots', content: 'noindex' }], headings: [{ level: 1, text: 'x' }] },
+        { document: doc() },
+      ),
+    );
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        'Page has no <title>',
+        'No meta description',
+        'No canonical link',
+        'Page is marked noindex (meta robots)',
+        'No robots.txt',
+        'No sitemap at /sitemap.xml',
+      ]),
+    );
+  });
+
+  it('checks title length and heading order', async () => {
+    const { titles } = await run(
+      seoScanner,
+      snapshot(
+        {
+          title: 'Short',
+          headings: [
+            { level: 1, text: 'a' },
+            { level: 3, text: 'b' },
+          ],
+        },
+        { document: doc() },
+      ),
+    );
+    expect(titles).toContain('Title is 5 characters (aim for 30-60)');
+    expect(titles).toContain('Heading level skips from h1 to h3');
+  });
+});
+
+describe('assets scanner', () => {
+  it('finds broken, unsized, alt-less, oversized and eager below-the-fold images', async () => {
+    const big: RecordedResponse = {
+      url: `${URL0}hero.png`,
+      status: 200,
+      resourceType: 'image',
+      headers: {},
+      size: 900_000,
+      body: null,
+    };
+    const { titles } = await run(
+      assetsScanner,
+      snapshot(
+        {
+          images: [
+            image({ src: `${URL0}broken.png`, naturalWidth: 0, naturalHeight: 0 }),
+            image({
+              src: `${URL0}hero.png`,
+              alt: null,
+              widthAttr: false,
+              heightAttr: false,
+              naturalWidth: 2000,
+              naturalHeight: 2000,
+              displayWidth: 200,
+              displayHeight: 200,
+              top: 3000,
+            }),
+          ],
+        },
+        { responses: [big] },
+      ),
+    );
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        'Broken image: /broken.png',
+        'Image without alt text: /hero.png',
+        'Image without width/height: /hero.png',
+        'Oversized image: /hero.png',
+        'Below-the-fold image is not lazy-loaded: /hero.png',
+      ]),
+    );
+  });
+
+  it('stays quiet for a sized, small, described image', async () => {
+    const { found } = await run(assetsScanner, snapshot({ images: [image({})] }), 200);
+    expect(found.filter((d) => d.severity !== 'info')).toEqual([]);
+  });
+});
+
+describe('prod-risk scanner', () => {
+  it('finds debugger statements, data-like console.log and dev warnings', async () => {
+    const { titles } = await run(
+      prodRiskScanner,
+      snapshot(
+        {},
+        {
+          responses: [script('/assets/app.js', 'function f() {\n  debugger;\n}')],
+          console: [
+            { type: 'log', text: 'user {email: dev@example.test, plan: pro}' },
+            {
+              type: 'warning',
+              text: 'Warning: Each child in a list should have a unique "key" prop.',
+            },
+          ],
+        },
+      ),
+    );
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        'debugger statement in /assets/app.js',
+        'console.log prints data-like content (1)',
+        'Framework dev-mode warnings in console (1)',
+      ]),
+    );
+  });
+});
