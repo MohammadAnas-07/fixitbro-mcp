@@ -45,6 +45,7 @@ const EnvSchema = z
     ),
     HEADLESS: optional(z.enum(['true', 'false'])),
     ALLOW_NETWORK_AUDIT: optional(z.enum(['true', 'false'])),
+    DASHBOARD_AUTOSTART: optional(z.enum(['true', 'false'])),
     DEV_COMMAND: optional(
       z
         .string()
@@ -94,6 +95,8 @@ export interface Config {
   logFile: string | null;
   /** Lets scan_dependencies run `npm audit` / `pnpm audit` (network) when the call also confirms. */
   allowNetworkAudit: boolean;
+  /** Start the dashboard with the MCP server instead of on first get_dashboard_url. */
+  dashboardAutostart: boolean;
 }
 
 export class ConfigError extends Error {
@@ -119,6 +122,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devCommand: data.DEV_COMMAND ?? null,
     logFile: data.LOG_FILE === undefined ? null : resolveInside(data.PROJECT_ROOT, data.LOG_FILE),
     allowNetworkAudit: data.ALLOW_NETWORK_AUDIT === 'true',
+    dashboardAutostart: data.DASHBOARD_AUTOSTART === 'true',
   };
 }
 
