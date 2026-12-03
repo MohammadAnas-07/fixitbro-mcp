@@ -1,0 +1,59 @@
+import type { IssueStatus, Severity } from '@fixitbro/shared/wire';
+
+const PATHS = {
+  octagon: 'M8 2h8l6 6v8l-6 6H8l-6-6V8z M12 7v6 M12 16.5v.5',
+  triangle: 'M12 3 2 20h20z M12 9v5 M12 17v.5',
+  circle: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 8v5 M12 16v.5',
+  info: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 11v6 M12 7.5v.5',
+  dot: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5 21 21',
+  check: 'M4 12.5 9.5 18 20 6',
+  shield: 'M12 3 4 6v6c0 4.5 3.4 8 8 9c4.6-1 8-4.5 8-9V6z M8.5 12l2.5 2.5 4.5-5',
+  x: 'M6 6l12 12 M18 6 6 18',
+  eyeOff:
+    'M3 3l18 18 M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a15 15 0 0 1-3 3.5 M6.6 6.6C4.3 8 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 4-1',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7 M20 5v6h-6',
+  sun: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+  copy: 'M9 9h11v11H9z M5 15H4V4h11v1',
+  close: 'M6 6l12 12 M18 6 6 18',
+  command: 'M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+/** Decorative unless `label` is given; meaning is always also carried by visible text. */
+export function Icon({ name, className = 'size-4' }: { name: IconName; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`shrink-0 ${className}`}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+export const SEVERITY_ICON: Record<Severity, IconName> = {
+  critical: 'octagon',
+  high: 'triangle',
+  medium: 'circle',
+  low: 'info',
+  info: 'info',
+};
+
+export const STATUS_ICON: Record<IssueStatus, IconName> = {
+  found: 'search',
+  fixing: 'dot',
+  fixed: 'check',
+  verified: 'shield',
+  failed: 'x',
+  ignored: 'eyeOff',
+};

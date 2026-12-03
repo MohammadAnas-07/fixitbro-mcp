@@ -1,0 +1,104 @@
+import { useState } from 'react';
+import { Dialog } from './Dialog';
+
+export interface Command {
+  id: string;
+  label: string;
+  run: () => void;
+  disabled?: boolean;
+}
+
+/** Ctrl/Cmd+K. Lists every action by name; arrows move, Enter runs. */
+export function CommandPalette({
+  commands,
+  onClose,
+}: {
+  commands: Command[];
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const [shake, setShake] = useState(false);
+  const q = query.trim().toLowerCase();
+  const list = commands.filter((c) => !c.disabled && c.label.toLowerCase().includes(q));
+  const current = Math.min(active, Math.max(0, list.length - 1));
+
+  const run = (cmd: Command | undefined) => {
+    if (cmd === undefined) {
+      setShake(true);
+      return;
+    }
+    onClose();
+    cmd.run();
+  };
+
+  return (
+    <Dialog title="Command palette" onClose={onClose}>
+      <div className="p-3">
+        <label htmlFor="palette-input" className="text-xs text-muted">
+          Type a command
+        </label>
+        <input
+          id="palette-input"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="palette-list"
+          aria-activedescendant={list[current] ? `cmd-${list[current].id}` : undefined}
+          aria-describedby={list.length === 0 ? 'palette-empty' : undefined}
+          aria-invalid={list.length === 0 || undefined}
+          autoComplete="off"
+          className={`mt-1 min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-sm ${shake ? 'anim-shake' : ''}`}
+          value={query}
+          onAnimationEnd={() => {
+            setShake(false);
+          }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setActive((current + 1) % Math.max(1, list.length));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setActive((current - 1 + list.length) % Math.max(1, list.length));
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              run(list[current]);
+            }
+          }}
+        />
+      </div>
+      <ul
+        id="palette-list"
+        role="listbox"
+        aria-label="Commands"
+        className="max-h-80 overflow-y-auto px-2 pb-2"
+      >
+        {list.map((cmd, i) => (
+          <li
+            key={cmd.id}
+            id={`cmd-${cmd.id}`}
+            role="option"
+            aria-selected={i === current}
+            className={`flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm ${i === current ? 'bg-raised text-fg' : 'text-muted'}`}
+            onMouseMove={() => {
+              setActive(i);
+            }}
+            onClick={() => {
+              run(cmd);
+            }}
+          >
+            {cmd.label}
+          </li>
+        ))}
+      </ul>
+      {list.length === 0 && (
+        <p id="palette-empty" className="px-5 pb-4 text-sm text-muted">
+          No command matches “{query}”.
+        </p>
+      )}
+    </Dialog>
+  );
+}
