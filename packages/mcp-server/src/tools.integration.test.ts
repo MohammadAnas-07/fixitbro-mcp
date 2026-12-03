@@ -45,7 +45,7 @@ afterAll(async () => {
 });
 
 describe('MCP tools against the broken fixture app', () => {
-  it('lists the six tools, each with a description and a strict input schema', async () => {
+  it('lists the tools, each with a description and a strict input schema', async () => {
     const { tools } = await h.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'check_if_fixed',
@@ -54,6 +54,11 @@ describe('MCP tools against the broken fixture app', () => {
       'get_network_errors',
       'get_server_logs',
       'read_file_and_fix',
+      'run_full_scan',
+      'scan_assets',
+      'scan_dependencies',
+      'scan_security',
+      'scan_seo',
     ]);
     for (const tool of tools) {
       expect(tool.description?.length).toBeGreaterThan(20);
@@ -99,7 +104,7 @@ describe('MCP tools against the broken fixture app', () => {
     expect(out.lines.join('\n')).toContain('broken-app listening');
     expect(out.errors.find((e) => e.message.includes('Database connection failed'))).toMatchObject({
       file: 'server.js',
-      line: 16,
+      line: 17,
     });
   });
 

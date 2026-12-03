@@ -7,7 +7,10 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createLogger, loadConfig } from '@fixitbro/shared';
 import { createFixItBro, type FixItBro } from './server.js';
 
-const FIXTURE = new URL('../../../tests/fixtures/broken-app/', import.meta.url);
+export type FixtureName = 'broken-app' | 'clean-app';
+
+const fixtureUrl = (name: FixtureName) =>
+  new URL(`../../../tests/fixtures/${name}/`, import.meta.url);
 
 export interface Harness {
   client: Client;
@@ -16,6 +19,8 @@ export interface Harness {
   port: number;
   call: (name: string, args?: Record<string, unknown>) => Promise<ToolResult>;
   close: () => Promise<void>;
+  /** Every line the FixItBro logger wrote (debug level). */
+  logLines: string[];
 }
 
 export interface ToolResult {
@@ -39,16 +44,19 @@ export async function freePort(): Promise<number> {
   });
 }
 
-/** Copies the broken fixture app to a temp dir and returns its real path. */
-export function copyFixture(): string {
+/** Copies a fixture app to a temp dir and returns its real path. */
+export function copyFixture(name: FixtureName = 'broken-app'): string {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-fixture-')));
-  cpSync(FIXTURE, dir, { recursive: true });
+  cpSync(fixtureUrl(name), dir, { recursive: true });
   return dir;
 }
 
 /** Starts FixItBro (which spawns the fixture via DEV_COMMAND) and connects an MCP client in memory. */
-export async function startHarness(): Promise<Harness> {
-  const root = copyFixture();
+export async function startHarness(
+  fixture: FixtureName = 'broken-app',
+  env: Record<string, string> = {},
+): Promise<Harness> {
+  const root = copyFixture(fixture);
   const port = await freePort();
   const corsPort = await freePort();
   const config = loadConfig({
@@ -56,8 +64,13 @@ export async function startHarness(): Promise<Harness> {
     PROJECT_ROOT: root,
     DEV_COMMAND: `node server.js ${String(port)} ${String(corsPort)}`,
     LOG_LEVEL: 'error',
+    ...env,
   });
-  const app = createFixItBro(config, createLogger({ level: 'error' }));
+  const logLines: string[] = [];
+  const app = createFixItBro(
+    config,
+    createLogger({ level: 'debug', write: (line) => logLines.push(line) }),
+  );
   await app.start();
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'fixitbro-test', version: '0.0.0' });
@@ -76,5 +89,5 @@ export async function startHarness(): Promise<Harness> {
     await app.close();
     rmSync(root, { recursive: true, force: true });
   };
-  return { client, app, root, port, call, close };
+  return { client, app, root, port, call, close, logLines };
 }

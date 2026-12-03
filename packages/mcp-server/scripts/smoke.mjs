@@ -54,7 +54,7 @@ let failed = false;
 try {
   await client.connect(transport);
   const { tools } = await client.listTools();
-  check('tools/list', tools.length === 6, tools.map((t) => t.name).join(', '));
+  check('tools/list', tools.length === 11, tools.map((t) => t.name).join(', '));
 
   const con = (await call('get_console_errors', { reload: true, waitMs: 1500 })).json;
   const typeError = con.issues.find((i) => i.message.includes('TypeError'));
@@ -96,6 +96,17 @@ try {
     recheck.checked[0]?.result === 'still broken',
     `${recheck.checked[0]?.result}; new=${recheck.new_issues.length}`,
   );
+
+  // Scanners: one full scan (dependency audit is opt-in and never runs here).
+  const full = (await call('run_full_scan')).json;
+  const critical = full.by_severity.find((s) => s.severity === 'critical')?.count ?? 0;
+  check(
+    'run_full_scan',
+    critical > 0 && full.top.length === 10,
+    `${full.total} issues, ${critical} critical, ${full.duration_ms} ms`,
+  );
+  const deps = (await call('scan_dependencies')).json;
+  check('scan_dependencies', /skipped, opt-in/.test(deps.notes?.join(' ') ?? ''), deps.notes?.[0]);
 
   const dash = await call('get_dashboard_url');
   check('get_dashboard_url', dash.text.includes('dashboard not built yet'), dash.text);
