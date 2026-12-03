@@ -1,0 +1,37 @@
+#!/usr/bin/env node
+import { ConfigError, createLogger, loadConfig } from '@fixitbro/shared';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { createFixItBro } from './server.js';
+
+// stdout is the MCP channel: everything else goes to stderr.
+async function main(): Promise<void> {
+  const config = loadConfig();
+  const logger = createLogger({ level: config.logLevel });
+  const app = createFixItBro(config, logger);
+  await app.start();
+  let closing = false;
+  const shutdown = (): void => {
+    if (closing) return;
+    closing = true;
+    app.close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        logger.error('shutdown failed', { error });
+        process.exit(1);
+      },
+    );
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+  process.stdin.on('close', shutdown);
+  await app.server.connect(new StdioServerTransport());
+  logger.info('fixitbro mcp server ready', { target: config.targetUrl });
+}
+
+main().catch((error: unknown) => {
+  process.stderr.write(
+    `${error instanceof ConfigError ? error.message : 'FixItBro failed to start.'}\n`,
+  );
+  if (!(error instanceof ConfigError)) process.stderr.write(`${String(error)}\n`);
+  process.exit(1);
+});
