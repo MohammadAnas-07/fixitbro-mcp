@@ -120,6 +120,8 @@ describe('MCP tools against the broken fixture app', () => {
     expect(out.fix.diff).toContain(
       "+  document.querySelector('h1').textContent = user.profile?.name;",
     );
+    // Kept on the issue so the dashboard can show the diff without reading files.
+    expect(h.app.session.getIssue(id).suggestion?.diff).toBe(out.fix.diff);
   });
 
   it('read_file_and_fix says so when an issue has no source file', async () => {

@@ -204,13 +204,19 @@ export class Session {
   }
 
   /** Reads the code around an issue and suggests a fix. Never writes. */
-  readForFix(id: string): FixReport {
-    const issue = this.getIssue(id);
+  async readForFix(id: string): Promise<FixReport> {
+    const found = this.getIssue(id);
     const window =
-      issue.file === null
+      found.file === null
         ? null
-        : readProjectFile(this.config.projectRoot, issue.file, issue.line ?? 1);
-    return { issue, window, suggestion: suggestFix(issue, window) };
+        : readProjectFile(this.config.projectRoot, found.file, found.line ?? 1);
+    const suggestion = suggestFix(found, window);
+    const issue = await this.exclusive(async () => {
+      const stored = await this.store.putIssue({ ...this.getIssue(id), suggestion });
+      this.bus.emit({ type: 'issue.updated', issue: stored });
+      return stored;
+    });
+    return { issue, window, suggestion };
   }
 
   /** Reloads, re-collects and compares fingerprints for one issue or all open ones. */

@@ -106,19 +106,19 @@ export const TOOLS: ToolDef[] = [
     description:
       'Use after a get_* tool returned an issue id: reads the mapped source window (with line numbers) and returns the error plus a suggested fix as a diff. Read-only; it does not edit files.',
     input: z.strictObject({ issueId }),
-    run: (session, input) => {
-      const { issue, window, suggestion } = session.readForFix(input.issueId);
+    run: async (session, input) => {
+      const { issue, window, suggestion } = await session.readForFix(input.issueId);
       if (window === null) {
-        return Promise.resolve({
+        return {
           mapped: false,
           id: issue.id,
           error: issue.title,
           reason:
             'This issue has no source file in PROJECT_ROOT (network call, bundled or external code).',
           fix: suggestion,
-        });
+        };
       }
-      return Promise.resolve({
+      return {
         mapped: true,
         id: issue.id,
         file: window.file,
@@ -126,7 +126,7 @@ export const TOOLS: ToolDef[] = [
         error: issue.title,
         code: window.code,
         fix: suggestion,
-      });
+      };
     },
   }),
   define({

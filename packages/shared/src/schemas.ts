@@ -63,6 +63,14 @@ export const RunSchema = z.object({
 });
 export type Run = z.infer<typeof RunSchema>;
 
+/** Last suggestion from read_file_and_fix, kept so the dashboard can show it without file access. */
+export const SuggestionSchema = z.object({
+  cause: z.string(),
+  diff: z.string().nullable(),
+  confidence: z.enum(['high', 'medium', 'low']),
+});
+export type Suggestion = z.infer<typeof SuggestionSchema>;
+
 export const IssueSchema = z.object({
   id: z.uuid(),
   run_id: z.uuid(),
@@ -84,6 +92,7 @@ export const IssueSchema = z.object({
   count: z.number().int().positive(),
   /** Small typed facts per issue type (kind, column, method, status, cause...). */
   details: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  suggestion: SuggestionSchema.optional(),
   created_at: timestamp,
   updated_at: timestamp,
 });
