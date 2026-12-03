@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { isLocalHostname, redact, type IssueType, type Severity } from '@fixitbro/shared';
+import {
+  isLocalHostname,
+  redact,
+  type FixKind,
+  type IssueType,
+  type Severity,
+} from '@fixitbro/shared';
 import type {
   NetworkCause,
   RawConsoleEvent,
@@ -19,6 +25,9 @@ export interface IssueDraft {
   line: number | null;
   details: Record<string, string | number | boolean | null>;
   evidence: string;
+  fix_kind: FixKind;
+  fix_hint: string;
+  prod_risk: string;
 }
 
 const MAX_TITLE = 300;
@@ -63,6 +72,9 @@ function fromConsole(e: RawConsoleEvent, ctx: MapContext): IssueDraft {
     file: loc?.file ?? null,
     line: loc?.line ?? null,
     details: { kind: e.kind, column: loc?.column ?? null },
+    fix_kind: 'assisted',
+    fix_hint: 'Call read_file_and_fix with this issue id for the code and a suggested change.',
+    prod_risk: 'Users hit this error and the page may stop working for them.',
     evidence: redact(
       e.stack ??
         e.frames.map((f) => `at ${f.url}:${String(f.line)}:${String(f.column)}`).join('\n'),
@@ -105,6 +117,9 @@ function fromNetwork(e: RawNetworkEvent, ctx: MapContext): IssueDraft {
       same_origin: sameOrigin,
       external: !isLocalHostname(url.hostname),
     },
+    fix_kind: 'manual',
+    fix_hint: 'Check the request URL, the server route and its logs (get_server_logs).',
+    prod_risk: 'The feature that depends on this request breaks for users.',
     evidence: redact(
       `${e.method} ${e.url} ${e.status === null ? (e.errorText ?? e.cause) : String(e.status)}`,
     ),
@@ -129,6 +144,9 @@ function fromServer(e: RawServerError, ctx: MapContext): IssueDraft {
     file: loc?.file ?? null,
     line: loc?.line ?? null,
     details: { kind: e.kind, column: loc?.column ?? null },
+    fix_kind: 'assisted',
+    fix_hint: 'Call read_file_and_fix with this issue id to see the failing server code.',
+    prod_risk: 'The server fails the same way in production and requests return errors.',
     evidence: redact(e.stack),
   };
 }
@@ -145,7 +163,7 @@ function normalize(message: string): string {
   );
 }
 
-function fingerprint(...parts: string[]): string {
+export function fingerprint(...parts: string[]): string {
   return createHash('sha256').update(parts.join('\u0000')).digest('hex').slice(0, 16);
 }
 

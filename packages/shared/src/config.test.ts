@@ -27,6 +27,7 @@ describe('loadConfig', () => {
       headless: true,
       devCommand: null,
       logFile: null,
+      allowNetworkAudit: false,
     });
   });
 

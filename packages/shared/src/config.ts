@@ -44,6 +44,7 @@ const EnvSchema = z
         .refine(isLocalCdpUrl, 'must be an http(s) or ws(s) URL on localhost, 127.0.0.1 or [::1]'),
     ),
     HEADLESS: optional(z.enum(['true', 'false'])),
+    ALLOW_NETWORK_AUDIT: optional(z.enum(['true', 'false'])),
     DEV_COMMAND: optional(
       z
         .string()
@@ -91,6 +92,8 @@ export interface Config {
   devCommand: string[] | null;
   /** Absolute path inside projectRoot. */
   logFile: string | null;
+  /** Lets scan_dependencies run `npm audit` / `pnpm audit` (network) when the call also confirms. */
+  allowNetworkAudit: boolean;
 }
 
 export class ConfigError extends Error {
@@ -115,6 +118,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     headless: data.HEADLESS !== 'false',
     devCommand: data.DEV_COMMAND ?? null,
     logFile: data.LOG_FILE === undefined ? null : resolveInside(data.PROJECT_ROOT, data.LOG_FILE),
+    allowNetworkAudit: data.ALLOW_NETWORK_AUDIT === 'true',
   };
 }
 

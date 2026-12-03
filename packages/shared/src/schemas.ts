@@ -3,7 +3,7 @@ import { isLocalTargetUrl } from './target.js';
 
 // Field names match docs/database.md so stored JSON maps 1:1.
 
-export const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
+export const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low', 'info']);
 export type Severity = z.infer<typeof SeveritySchema>;
 
 export const IssueTypeSchema = z.enum([
@@ -19,6 +19,10 @@ export const IssueTypeSchema = z.enum([
   'dev_prod',
 ]);
 export type IssueType = z.infer<typeof IssueTypeSchema>;
+
+/** autofix: FixItBro can write the change; assisted: suggested diff to review; manual: a person must act. */
+export const FixKindSchema = z.enum(['autofix', 'assisted', 'manual']);
+export type FixKind = z.infer<typeof FixKindSchema>;
 
 export const IssueStatusSchema = z.enum([
   'found',
@@ -69,6 +73,11 @@ export const IssueSchema = z.object({
   file: z.string().min(1).nullable(),
   line: z.number().int().positive().nullable(),
   evidence_redacted: z.string(),
+  fix_kind: FixKindSchema,
+  /** Short next step. */
+  fix_hint: z.string().min(1),
+  /** One plain sentence: why this hurts in production. */
+  prod_risk: z.string().min(1),
   status: IssueStatusSchema,
   /** Times seen in the latest run that saw it. */
   count: z.number().int().positive(),
