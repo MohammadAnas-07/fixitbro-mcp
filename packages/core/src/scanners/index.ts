@@ -51,17 +51,26 @@ export function scannersFor(group: ScanGroup, networkAudit: boolean): ScannerNam
  * Runs scanners in parallel on one shared context (one page snapshot, one response cache).
  * A failing scanner adds a note and does not stop the others.
  */
+export interface ScannerRun {
+  drafts: IssueDraft[];
+  /** Scanners that threw; their findings are unknown, not absent. */
+  failed: ScannerName[];
+}
+
+/** Runs scanners in parallel. A failing scanner adds a note and is listed in `failed`. */
 export async function runScanners(
   names: readonly ScannerName[],
   ctx: ScanContext,
   logger: Logger,
-): Promise<IssueDraft[]> {
+): Promise<ScannerRun> {
+  const failed: ScannerName[] = [];
   const results = await Promise.all(
     names.map(async (name) => {
       try {
         return await SCANNERS[name].scan(ctx);
       } catch (error) {
         logger.warn('scanner failed', { scanner: name, error });
+        failed.push(name);
         ctx.notes.push(
           `Scanner ${name} failed (${error instanceof Error ? error.message : 'unknown error'}).`,
         );
@@ -69,7 +78,7 @@ export async function runScanners(
       }
     }),
   );
-  return results.flat();
+  return { drafts: results.flat(), failed };
 }
 
 export { AUDIT_SKIPPED, parseAudit, type Advisory } from './dependencies.js';

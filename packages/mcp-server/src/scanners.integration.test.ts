@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { redact } from '@fixitbro/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './test-helpers.js';
 
@@ -75,6 +74,26 @@ describe('scanners against the broken fixture app', () => {
     await h.close();
   });
 
+  it('run_full_scan (cold: browser launch + first load) returns counts, top 10 and a run id within 20 s', async () => {
+    const started = Date.now();
+    const res = await h.call('run_full_scan');
+    const elapsed = Date.now() - started;
+    outputs.push(res.text);
+    const out = res.json as FullOut;
+    process.stderr.write(`run_full_scan cold: ${String(elapsed)} ms
+`);
+    expect(elapsed).toBeLessThan(20_000);
+    expect(out.run_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(out.top).toHaveLength(10);
+    expect(out.top[0]?.severity).toBe('critical');
+    expect(out.by_severity.reduce((n, s) => n + s.count, 0)).toBe(out.total);
+    expect(out.by_category.map((c) => c.category)).toEqual(
+      expect.arrayContaining(['secret', 'exposure', 'header', 'seo', 'asset', 'dev_prod']),
+    );
+    // Dependencies are opt-in: not part of the full scan.
+    expect(out.by_category.map((c) => c.category)).not.toContain('dependency');
+  }, 30_000);
+
   it('scan_security finds the leaked key, the stored token, /.env, the source map, CORS, cookie flags and dev leftovers', async () => {
     const found = items(await scan('scan_security'));
     const byTitle = new Map(found.map((i) => [i.title, i]));
@@ -131,6 +150,16 @@ describe('scanners against the broken fixture app', () => {
     });
   }, 30_000);
 
+  it('check_if_fixed keeps an offline dependency issue broken (re-checked, not assumed fixed)', async () => {
+    const out = await scan('scan_dependencies');
+    const lockfile = items(out).find((i) => i.title.startsWith('No lockfile'));
+    expect(lockfile).toBeDefined();
+    const res = await h.call('check_if_fixed', { issueId: lockfile?.id });
+    expect(res.json).toMatchObject({
+      checked: [expect.objectContaining({ id: lockfile?.id, result: 'still broken' })],
+    });
+  }, 30_000);
+
   it('scan_assets finds the broken image, the missing alt and the huge image', async () => {
     const titles = items(await scan('scan_assets')).map((i) => i.title);
     expect(titles).toEqual(
@@ -151,24 +180,6 @@ describe('scanners against the broken fixture app', () => {
     );
   }, 30_000);
 
-  it('run_full_scan returns counts, top 10 and a run id within 20 s', async () => {
-    const started = Date.now();
-    const res = await h.call('run_full_scan');
-    const elapsed = Date.now() - started;
-    outputs.push(res.text);
-    const out = res.json as FullOut;
-    expect(elapsed).toBeLessThan(20_000);
-    expect(out.run_id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(out.top).toHaveLength(10);
-    expect(out.top[0]?.severity).toBe('critical');
-    expect(out.by_severity.reduce((n, s) => n + s.count, 0)).toBe(out.total);
-    expect(out.by_category.map((c) => c.category)).toEqual(
-      expect.arrayContaining(['secret', 'exposure', 'header', 'seo', 'asset', 'dev_prod']),
-    );
-    // Dependencies are opt-in: not part of the full scan.
-    expect(out.by_category.map((c) => c.category)).not.toContain('dependency');
-  }, 30_000);
-
   it('never leaks a raw fixture secret into tool output, .fixitbro/ files or logs', () => {
     const stored = readdirSync(join(h.root, '.fixitbro'))
       .filter((f) => f.endsWith('.json'))
@@ -178,15 +189,17 @@ describe('scanners against the broken fixture app', () => {
     for (const secret of RAW_SECRETS) expect(everything).not.toContain(secret);
   });
 
-  it('keeps hints readable: redaction does not mangle title, fix_hint or prod_risk', () => {
-    const all = outputs.flatMap((o) => {
-      const out = JSON.parse(o) as Partial<ScanOut & FullOut>;
-      return out.issues === undefined ? (out.top ?? []) : items(out as ScanOut);
-    });
+  it('keeps titles, hints, prod risk and notes readable (no masking by the output redactor)', () => {
+    const parsed = outputs.map((o) => JSON.parse(o) as Partial<ScanOut & FullOut>);
+    const all = parsed.flatMap((out) =>
+      out.issues === undefined ? (out.top ?? []) : items(out as ScanOut),
+    );
     expect(all.length).toBeGreaterThan(0);
-    for (const i of all) {
-      for (const text of [i.title, i.fix_hint, i.prod_risk]) expect(redact(text)).toBe(text);
-    }
+    const texts = [
+      ...all.flatMap((i) => [i.title, i.fix_hint, i.prod_risk]),
+      ...parsed.flatMap((out) => out.notes ?? []),
+    ];
+    for (const text of texts) expect(text).not.toMatch(/\[REDACTED\]|\*{4}/);
   });
 });
 

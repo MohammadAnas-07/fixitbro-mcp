@@ -195,6 +195,6 @@ function advisoryIssue(a: Advisory): IssueDraft {
     fixKind: 'assisted',
     fixHint: `Upgrade ${a.name} to a patched version (npm audit fix / pnpm update ${a.name}).`,
     prodRisk: 'A known, published vulnerability ships with your app.',
-    details: { name: a.name, range: a.range },
+    details: { rule: 'audit', name: a.name, range: a.range },
   });
 }

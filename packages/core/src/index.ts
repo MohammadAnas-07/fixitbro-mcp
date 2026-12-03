@@ -47,5 +47,6 @@ export {
   type FetchResult,
   type ScanContext,
   type ScanGroup,
+  type ScannerRun,
   type ScannerName,
 } from './scanners/index.js';

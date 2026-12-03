@@ -145,7 +145,7 @@ export class Session {
       const names = scannersFor(group, networkAudit);
       // Load the page first: it waits for the dev server, so HTTP probes do not race its startup.
       if (names.some((n) => SCANNERS[n].usesTarget)) await ctx.page();
-      const drafts = await runScanners(names, ctx, this.logger);
+      const { drafts } = await runScanners(names, ctx, this.logger);
       const { run, issues } = await this.recordDrafts(drafts);
       return { run, issues, notes: ctx.notes, durationMs: Date.now() - started };
     });
@@ -201,10 +201,15 @@ export class Session {
     const browser = await this.collectBrowser({ reload: true, waitMs });
     const server = await this.collectServer(this.logs.since(cursor));
     const scanned = await this.rescan(targets);
-    const fresh = [...browser, ...server, ...scanned];
+    const fresh = [...browser, ...server, ...scanned.issues];
     const seen = new Set(fresh.map((i) => i.fingerprint));
     const checked: CheckResult['checked'] = [];
     for (const target of targets) {
+      // Not re-checked (scanner failed, or an audit advisory without a fresh confirm): never "fixed".
+      if (scanned.unchecked.has(target.id)) {
+        checked.push({ issue: target, fixed: false });
+        continue;
+      }
       const fixed = !seen.has(target.fingerprint);
       const issue = await this.setStatus(this.getIssue(target.id), fixed ? 'verified' : 'failed');
       checked.push({ issue, fixed });
@@ -212,21 +217,34 @@ export class Session {
     return { checked, newIssues: fresh.filter((i) => !known.has(i.fingerprint)) };
   }
 
-  /** Re-runs the scanners that produced the given issues (none for console/network/server issues). */
-  private rescan(targets: readonly Issue[]): Promise<Issue[]> {
-    const names = new Set<ScannerName>();
-    for (const t of targets) {
+  /**
+   * Re-runs the scanners that produced the given issues (none for console/network/server issues).
+   * The dependency audit stays off (it needs a fresh confirm); its offline checks still run.
+   */
+  private async rescan(
+    targets: readonly Issue[],
+  ): Promise<{ issues: Issue[]; unchecked: Set<string> }> {
+    const scannerOf = (t: Issue): ScannerName | null => {
       const name = t.details['scanner'];
-      if (typeof name === 'string' && Object.hasOwn(SCANNERS, name)) names.add(name as ScannerName);
-    }
-    if (names.size === 0) return Promise.resolve([]);
-    return this.exclusive(async () => {
-      const ctx = this.scanContext(false);
-      // A target from the opt-in audit is never re-checked without a fresh confirm.
-      names.delete('dependencies');
-      const drafts = await runScanners([...names], ctx, this.logger);
-      return (await this.recordDrafts(drafts)).issues;
+      return typeof name === 'string' && Object.hasOwn(SCANNERS, name)
+        ? (name as ScannerName)
+        : null;
+    };
+    const names = new Set(targets.map(scannerOf).filter((n) => n !== null));
+    if (names.size === 0) return { issues: [], unchecked: new Set() };
+    const { issues, failed } = await this.exclusive(async () => {
+      const run = await runScanners([...names], this.scanContext(false), this.logger);
+      return { issues: (await this.recordDrafts(run.drafts)).issues, failed: run.failed };
     });
+    const unchecked = new Set(
+      targets
+        .filter((t) => {
+          const name = scannerOf(t);
+          return name !== null && (failed.includes(name) || t.details['rule'] === 'audit');
+        })
+        .map((t) => t.id),
+    );
+    return { issues, unchecked };
   }
 
   private async record(raw: RawEvent[]): Promise<Issue[]> {
