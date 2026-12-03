@@ -10,7 +10,7 @@ export {
   type LogLine,
   type LogSource,
 } from './collectors/serverLogs.js';
-export { FixItBroError } from './errors.js';
+export { FixItBroError, TargetUnreachableError } from './errors.js';
 export { EventBus, type EventOf, type EventType } from './events/bus.js';
 export { readProjectFile, resolveProjectFile, type FileWindow } from './files/fileReader.js';
 export { suggestFix, type FixSuggestion } from './fixer/suggest.js';

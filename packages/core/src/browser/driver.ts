@@ -6,7 +6,7 @@ import {
   type CDPSession,
   type Page,
 } from 'playwright';
-import { FixItBroError } from '../errors.js';
+import { FixItBroError, TargetUnreachableError } from '../errors.js';
 import { redactQuery } from '../collectors/network.js';
 
 const LAUNCH_TIMEOUT = 30_000;
@@ -142,7 +142,7 @@ export class BrowserDriver {
         const refused = /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_EMPTY_RESPONSE/.test(text);
         if (!refused || Date.now() > deadline) {
           this.logger.warn('target navigation failed', { error });
-          throw new FixItBroError(
+          throw new TargetUnreachableError(
             'Target is not reachable at TARGET_URL. Is the dev server running?',
           );
         }

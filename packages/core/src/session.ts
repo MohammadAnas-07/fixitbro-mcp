@@ -13,7 +13,7 @@ import { BrowserDriver } from './browser/driver.js';
 import { ConsoleCollector } from './collectors/console.js';
 import { NetworkCollector } from './collectors/network.js';
 import { detectServerErrors, ServerLogs, type LogLine } from './collectors/serverLogs.js';
-import { FixItBroError } from './errors.js';
+import { FixItBroError, TargetUnreachableError } from './errors.js';
 import { EventBus } from './events/bus.js';
 import { readProjectFile, type FileWindow } from './files/fileReader.js';
 import { suggestFix, type FixSuggestion } from './fixer/suggest.js';
@@ -143,12 +143,35 @@ export class Session {
       const networkAudit = this.config.allowNetworkAudit && opts.confirm;
       const ctx = this.scanContext(networkAudit);
       const names = scannersFor(group, networkAudit);
-      // Load the page first: it waits for the dev server, so HTTP probes do not race its startup.
-      if (names.some((n) => SCANNERS[n].usesTarget)) await ctx.page();
-      const { drafts } = await runScanners(names, ctx, this.logger);
-      const { run, issues } = await this.recordDrafts(drafts);
-      return { run, issues, notes: ctx.notes, durationMs: Date.now() - started };
+      const run = await this.startRun();
+      let drafts: IssueDraft[];
+      try {
+        // Load the page first: it waits for the dev server, so HTTP probes do not race its startup.
+        if (names.some((n) => SCANNERS[n].usesTarget)) await ctx.page();
+        drafts = (
+          await runScanners(names, ctx, this.logger, (scanner, done, total) => {
+            this.bus.emit({ type: 'scan.progress', run_id: run.id, scanner, done, total });
+          })
+        ).drafts;
+      } catch (error) {
+        if (error instanceof TargetUnreachableError) {
+          this.bus.emit({
+            type: 'target.offline',
+            target_url: this.config.targetUrl,
+            reason: error.message,
+          });
+        }
+        await this.finishRun(run, 'failed', []);
+        throw error;
+      }
+      const { issues, run: done } = await this.recordInto(run, drafts);
+      return { run: done, issues, notes: ctx.notes, durationMs: Date.now() - started };
     });
+  }
+
+  /** Ignore hides an issue from open lists and survives re-scans; un-ignore reopens it as found. */
+  setIgnored(id: string, ignored: boolean): Promise<Issue> {
+    return this.exclusive(() => this.setStatus(this.getIssue(id), ignored ? 'ignored' : 'found'));
   }
 
   /** Fresh context per run. The page is loaded once, on first use. */
@@ -254,7 +277,13 @@ export class Session {
   private async recordDrafts(
     drafts: readonly IssueDraft[],
   ): Promise<{ run: Run; issues: Issue[] }> {
-    const run = await this.startRun();
+    return this.recordInto(await this.startRun(), drafts);
+  }
+
+  private async recordInto(
+    run: Run,
+    drafts: readonly IssueDraft[],
+  ): Promise<{ run: Run; issues: Issue[] }> {
     const issues: Issue[] = [];
     try {
       for (const { draft, count } of dedupe(drafts)) {
