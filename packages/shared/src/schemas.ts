@@ -63,6 +63,14 @@ export const RunSchema = z.object({
 });
 export type Run = z.infer<typeof RunSchema>;
 
+/** Last suggestion from read_file_and_fix, kept so the dashboard can show it without file access. */
+export const SuggestionSchema = z.object({
+  cause: z.string(),
+  diff: z.string().nullable(),
+  confidence: z.enum(['high', 'medium', 'low']),
+});
+export type Suggestion = z.infer<typeof SuggestionSchema>;
+
 export const IssueSchema = z.object({
   id: z.uuid(),
   run_id: z.uuid(),
@@ -73,16 +81,18 @@ export const IssueSchema = z.object({
   file: z.string().min(1).nullable(),
   line: z.number().int().positive().nullable(),
   evidence_redacted: z.string(),
-  fix_kind: FixKindSchema,
+  // Defaults keep issues.json files written before chunk 3 loadable.
+  fix_kind: FixKindSchema.default('manual'),
   /** Short next step. */
-  fix_hint: z.string().min(1),
+  fix_hint: z.string().min(1).default('Run the scan again for a fix hint.'),
   /** One plain sentence: why this hurts in production. */
-  prod_risk: z.string().min(1),
+  prod_risk: z.string().min(1).default('Not assessed (saved by an older version).'),
   status: IssueStatusSchema,
   /** Times seen in the latest run that saw it. */
   count: z.number().int().positive(),
   /** Small typed facts per issue type (kind, column, method, status, cause...). */
   details: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+  suggestion: SuggestionSchema.optional(),
   created_at: timestamp,
   updated_at: timestamp,
 });

@@ -28,6 +28,7 @@ describe('loadConfig', () => {
       devCommand: null,
       logFile: null,
       allowNetworkAudit: false,
+      dashboardAutostart: false,
     });
   });
 
@@ -101,6 +102,13 @@ describe('loadConfig', () => {
       LOG_LEVEL: 'debug',
     });
     expect(config).toMatchObject({ port: 5000, dashboardPort: 5001, logLevel: 'debug' });
+  });
+
+  it('reads DASHBOARD_AUTOSTART and rejects other values', () => {
+    expect(loadConfig({ ...base, DASHBOARD_AUTOSTART: 'true' }).dashboardAutostart).toBe(true);
+    expect(() => loadConfig({ ...base, DASHBOARD_AUTOSTART: 'yes' })).toThrow(
+      /DASHBOARD_AUTOSTART/,
+    );
   });
 
   it.each(['0', '65536', 'abc', '80.5', '-1', ''])('rejects port %j', (port) => {

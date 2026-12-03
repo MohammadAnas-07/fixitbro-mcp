@@ -108,8 +108,20 @@ try {
   const deps = (await call('scan_dependencies')).json;
   check('scan_dependencies', /skipped, opt-in/.test(deps.notes?.join(' ') ?? ''), deps.notes?.[0]);
 
+  // The dashboard runs in the same process as MCP stdio: the calls after it prove stdout stays clean.
   const dash = await call('get_dashboard_url');
-  check('get_dashboard_url', dash.text.includes('dashboard not built yet'), dash.text);
+  const url = dash.json?.url ?? '';
+  check(
+    'get_dashboard_url',
+    /^http:\/\/127\.0\.0\.1:\d+\/#token=[\w-]{43}$/.test(url),
+    url.replace(/#token=.*/, '#token=<hidden>'),
+  );
+  const res = await fetch(url.replace(/#.*/, 'api/state'), {
+    headers: { authorization: `Bearer ${url.split('#token=')[1] ?? ''}` },
+  });
+  check('dashboard /api/state', res.status === 200, `HTTP ${String(res.status)}`);
+  const again = await call('get_dashboard_url');
+  check('get_dashboard_url reuse', again.json?.url === url, 'same URL');
   console.log('smoke ok');
 } catch (error) {
   failed = true;

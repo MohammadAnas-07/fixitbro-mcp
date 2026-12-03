@@ -141,10 +141,11 @@ async function trackedEnv(ctx: ScanContext): Promise<IssueDraft[]> {
 function gitignoreCoverage(root: string, envFiles: string[]): IssueDraft[] {
   const path = join(root, '.gitignore');
   const lines = existsSync(path) ? readFileSync(path, 'utf8').split(/\r?\n/) : null;
-  const realEnv = envFiles.some((f) => !ENV_TEMPLATE.test(basename(f)));
-  const missing = ['.env', '.env.local'].filter(
-    (name) => lines === null || !isIgnored(lines, name),
-  );
+  const realNames = envFiles.map((f) => basename(f)).filter((n) => !ENV_TEMPLATE.test(n));
+  const realEnv = realNames.length > 0;
+  // Every real env file present, plus the two names most tools create later.
+  const names = [...new Set(['.env', '.env.local', ...realNames])];
+  const missing = names.filter((name) => lines === null || !isIgnored(lines, name));
   if (missing.length === 0) return [];
   return [
     finding('project_secrets', {

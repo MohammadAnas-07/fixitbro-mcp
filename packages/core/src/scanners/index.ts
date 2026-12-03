@@ -62,18 +62,27 @@ export async function runScanners(
   names: readonly ScannerName[],
   ctx: ScanContext,
   logger: Logger,
+  onDone: (name: ScannerName, done: number, total: number) => void = () => undefined,
 ): Promise<ScannerRun> {
   const failed: ScannerName[] = [];
+  let done = 0;
+  const finish = (name: ScannerName) => {
+    done += 1;
+    onDone(name, done, names.length);
+  };
   const results = await Promise.all(
     names.map(async (name) => {
       try {
-        return await SCANNERS[name].scan(ctx);
+        const drafts = await SCANNERS[name].scan(ctx);
+        finish(name);
+        return drafts;
       } catch (error) {
         logger.warn('scanner failed', { scanner: name, error });
         failed.push(name);
         ctx.notes.push(
           `Scanner ${name} failed (${error instanceof Error ? error.message : 'unknown error'}).`,
         );
+        finish(name);
         return [];
       }
     }),

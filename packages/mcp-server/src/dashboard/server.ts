@@ -1,0 +1,279 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { FixItBroError, type Session } from '@fixitbro/core';
+import {
+  DashboardStateSchema,
+  EventSchema,
+  countIssues,
+  redactValue,
+  type DashboardState,
+  type FixItBroEvent,
+  type Logger,
+} from '@fixitbro/shared';
+import { z } from 'zod';
+import { hasToken, isTrustedRequest, newToken, setSecurityHeaders } from './security.js';
+import { EventStream } from './sse.js';
+import { readStatic } from './static.js';
+
+export const HOST = '127.0.0.1';
+const MAX_BODY = 4096;
+const RECENT_RUNS = 20;
+const DEFAULT_STATIC = fileURLToPath(new URL('../../../../apps/dashboard/dist/', import.meta.url));
+
+export interface DashboardOptions {
+  session: Session;
+  logger: Logger;
+  /** Preferred port; a random free port is used when it is busy. 0 = random. */
+  port: number;
+  /** Built dashboard (apps/dashboard/dist). */
+  staticDir?: string;
+  /** Minimum time between dashboard-started scans. */
+  scanCooldownMs?: number;
+  maxClients?: number;
+  heartbeatMs?: number;
+  /** What Re-scan runs. Default: the full scan, network audit off. */
+  startScan?: () => Promise<unknown>;
+}
+
+const EVENT_TYPES = EventSchema.options.map((o) => o.shape.type.value);
+const ScanBody = z.strictObject({});
+const IgnoreBody = z.strictObject({ ignored: z.boolean() });
+const IssueId = z.uuid();
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly headers: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Dashboard HTTP + SSE server. Separate from the MCP tools; bound to 127.0.0.1 only.
+ * Never writes to stdout (MCP stdio owns it); logs go through the stderr logger.
+ */
+export class DashboardServer {
+  readonly token = newToken();
+  private readonly stream: EventStream;
+  private readonly unsubscribe: (() => void)[];
+  private scanning = false;
+  private lastScanAt = 0;
+  private server: Server | null = null;
+  port = 0;
+
+  private constructor(private readonly opts: DashboardOptions) {
+    this.stream = new EventStream(opts.maxClients ?? 8, opts.heartbeatMs ?? 15_000);
+    const bus = opts.session.bus;
+    this.unsubscribe = EVENT_TYPES.map((type) =>
+      bus.on(type, (event: FixItBroEvent) => {
+        if (event.type === 'scan.started') this.scanning = true;
+        if (event.type === 'scan.finished') this.scanning = false;
+        this.stream.publish(event);
+      }),
+    );
+  }
+
+  static async start(opts: DashboardOptions): Promise<DashboardServer> {
+    const dash = new DashboardServer(opts);
+    await dash.listen();
+    return dash;
+  }
+
+  /** The address the socket is actually bound to. */
+  get address(): string | null {
+    const info = this.server?.address();
+    return typeof info === 'object' && info !== null ? info.address : null;
+  }
+
+  /** Open this; the page reads the token from the fragment, which never reaches the server. */
+  get url(): string {
+    return `http://${HOST}:${String(this.port)}/#token=${this.token}`;
+  }
+
+  async close(): Promise<void> {
+    for (const off of this.unsubscribe) off();
+    this.stream.close();
+    const server = this.server;
+    this.server = null;
+    if (server === null) return;
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => {
+      server.close(() => {
+        resolve();
+      });
+    });
+  }
+
+  private async listen(): Promise<void> {
+    const server = createServer((req, res) => {
+      this.handle(req, res).catch((error: unknown) => {
+        this.fail(res, error);
+      });
+    });
+    server.headersTimeout = 10_000;
+    server.requestTimeout = 15_000;
+    this.server = server;
+    try {
+      await bind(server, this.opts.port);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+      this.opts.logger.warn('dashboard port busy, using a random port', { port: this.opts.port });
+      await bind(server, 0);
+    }
+    this.port = (server.address() as AddressInfo).port;
+    this.opts.logger.info('dashboard listening', { url: `http://${HOST}:${String(this.port)}/` });
+  }
+
+  /** Generic error bodies only; details go to the stderr log. */
+  private fail(res: ServerResponse, error: unknown): void {
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
+    if (error instanceof HttpError) {
+      for (const [k, v] of Object.entries(error.headers)) res.setHeader(k, v);
+      sendJson(res, error.status, { error: error.message });
+      return;
+    }
+    this.opts.logger.error('dashboard request failed', { error });
+    sendJson(res, 500, { error: 'Internal error' });
+  }
+
+  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    setSecurityHeaders(res);
+    if (!isTrustedRequest(req, this.port)) throw new HttpError(403, 'Forbidden');
+    const path = new URL(req.url ?? '/', 'http://x').pathname;
+    if (!path.startsWith('/api/')) return this.serveStatic(req, res, path);
+    res.setHeader('Cache-Control', 'no-store');
+    if (!hasToken(req, this.token)) throw new HttpError(401, 'Unauthorized');
+    const route = `${req.method ?? ''} ${path}`;
+    if (route === 'GET /api/state') {
+      sendJson(res, 200, this.state());
+      return;
+    }
+    if (route === 'GET /api/events') {
+      this.events(req, res);
+      return;
+    }
+    if (route === 'POST /api/scan') return this.scan(req, res);
+    const ignore = /^POST \/api\/issues\/([^/]+)\/ignore$/.exec(route);
+    if (ignore?.[1] !== undefined) return this.ignore(req, res, ignore[1]);
+    throw new HttpError(404, 'Not found');
+  }
+
+  private async serveStatic(req: IncomingMessage, res: ServerResponse, path: string) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(404, 'Not found');
+    const file = await readStatic(this.opts.staticDir ?? DEFAULT_STATIC, path);
+    if (file === null) throw new HttpError(404, 'Not found');
+    const immutable = path.startsWith('/assets/');
+    res.writeHead(200, {
+      'Content-Type': file.type,
+      'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+    });
+    res.end(req.method === 'HEAD' ? undefined : file.body);
+  }
+
+  private state(): DashboardState {
+    const { session } = this.opts;
+    const issues = session.store.listIssues();
+    return DashboardStateSchema.parse(
+      redactValue({
+        target_url: session.targetUrl,
+        scanning: this.scanning,
+        last_event_id: this.stream.lastId,
+        runs: session.store.listRuns().slice(-RECENT_RUNS).reverse(),
+        issues,
+        counts: countIssues(issues),
+      }),
+    );
+  }
+
+  private events(req: IncomingMessage, res: ServerResponse): void {
+    if (this.stream.full) throw new HttpError(503, 'Too many connections');
+    const lastId = req.headers['last-event-id'];
+    this.stream.attach(res, typeof lastId === 'string' ? lastId : undefined);
+  }
+
+  private async scan(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    parseBody(ScanBody, await readJson(req));
+    if (this.scanning) throw new HttpError(409, 'Scan already running');
+    const cooldown = this.opts.scanCooldownMs ?? 10_000;
+    const wait = this.lastScanAt + cooldown - Date.now();
+    if (wait > 0) {
+      throw new HttpError(429, 'Too many scans', { 'Retry-After': String(Math.ceil(wait / 1000)) });
+    }
+    this.lastScanAt = Date.now();
+    this.scanning = true;
+    const run = this.opts.startScan ?? (() => this.opts.session.scan('full', { confirm: false }));
+    run()
+      .catch((error: unknown) => {
+        this.opts.logger.warn('dashboard scan failed', { error });
+      })
+      .finally(() => {
+        this.scanning = false;
+      });
+    sendJson(res, 202, { accepted: true });
+  }
+
+  private async ignore(req: IncomingMessage, res: ServerResponse, rawId: string): Promise<void> {
+    const body = parseBody(IgnoreBody, await readJson(req));
+    const id = IssueId.safeParse(rawId);
+    if (!id.success) throw new HttpError(400, 'Bad request');
+    try {
+      const issue = await this.opts.session.setIgnored(id.data, body.ignored);
+      sendJson(res, 200, { issue: redactValue(issue) });
+    } catch (error) {
+      if (error instanceof FixItBroError) throw new HttpError(404, 'Not found');
+      throw error;
+    }
+  }
+}
+
+function bind(server: Server, port: number): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onError = (error: Error) => {
+      server.off('listening', onListening);
+      reject(error);
+    };
+    const onListening = () => {
+      server.off('error', onError);
+      resolve();
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(port, HOST);
+  });
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const type = req.headers['content-type'] ?? '';
+  if (!/^application\/json(;|$)/i.test(type)) throw new HttpError(415, 'Unsupported media type');
+  const declared = Number(req.headers['content-length'] ?? 0);
+  if (declared > MAX_BODY) throw new HttpError(413, 'Payload too large');
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req as AsyncIterable<Buffer>) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw new HttpError(413, 'Payload too large');
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+  } catch {
+    throw new HttpError(400, 'Bad request');
+  }
+}
+
+function parseBody<T>(schema: z.ZodType<T>, value: unknown): T {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new HttpError(400, 'Bad request');
+  return parsed.data;
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(body));
+}

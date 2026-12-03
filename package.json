@@ -12,14 +12,15 @@
   "scripts": {
     "dev": "pnpm -r --parallel --if-present dev",
     "build": "tsc -b && pnpm --filter @fixitbro/dashboard build",
-    "typecheck": "tsc -b && pnpm --filter @fixitbro/dashboard typecheck",
+    "typecheck": "tsc -b && pnpm --filter @fixitbro/dashboard typecheck && tsc -p tests/e2e",
     "lint": "eslint --max-warnings=0 . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
     "mcp:smoke": "pnpm --filter @fixitbro/mcp-server smoke",
     "mcp:inspect": "pnpm build && pnpm --filter @fixitbro/mcp-server inspect",
     "scan:secrets": "node scripts/scan-secrets.mjs",
-    "prepare": "simple-git-hooks"
+    "prepare": "simple-git-hooks",
+    "test:e2e": "playwright test"
   },
   "simple-git-hooks": {
     "pre-commit": "node scripts/scan-secrets.mjs --staged && pnpm exec lint-staged"
@@ -32,11 +33,17 @@
     "*.{json,md,yml,yaml,css,html}": "prettier --write"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
+    "@fixitbro/mcp-server": "workspace:*",
+    "@fixitbro/shared": "workspace:*",
+    "@playwright/test": "1.65.2",
+    "@testing-library/react": "16.3.3",
     "@types/node": "22.20.7",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
     "globals": "17.15.0",
+    "happy-dom": "21.0.4",
     "lint-staged": "17.6.3",
     "playwright": "1.65.2",
     "prettier": "3.10.1",

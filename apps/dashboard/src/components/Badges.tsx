@@ -1,0 +1,42 @@
+import type { IssueStatus, Severity } from '@fixitbro/shared/wire';
+import { SEVERITY_LABEL, STATUS_LABEL } from '../lib/format';
+import { Icon, SEVERITY_ICON, STATUS_ICON } from './Icon';
+
+const SEVERITY_CLASS: Record<Severity, string> = {
+  critical: 'text-sev-critical',
+  high: 'text-sev-high',
+  medium: 'text-sev-medium',
+  low: 'text-sev-low',
+  info: 'text-muted',
+};
+
+/** Severity = color + icon + text, never color alone. */
+export function SeverityBadge({ severity }: { severity: Severity }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 text-xs font-semibold ${SEVERITY_CLASS[severity]}`}
+    >
+      <Icon name={SEVERITY_ICON[severity]} className="size-3.5" />
+      {SEVERITY_LABEL[severity]}
+    </span>
+  );
+}
+
+export function StatusBadge({ status }: { status: IssueStatus }) {
+  const tone =
+    status === 'verified' || status === 'fixed'
+      ? 'text-ok'
+      : status === 'failed'
+        ? 'text-sev-critical'
+        : 'text-muted';
+  return (
+    <span className={`inline-flex items-center gap-1 text-xs ${tone}`}>
+      {status === 'fixing' ? (
+        <span className="pulse-dot size-2 rounded-full bg-current" aria-hidden="true" />
+      ) : (
+        <Icon name={STATUS_ICON[status]} className="size-3.5" />
+      )}
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}

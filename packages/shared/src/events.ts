@@ -17,6 +17,13 @@ export const EventSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('scan.started'), run: RunSchema }),
   z.object({ type: z.literal('scan.finished'), run: RunSchema }),
+  // What the AI client is doing, for the live dashboard. Never carries tool arguments.
+  z.object({
+    type: z.literal('tool.called'),
+    tool: z.string().regex(/^[a-z][a-z_]{0,63}$/),
+    status: z.enum(['started', 'ok', 'failed']),
+    at: z.iso.datetime({ offset: true }),
+  }),
   z.object({
     type: z.literal('target.offline'),
     target_url: LocalTargetUrlSchema,

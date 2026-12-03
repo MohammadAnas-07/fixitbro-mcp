@@ -1,0 +1,42 @@
+import { Button } from './Button';
+import { Dialog } from './Dialog';
+
+export const SHORTCUTS = [
+  ['Ctrl/Cmd + K', 'Open the command palette'],
+  ['j / k', 'Next / previous issue'],
+  ['Enter', 'Open the focused issue'],
+  ['r', 'Re-scan'],
+  ['?', 'Show this help'],
+  ['Esc', 'Close a dialog or the detail panel'],
+] as const;
+
+export function ShortcutList() {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+      {SHORTCUTS.map(([key, what]) => (
+        <div key={key} className="contents">
+          <dt>
+            <kbd className="rounded border border-line bg-raised px-1.5 py-0.5 font-mono text-xs">
+              {key}
+            </kbd>
+          </dt>
+          <dd className="text-muted">{what}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function HelpDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog title="Keyboard shortcuts" onClose={onClose}>
+      <div className="flex flex-col gap-4 p-4">
+        <h2 className="text-base font-semibold">Keyboard shortcuts</h2>
+        <ShortcutList />
+        <Button className="self-end" onClick={onClose}>
+          Close help
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

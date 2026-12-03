@@ -17,7 +17,14 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
   name: string;
   description: string;
   input: S;
-  run: (session: Session, input: z.infer<S>) => Promise<unknown>;
+  run: (session: Session, input: z.infer<S>, ctx: ToolContext) => Promise<unknown>;
+  /** Only for output built entirely by FixItBro (no project or page data), e.g. the dashboard token. */
+  skipRedact?: true;
+}
+
+export interface ToolContext {
+  /** Starts the dashboard on first use (or reuses it) and returns its URL with the token. */
+  dashboardUrl: () => Promise<string>;
 }
 
 const collectInput = z.strictObject({
@@ -106,19 +113,19 @@ export const TOOLS: ToolDef[] = [
     description:
       'Use after a get_* tool returned an issue id: reads the mapped source window (with line numbers) and returns the error plus a suggested fix as a diff. Read-only; it does not edit files.',
     input: z.strictObject({ issueId }),
-    run: (session, input) => {
-      const { issue, window, suggestion } = session.readForFix(input.issueId);
+    run: async (session, input) => {
+      const { issue, window, suggestion } = await session.readForFix(input.issueId);
       if (window === null) {
-        return Promise.resolve({
+        return {
           mapped: false,
           id: issue.id,
           error: issue.title,
           reason:
             'This issue has no source file in PROJECT_ROOT (network call, bundled or external code).',
           fix: suggestion,
-        });
+        };
       }
-      return Promise.resolve({
+      return {
         mapped: true,
         id: issue.id,
         file: window.file,
@@ -126,7 +133,7 @@ export const TOOLS: ToolDef[] = [
         error: issue.title,
         code: window.code,
         fix: suggestion,
-      });
+      };
     },
   }),
   define({
@@ -204,9 +211,13 @@ export const TOOLS: ToolDef[] = [
   define({
     name: 'get_dashboard_url',
     description:
-      'Use when the user wants to see issues in the browser dashboard: returns its local URL.',
+      'Use when the user wants to see issues live in the browser: starts the local dashboard if needed and returns its URL (with a one-session token). Give the URL to the user to open.',
     input: z.strictObject({}),
-    run: () => Promise.resolve({ url: null, message: 'dashboard not built yet' }),
+    skipRedact: true,
+    run: async (_session, _input, ctx) => ({
+      url: await ctx.dashboardUrl(),
+      note: 'Local only. The token in the URL is new each start; do not share it.',
+    }),
   }),
 ];
 

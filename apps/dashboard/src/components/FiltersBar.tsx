@@ -1,0 +1,151 @@
+import { IssueStatusSchema, IssueTypeSchema } from '@fixitbro/shared/wire';
+import { useEffect, useState } from 'react';
+import { useUi } from '../hooks/context';
+import { useDebounced } from '../hooks/timing';
+import { hasFilters, SEVERITIES, type Filters } from '../lib/filters';
+import { SEVERITY_LABEL, STATUS_LABEL, TYPE_LABEL } from '../lib/format';
+import { Button } from './Button';
+
+const field = 'min-h-11 rounded-lg border border-line bg-bg px-2 text-sm text-fg';
+
+function Select<K extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: K;
+  options: readonly (readonly [K, string])[];
+  onChange: (v: K) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-xs text-muted">
+        {label}
+      </label>
+      <select
+        id={id}
+        className={field}
+        value={value}
+        onChange={(e) => {
+          onChange(e.target.value as K);
+        }}
+      >
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+/** Severity, category, status, file and debounced text search, plus Clear all. */
+export function FiltersBar() {
+  const { ui, dispatch } = useUi();
+  const f = ui.filters;
+  const set = (patch: Partial<Filters>) => {
+    dispatch({ type: 'filter', patch });
+  };
+  const [text, setText] = useState(f.text);
+  const [file, setFile] = useState(f.file);
+  const debouncedText = useDebounced(text, 200);
+  const debouncedFile = useDebounced(file, 200);
+  useEffect(() => {
+    dispatch({ type: 'filter', patch: { text: debouncedText, file: debouncedFile } });
+  }, [debouncedText, debouncedFile, dispatch]);
+  useEffect(() => {
+    // Clear all resets the inputs too.
+    if (f.text === '') setText('');
+    if (f.file === '') setFile('');
+  }, [f.text, f.file]);
+
+  return (
+    <form
+      role="search"
+      aria-label="Filter issues"
+      className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+      }}
+    >
+      <div className="flex min-w-48 flex-1 flex-col gap-1">
+        <label htmlFor="f-text" className="text-xs text-muted">
+          Search
+        </label>
+        <input
+          id="f-text"
+          type="search"
+          className={field}
+          placeholder="Title or hint"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+          }}
+        />
+      </div>
+      <Select
+        id="f-sev"
+        label="Severity"
+        value={f.severity}
+        options={[['any', 'Any'], ...SEVERITIES.map((s) => [s, SEVERITY_LABEL[s]] as const)]}
+        onChange={(severity) => {
+          set({ severity });
+        }}
+      />
+      <Select
+        id="f-type"
+        label="Category"
+        value={f.type}
+        options={[
+          ['any', 'Any'],
+          ...IssueTypeSchema.options.map((t) => [t, TYPE_LABEL[t]] as const),
+        ]}
+        onChange={(type) => {
+          set({ type });
+        }}
+      />
+      <Select
+        id="f-status"
+        label="Status"
+        value={f.status}
+        options={[
+          ['open', 'Not ignored'],
+          ['any', 'Any'],
+          ...IssueStatusSchema.options.map((s) => [s, STATUS_LABEL[s]] as const),
+        ]}
+        onChange={(status) => {
+          set({ status });
+        }}
+      />
+      <div className="flex flex-col gap-1">
+        <label htmlFor="f-file" className="text-xs text-muted">
+          File
+        </label>
+        <input
+          id="f-file"
+          className={`${field} w-36`}
+          placeholder="src/app"
+          value={file}
+          onChange={(e) => {
+            setFile(e.target.value);
+          }}
+        />
+      </div>
+      <Button
+        onClick={() => {
+          setText('');
+          setFile('');
+          dispatch({ type: 'clearFilters' });
+        }}
+        disabled={!hasFilters(f) && text === '' && file === ''}
+      >
+        Clear all filters
+      </Button>
+    </form>
+  );
+}

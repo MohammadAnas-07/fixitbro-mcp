@@ -69,6 +69,14 @@ describe('project secrets scanner', () => {
     expect((await scan()).found).toEqual([]);
   });
 
+  it('flags a real .env.* file the .gitignore does not cover', async () => {
+    git(root, 'init', '-q');
+    writeFileSync(join(root, '.gitignore'), '.env\n.env.local\n');
+    writeFileSync(join(root, '.env.production'), `SESSION_SECRET=${fakeHex('p', 30)}\n`);
+    const titles = (await scan()).found.map((d) => d.title);
+    expect(titles).toContain('.gitignore does not ignore .env.production');
+  });
+
   it('notes when the project is not a git repository', async () => {
     writeFileSync(join(root, '.gitignore'), '.env*\n');
     const { notes } = await scan();

@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { copyForAi, healthScore, productionRisks } from './report';
+import { makeIssue, makeState } from './testing';
+
+describe('report helpers', () => {
+  it('builds a compact prompt and redacts any secret that slipped through', () => {
+    const issue = makeIssue({
+      title: 'Key in bundle',
+      file: 'src/a.ts',
+      line: 4,
+      evidence_redacted: 'const k = "sk_live_FAKEFAKEFAKEFAKEFAKE1234"',
+    });
+    const text = copyForAi(issue);
+    expect(text).toContain('Key in bundle');
+    expect(text).toContain('src/a.ts:4');
+    expect(text).not.toContain('FAKEFAKEFAKEFAKEFAKE');
+  });
+
+  it('scores health from open issues by severity, 0-100', () => {
+    expect(healthScore(makeState().counts)).toBe(100);
+    const s = makeState([makeIssue({ severity: 'critical' }), makeIssue({ severity: 'low' })]);
+    expect(healthScore(s.counts)).toBe(73);
+  });
+
+  it('lists production risks: leaks, broken assets, missing meta, indexing blockers', () => {
+    const risky = makeIssue({ type: 'secret', severity: 'critical' });
+    const noise = makeIssue({ type: 'console', severity: 'medium' });
+    expect(productionRisks([noise, risky]).map((i) => i.id)).toEqual([risky.id]);
+  });
+});

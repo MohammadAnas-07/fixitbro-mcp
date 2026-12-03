@@ -120,6 +120,8 @@ describe('MCP tools against the broken fixture app', () => {
     expect(out.fix.diff).toContain(
       "+  document.querySelector('h1').textContent = user.profile?.name;",
     );
+    // Kept on the issue so the dashboard can show the diff without reading files.
+    expect(h.app.session.getIssue(id).suggestion?.diff).toBe(out.fix.diff);
   });
 
   it('read_file_and_fix says so when an issue has no source file', async () => {
@@ -149,8 +151,28 @@ describe('MCP tools against the broken fixture app', () => {
     expect(after.new_issues).toEqual([]);
   });
 
-  it('get_dashboard_url is a placeholder until chunk 4', async () => {
-    const res = await h.call('get_dashboard_url');
-    expect(res.text).toContain('dashboard not built yet');
+  it('get_dashboard_url starts the dashboard once and returns its tokened URL', async () => {
+    const first = (await h.call('get_dashboard_url')).json as { url: string };
+    expect(first.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#token=[\w-]{43}$/);
+    const second = (await h.call('get_dashboard_url')).json as { url: string };
+    expect(second.url).toBe(first.url);
+    // The token never reaches the log.
+    const token = first.url.split('#token=')[1] ?? 'missing';
+    expect(h.logLines.join(' ')).not.toContain(token);
+    const state = await fetch(first.url.replace(/#.*/, 'api/state'), {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(state.status).toBe(200);
+  });
+
+  it('publishes tool.called events without arguments', async () => {
+    const seen: unknown[] = [];
+    const off = h.app.session.bus.on('tool.called', (e) => seen.push(e));
+    await h.call('get_server_logs');
+    off();
+    expect(seen).toEqual([
+      expect.objectContaining({ tool: 'get_server_logs', status: 'started' }),
+      expect.objectContaining({ tool: 'get_server_logs', status: 'ok' }),
+    ]);
   });
 });

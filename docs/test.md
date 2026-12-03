@@ -10,7 +10,7 @@ A test for a bug or fix must **fail before** the change and **pass after**. If i
 | ----------- | ------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | Unit        | Vitest              | Pure logic in `packages/core` and `packages/shared`: scanners, redactor, path guard, diff builder, schemas | `*.test.ts` next to code           |
 | Integration | Vitest + Playwright | MCP tools end to end against fixture apps                                                                  | `packages/mcp-server/**/*.test.ts` |
-| e2e         | Playwright Test     | Dashboard: live feed, fix flow, undo, states, keyboard                                                     | `tests/e2e/`                       |
+| e2e         | Playwright Test     | Dashboard on broken-app: token flow, live scan, detail, redaction, ignore, theme, palette, keyboard, axe   | `tests/e2e/`                       |
 | Security    | Vitest + Playwright | Attacks on FixItBro itself, localhost only                                                                 | `tests/security/` (chunk 6)        |
 
 ## 3. Fixture apps (`tests/fixtures/`)
@@ -55,6 +55,7 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 - **Symlinks:** link inside root pointing outside -> rejected.
 - **DNS rebinding:** request with `Host: evil.example` -> 403.
 - **CSRF:** POST with foreign `Origin` or no token -> 403.
+- **Dashboard server** (`packages/mcp-server/src/dashboard/server.test.ts`): token on every API route (401), wrong Host / Origin / `null` Origin -> generic 403, SSE replay after `Last-Event-ID` and `reset` for unknown ids, stream cap (503), one scan at a time (409, also while an MCP scan runs), rate limit (429 + `Retry-After`), body cap (413), JSON only (415), bad input (400), static path traversal (404), CSP and headers, binds `127.0.0.1`, random-port fallback, nothing written to stdout.
 - **Bind:** server not reachable on non-loopback interfaces.
 - **Target guard:** `TARGET_URL=http://example.com` -> refused.
 - **Redaction:** planted fake secret never appears in logs, store, SSE events or MCP output (grep all outputs).
@@ -69,5 +70,8 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 
 ## 7. Running
 
-- `pnpm test` (unit + integration), `pnpm test:e2e`, `pnpm test:security` (scripts added in chunk 1).
+- `pnpm test` (unit + integration; dashboard hooks and reducers run under happy-dom), `pnpm test:e2e`, `pnpm test:security` (scripts added in chunk 1).
+- `pnpm test:e2e` needs `pnpm build` first. It starts FixItBro on a copy of broken-app (`tests/e2e/global-setup.ts`), collects console errors and a fix suggestion like an AI client would, then drives the dashboard. axe runs on Overview, feed and detail panel in dark and light (after enter animations finish); serious/critical must be zero.
+- Screenshots: `SCREENSHOTS=1 pnpm test:e2e -g screens` rewrites `docs/screens/*.png`.
+- Lighthouse (manual, chunk 4), live dashboard on broken-app data: desktop performance, accessibility, best practices, SEO all 100; mobile performance 89 (simulated slow 4G), the rest 100. Measured through a local proxy that drops only COOP (Lighthouse cannot trace the COOP process swap) and blocks the never-ending SSE stream (it stalls Lighthouse's network-idle wait).
 - CI runs all of them on every PR. Coverage report goes to `coverage/` and is summarized in `COVERAGE.md` (chunk 6).
