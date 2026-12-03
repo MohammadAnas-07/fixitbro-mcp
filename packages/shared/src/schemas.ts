@@ -1,0 +1,88 @@
+import { z } from 'zod';
+import { isLocalTargetUrl } from './target.js';
+
+// Field names match docs/database.md so stored JSON maps 1:1.
+
+export const SeveritySchema = z.enum(['critical', 'high', 'medium', 'low']);
+export type Severity = z.infer<typeof SeveritySchema>;
+
+export const IssueTypeSchema = z.enum([
+  'console',
+  'network',
+  'server_log',
+  'secret',
+  'exposure',
+  'header',
+  'seo',
+  'asset',
+  'dependency',
+  'dev_prod',
+]);
+export type IssueType = z.infer<typeof IssueTypeSchema>;
+
+export const IssueStatusSchema = z.enum([
+  'found',
+  'fixing',
+  'fixed',
+  'verified',
+  'failed',
+  'ignored',
+]);
+export type IssueStatus = z.infer<typeof IssueStatusSchema>;
+
+export const RunStatusSchema = z.enum(['running', 'done', 'failed', 'cancelled']);
+export type RunStatus = z.infer<typeof RunStatusSchema>;
+
+export const FixStatusSchema = z.enum(['pending', 'applied', 'verified', 'failed', 'undone']);
+export type FixStatus = z.infer<typeof FixStatusSchema>;
+
+const timestamp = z.iso.datetime({ offset: true });
+const count = z.number().int().nonnegative();
+
+export const LocalTargetUrlSchema = z
+  .string()
+  .refine(isLocalTargetUrl, 'must be an http(s) URL on localhost, 127.0.0.1 or [::1]');
+
+export const RunSummarySchema = z.object({
+  by_severity: z.record(SeveritySchema, count),
+  by_status: z.record(IssueStatusSchema, count),
+});
+export type RunSummary = z.infer<typeof RunSummarySchema>;
+
+export const RunSchema = z.object({
+  id: z.uuid(),
+  target_url: LocalTargetUrlSchema,
+  started_at: timestamp,
+  finished_at: timestamp.nullable(),
+  status: RunStatusSchema,
+  summary: RunSummarySchema,
+});
+export type Run = z.infer<typeof RunSchema>;
+
+export const IssueSchema = z.object({
+  id: z.uuid(),
+  run_id: z.uuid(),
+  fingerprint: z.string().min(1),
+  type: IssueTypeSchema,
+  severity: SeveritySchema,
+  title: z.string().min(1),
+  file: z.string().min(1).nullable(),
+  line: z.number().int().positive().nullable(),
+  evidence_redacted: z.string(),
+  status: IssueStatusSchema,
+  created_at: timestamp,
+  updated_at: timestamp,
+});
+export type Issue = z.infer<typeof IssueSchema>;
+
+export const FixSchema = z.object({
+  id: z.uuid(),
+  issue_id: z.uuid(),
+  diff: z.string(),
+  backup_path: z.string().min(1),
+  dry_run: z.boolean(),
+  status: FixStatusSchema,
+  created_at: timestamp,
+  updated_at: timestamp,
+});
+export type Fix = z.infer<typeof FixSchema>;

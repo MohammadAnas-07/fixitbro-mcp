@@ -1,0 +1,94 @@
+// Masks secrets before they reach logs, the store, the UI or MCP output.
+
+const MASK = '****';
+const KEEP = 4;
+const MIN_PARTIAL = 24;
+
+/** Long secrets keep a short prefix/suffix so they stay recognizable; short ones are fully hidden. */
+export function mask(secret: string): string {
+  if (secret.length < MIN_PARTIAL) return '[REDACTED]';
+  return `${secret.slice(0, KEEP)}${MASK}${secret.slice(-KEEP)}`;
+}
+
+const SENSITIVE_NAME =
+  '[A-Za-z0-9_.-]*(?:passw(?:or)?d|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|credential|session|cookie)[A-Za-z0-9_.-]*';
+
+interface Rule {
+  pattern: RegExp;
+  /** Index of the capture group holding the secret; 0 = whole match. */
+  group: number;
+}
+
+// Order matters: specific formats first, generic shapes last.
+const RULES: Rule[] = [
+  // -----BEGIN ... PRIVATE KEY----- blocks
+  {
+    pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+    group: 0,
+  },
+  // JWT
+  { pattern: /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g, group: 0 },
+  // Authorization: Bearer / Basic
+  { pattern: /\b(?:Bearer|Basic)\s+([A-Za-z0-9._~+/=-]{8,})/gi, group: 1 },
+  // Well-known API key formats
+  {
+    pattern:
+      /\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}|\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bAKIA[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}|\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
+    group: 0,
+  },
+  // Cookie / Set-Cookie header values
+  { pattern: /\b(?:Set-)?Cookie\s*:\s*([^\r\n]+)/gi, group: 1 },
+  // Credentials in URLs: scheme://user:password@host
+  { pattern: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:([^\s@/]+)@/gi, group: 1 },
+  // name=value / "name": "value" / .env lines with a sensitive name
+  {
+    pattern: new RegExp(`\\b${SENSITIVE_NAME}["']?\\s*[:=]\\s*["']?([^\\s"'&,;}]+)`, 'gi'),
+    group: 1,
+  },
+  // Long hex (32+)
+  { pattern: /\b[a-f0-9]{32,}\b/gi, group: 0 },
+  // Long base64/base64url-like (40+, upper + lower + digit). '/' is left out so file paths survive.
+  {
+    pattern: /(?=[\w+-]*[A-Z])(?=[\w+-]*[a-z])(?=[\w+-]*\d)[\w+-]{40,}={0,2}/g,
+    group: 0,
+  },
+];
+
+// Values a previous rule already masked, or an auth scheme word left after masking its token.
+const ALREADY_SAFE = /\*\*\*\*|^\[REDACTED\]$|^(?:Bearer|Basic)$/i;
+
+export function redact(text: string): string {
+  return RULES.reduce(
+    (acc, { pattern, group }) =>
+      acc.replace(pattern, (match: string, ...groups: unknown[]) => {
+        const secret = group === 0 ? match : groups[group - 1];
+        if (typeof secret !== 'string' || ALREADY_SAFE.test(secret)) {
+          return match;
+        }
+        return match.replace(secret, mask(secret));
+      }),
+    text,
+  );
+}
+
+const SENSITIVE_KEY = new RegExp(`^${SENSITIVE_NAME}$`, 'i');
+
+/** Deep-redacts any value: strings by pattern, values under sensitive keys fully. */
+export function redactValue(value: unknown): unknown {
+  if (typeof value === 'string') return redact(value);
+  if (Array.isArray(value)) return value.map(redactValue);
+  if (value instanceof Error) {
+    return { name: value.name, message: redact(value.message), stack: redactValue(value.stack) };
+  }
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [
+        key,
+        SENSITIVE_KEY.test(key) && (typeof v === 'string' || typeof v === 'number')
+          ? '[REDACTED]'
+          : redactValue(v),
+      ]),
+    );
+  }
+  return value;
+}

@@ -2,12 +2,17 @@
 
 FixItBro: MCP server for localhost debugging. Collects console errors, failed network calls, dev-server logs, secrets/security, SEO and asset issues; live dashboard; one-command fix; re-check. Local only.
 
-## Commands (placeholders until chunk 1)
-- `pnpm install` / `pnpm dev` / `pnpm build`
-- `pnpm test` / `pnpm test:e2e` / `pnpm test:security`
-- `pnpm lint` / `pnpm typecheck` / `pnpm secrets`
+## Commands
+
+- `pnpm install` (also installs the pre-commit hook)
+- `pnpm dev` (dashboard dev server + `tsc --watch` for packages)
+- `pnpm build` / `pnpm typecheck` (`tsc -b` for packages, Vite build for dashboard)
+- `pnpm lint` (ESLint + Prettier check) / `pnpm format`
+- `pnpm test` (Vitest, all packages)
+- `pnpm scan:secrets` (tracked files; `--staged` runs in pre-commit; uses gitleaks if installed)
 
 ## Folder map
+
 - `apps/dashboard/` Vite + React + TS live UI
 - `packages/core/` scanners, redactor, fixer, verifier (pure logic)
 - `packages/mcp-server/` MCP tools (stdio) + dashboard HTTP/SSE server
@@ -17,18 +22,21 @@ FixItBro: MCP server for localhost debugging. Collects console errors, failed ne
 - `docs/` prd, architecture, database, tech-stack, rules, design, plan, test, debug, build
 
 ## Git
+
 - Branch `main`. Small commits, one logical change each.
 - Short imperative titles with prefix: `docs:`, `feat(core):`, `fix(mcp):`, `chore:`.
 - No AI mention, co-author or attribution lines in commits, PR titles or PR descriptions.
 - PR: short title, 3-5 line plain description.
 
 ## Coding (full list: docs/rules.md)
+
 - TypeScript strict, no `any`, named exports only.
 - zod validation at every boundary (MCP input, HTTP, CDP events, config, store).
 - No empty catch, no floating promises, small functions.
 - MCP logs to stderr only.
 
 ## Security (full list: docs/architecture.md §6)
+
 - Dashboard on 127.0.0.1 only, random session token, Host + Origin check.
 - Targets: localhost / 127.0.0.1 / ::1 only.
 - File access limited to PROJECT_ROOT (realpath; block `..` and outside symlinks).
@@ -37,6 +45,7 @@ FixItBro: MCP server for localhost debugging. Collects console errors, failed ne
 - Never commit real secrets. Fake values only (`FAKE_API_KEY_EXAMPLE`).
 
 ## Working rules
+
 - Read files in `docs/` only when the task needs them.
 - Say "fixed" only when a test failed before and passes after.
 - Update `docs/plan.md` checkboxes after each chunk.

@@ -1,16 +1,19 @@
 # prd.md
 
 ## 1. Problem
+
 Developers who build with AI coding tools (Claude Code, Cursor, Copilot) lose time copying console errors, failed requests and server logs into chat by hand. The AI cannot see the running app, so it guesses. Worse, problems that only show up in production go unnoticed in dev: leaked keys in the browser, exposed `.env` or source maps, missing meta tags, broken images, missing security headers.
 
 FixItBro is an MCP server that watches a localhost app, collects every error and risk, shows them live in a dashboard, fixes them with one command and re-checks the result.
 
 ## 2. Users
+
 - **Primary:** solo devs and small teams running a local dev server (Vite, Next.js, Express, etc.) with an MCP-capable AI tool.
 - **Secondary:** devs about to ship who want a quick "is this safe for production?" check.
 - Not for: production monitoring, remote sites, teams needing a hosted SaaS.
 
 ## 3. Goals
+
 1. The AI can read real runtime errors through MCP tools, with no copy-paste.
 2. One command finds and fixes common issues, then proves the fix with a re-check.
 3. Catch production risks (secrets, headers, SEO, assets) before deploy.
@@ -18,6 +21,7 @@ FixItBro is an MCP server that watches a localhost app, collects every error and
 5. The tool itself is safe: local only, no telemetry, secrets always redacted.
 
 ## 4. Non-goals
+
 - Scanning or attacking any host other than localhost / 127.0.0.1.
 - Replacing a full SAST suite, pentest or APM product.
 - Cloud sync, accounts, multi-user collaboration.
@@ -27,24 +31,27 @@ FixItBro is an MCP server that watches a localhost app, collects every error and
 ## 5. Features
 
 ### 5.1 Core MCP tools
-| Tool | What it returns / does |
-|---|---|
-| `get_console_errors` | Console errors and uncaught exceptions with message, stack, file and line. |
-| `get_network_errors` | Failed requests: 4xx/5xx, CORS blocks, timeouts, with method, URL, status. |
-| `get_server_logs` | Last 100 lines of the dev-server output, errors highlighted. |
-| `read_file_and_fix` | Reads a file inside the project root and applies a proposed fix (backup, dry-run, undo). |
-| `check_if_fixed` | Re-runs the checks for an issue and reports `verified` or `failed`. |
+
+| Tool                 | What it returns / does                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `get_console_errors` | Console errors and uncaught exceptions with message, stack, file and line.               |
+| `get_network_errors` | Failed requests: 4xx/5xx, CORS blocks, timeouts, with method, URL, status.               |
+| `get_server_logs`    | Last 100 lines of the dev-server output, errors highlighted.                             |
+| `read_file_and_fix`  | Reads a file inside the project root and applies a proposed fix (backup, dry-run, undo). |
+| `check_if_fixed`     | Re-runs the checks for an issue and reports `verified` or `failed`.                      |
 
 ### 5.2 Extra MCP tools
-| Tool | What it returns / does |
-|---|---|
-| `scan_security` | Secrets in storage, cookies, bundles and responses; exposed `.env` / source maps; missing headers; vulnerable deps. |
-| `scan_seo` | Meta tags, robots, sitemap, canonical, OG, viewport, lang, alt text, indexing blockers. |
-| `scan_assets` | Broken images, missing files, oversized assets, mixed content. |
-| `fix_all` | Fixes every fixable issue in order of severity, then runs `check_if_fixed` on each. |
-| `get_dashboard_url` | Returns the local dashboard URL with the session token. |
+
+| Tool                | What it returns / does                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `scan_security`     | Secrets in storage, cookies, bundles and responses; exposed `.env` / source maps; missing headers; vulnerable deps. |
+| `scan_seo`          | Meta tags, robots, sitemap, canonical, OG, viewport, lang, alt text, indexing blockers.                             |
+| `scan_assets`       | Broken images, missing files, oversized assets, mixed content.                                                      |
+| `fix_all`           | Fixes every fixable issue in order of severity, then runs `check_if_fixed` on each.                                 |
+| `get_dashboard_url` | Returns the local dashboard URL with the session token.                                                             |
 
 ### 5.3 Checks
+
 - **Runtime:** red console errors, uncaught promise rejections; failed API calls (404, 500, CORS); errors in dev-server logs.
 - **Secrets:** tokens or keys in localStorage, sessionStorage, cookies, JS bundles and network responses.
 - **Exposure:** reachable `/.env`, `.git/`, source maps (`*.map`) served to the browser.
@@ -55,15 +62,18 @@ FixItBro is an MCP server that watches a localhost app, collects every error and
 - **Dev vs prod:** things that work in dev but break in prod: hardcoded `localhost` URLs, dev-only env vars used in client code, case-sensitive import paths, missing build-time env, `console.log` of sensitive data.
 
 ### 5.4 Severity
+
 Critical (leaked key, exposed `.env`), High (5xx, CORS wrong, auth broken), Medium (console errors, broken images, missing headers), Low (SEO gaps, alt text). Full table in `design.md`.
 
 ### 5.5 Dashboard
+
 - Live feed of what is broken, being fixed, fixed (`found -> fixing -> fixed -> verified`, or `failed` / `ignored`).
 - Each issue: severity (color + icon + text), file and line, redacted evidence, before/after diff.
 - Progress bar for scans and fix runs. Re-check button per issue and for all.
 - Details in `design.md`.
 
 ## 6. User stories
+
 1. As a dev, I ask my AI "why is the page blank?" and it calls `get_console_errors` and sees the real stack trace.
 2. As a dev, I see a 500 in the network tab; the AI calls `get_network_errors` and `get_server_logs` and finds the failing route.
 3. As a dev, I run `fix_all` and watch issues move from found to verified in the dashboard.
@@ -74,6 +84,7 @@ Critical (leaked key, exposed `.env`), High (5xx, CORS wrong, auth broken), Medi
 8. As a dev, I open the dashboard and use only the keyboard (Ctrl/Cmd+K) to re-check an issue.
 
 ## 7. Success metrics
+
 - Time from error to AI seeing it: under 2 s after it happens.
 - `fix_all` on the fixture apps: at least 80% of planted bugs reach `verified`.
 - Zero false "fixed": every `fixed` status is backed by a passing re-check.
@@ -82,10 +93,12 @@ Critical (leaked key, exposed `.env`), High (5xx, CORS wrong, auth broken), Medi
 - Setup in under 5 minutes: install, `mcp add`, open dashboard.
 
 ## 8. Constraints
+
 - Runs only against localhost targets; refuses other hosts.
 - Node 22+, Chromium via Playwright.
 - No telemetry, no outbound network calls except to the local target (and the package manager audit when the user runs it).
 
 ## 9. Open questions
-- SQLite vs JSON for local storage (see `database.md`); decide in chunk 1.
+
+- Decided in chunk 1: storage is JSON files in `.fixitbro/` (see `database.md`).
 - Which dev servers get first-class log capture (spawn vs attach to existing process).

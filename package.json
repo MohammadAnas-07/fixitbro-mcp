@@ -5,8 +5,42 @@
   "description": "MCP server for localhost debugging: console, network, server logs, security, SEO and asset checks with live dashboard and one-command fixes.",
   "license": "UNLICENSED",
   "type": "module",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=22"
   },
-  "scripts": {}
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present dev",
+    "build": "tsc -b && pnpm --filter @fixitbro/dashboard build",
+    "typecheck": "tsc -b && pnpm --filter @fixitbro/dashboard typecheck",
+    "lint": "eslint --max-warnings=0 . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "prepare": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "node scripts/scan-secrets.mjs --staged && pnpm exec lint-staged"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "eslint --max-warnings=0 --no-warn-ignored --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,css,html}": "prettier --write"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.7",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "globals": "17.15.0",
+    "lint-staged": "17.6.3",
+    "prettier": "3.10.1",
+    "simple-git-hooks": "2.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
 }
