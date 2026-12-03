@@ -15,7 +15,8 @@ export const EventSchema = z.discriminatedUnion('type', [
     done: z.number().int().nonnegative(),
     total: z.number().int().nonnegative(),
   }),
-  z.object({ type: z.literal('run.done'), run: RunSchema }),
+  z.object({ type: z.literal('scan.started'), run: RunSchema }),
+  z.object({ type: z.literal('scan.finished'), run: RunSchema }),
   z.object({
     type: z.literal('target.offline'),
     target_url: LocalTargetUrlSchema,

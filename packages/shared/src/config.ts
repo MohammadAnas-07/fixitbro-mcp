@@ -1,9 +1,14 @@
-import { realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import { LocalTargetUrlSchema } from './schemas.js';
+import { isLocalCdpUrl } from './target.js';
 
 export const LogLevelSchema = z.enum(['debug', 'info', 'warn', 'error']);
 export type LogLevel = z.infer<typeof LogLevelSchema>;
+
+export const BrowserModeSchema = z.enum(['launch', 'attach']);
+export type BrowserMode = z.infer<typeof BrowserModeSchema>;
 
 const PortSchema = z
   .string()
@@ -11,23 +16,58 @@ const PortSchema = z
   .transform(Number)
   .pipe(z.number().int().min(1, 'must be 1-65535').max(65535, 'must be 1-65535'));
 
-const EnvSchema = z.object({
-  PORT: PortSchema.default(4310),
-  DASHBOARD_PORT: PortSchema.default(4311),
-  TARGET_URL: LocalTargetUrlSchema,
-  PROJECT_ROOT: z
-    .string()
-    .min(1, 'is required')
-    .transform((path, ctx) => {
-      const real = resolveDirectory(path);
-      if (real === null) {
-        ctx.addIssue({ code: 'custom', message: `must be an existing directory: ${path}` });
-        return z.NEVER;
-      }
-      return real;
-    }),
-  LOG_LEVEL: LogLevelSchema.default('info'),
-});
+/** Empty env values (e.g. `DEV_COMMAND=` in .env) count as unset. */
+const optional = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
+const EnvSchema = z
+  .object({
+    PORT: PortSchema.default(4310),
+    DASHBOARD_PORT: PortSchema.default(4311),
+    TARGET_URL: LocalTargetUrlSchema,
+    PROJECT_ROOT: z
+      .string()
+      .min(1, 'is required')
+      .transform((path, ctx) => {
+        const real = resolveDirectory(path);
+        if (real === null) {
+          ctx.addIssue({ code: 'custom', message: `must be an existing directory: ${path}` });
+          return z.NEVER;
+        }
+        return real;
+      }),
+    LOG_LEVEL: LogLevelSchema.default('info'),
+    BROWSER_MODE: optional(BrowserModeSchema),
+    CDP_URL: optional(
+      z
+        .string()
+        .refine(isLocalCdpUrl, 'must be an http(s) or ws(s) URL on localhost, 127.0.0.1 or [::1]'),
+    ),
+    HEADLESS: optional(z.enum(['true', 'false'])),
+    DEV_COMMAND: optional(
+      z.string().transform(splitCommand).pipe(z.array(z.string()).min(1, 'must name a program')),
+    ),
+    LOG_FILE: optional(z.string()),
+  })
+  .superRefine((env, ctx) => {
+    if (env.BROWSER_MODE === 'attach' && env.CDP_URL === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CDP_URL'],
+        message: 'is required when BROWSER_MODE=attach',
+      });
+    }
+    if (env.DEV_COMMAND !== undefined && env.LOG_FILE !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['LOG_FILE'],
+        message: 'set DEV_COMMAND or LOG_FILE, not both',
+      });
+    }
+    if (env.LOG_FILE !== undefined && resolveInside(env.PROJECT_ROOT, env.LOG_FILE) === null) {
+      ctx.addIssue({ code: 'custom', path: ['LOG_FILE'], message: 'must be inside PROJECT_ROOT' });
+    }
+  });
 
 export interface Config {
   port: number;
@@ -36,6 +76,14 @@ export interface Config {
   /** Real path (symlinks resolved) of an existing directory. */
   projectRoot: string;
   logLevel: LogLevel;
+  browserMode: BrowserMode;
+  /** Local DevTools endpoint; set when browserMode is 'attach'. */
+  cdpUrl: string | null;
+  headless: boolean;
+  /** Program + args, spawned without a shell. Config only, never from tool input. */
+  devCommand: string[] | null;
+  /** Absolute path inside projectRoot. */
+  logFile: string | null;
 }
 
 export class ConfigError extends Error {
@@ -55,7 +103,30 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     targetUrl: data.TARGET_URL,
     projectRoot: data.PROJECT_ROOT,
     logLevel: data.LOG_LEVEL,
+    browserMode: data.BROWSER_MODE ?? 'launch',
+    cdpUrl: data.CDP_URL ?? null,
+    headless: data.HEADLESS !== 'false',
+    devCommand: data.DEV_COMMAND ?? null,
+    logFile: data.LOG_FILE === undefined ? null : resolveInside(data.PROJECT_ROOT, data.LOG_FILE),
   };
+}
+
+/** Splits a command line into args. Supports '...' and "..." quoting; no shell features. */
+export function splitCommand(line: string): string[] {
+  const args: string[] = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  for (const m of line.matchAll(re)) {
+    args.push(m[1] ?? m[2] ?? m[3] ?? '');
+  }
+  return args;
+}
+
+/** Absolute path of `path` (relative to root) if it stays inside root, following symlinks when it exists. */
+function resolveInside(root: string, path: string): string | null {
+  const abs = resolve(root, path);
+  const real = existsSync(abs) ? realpathSync(abs) : abs;
+  const rel = relative(root, real);
+  return rel.startsWith('..') || isAbsolute(rel) ? null : real;
 }
 
 function resolveDirectory(path: string): string | null {

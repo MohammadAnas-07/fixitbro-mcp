@@ -14,6 +14,8 @@ const issue = {
   line: 12,
   evidence_redacted: 'at src/app.ts:12',
   status: 'found',
+  count: 1,
+  details: { kind: 'exception' },
   created_at: now,
   updated_at: now,
 };
