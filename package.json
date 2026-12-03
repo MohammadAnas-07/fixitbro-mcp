@@ -15,7 +15,19 @@
     "typecheck": "tsc -b && pnpm --filter @fixitbro/dashboard typecheck",
     "lint": "eslint --max-warnings=0 . && prettier --check .",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "scan:secrets": "node scripts/scan-secrets.mjs",
+    "prepare": "simple-git-hooks"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "node scripts/scan-secrets.mjs --staged && pnpm exec lint-staged"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "eslint --max-warnings=0 --no-warn-ignored --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml,css,html}": "prettier --write"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
