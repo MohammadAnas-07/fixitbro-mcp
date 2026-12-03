@@ -2,11 +2,14 @@
 
 FixItBro: MCP server for localhost debugging. Collects console errors, failed network calls, dev-server logs, secrets/security, SEO and asset issues; live dashboard; one-command fix; re-check. Local only.
 
-## Commands (placeholders until chunk 1)
+## Commands
 
-- `pnpm install` / `pnpm dev` / `pnpm build`
-- `pnpm test` / `pnpm test:e2e` / `pnpm test:security`
-- `pnpm lint` / `pnpm typecheck` / `pnpm secrets`
+- `pnpm install` (also installs the pre-commit hook)
+- `pnpm dev` (dashboard dev server + `tsc --watch` for packages)
+- `pnpm build` / `pnpm typecheck` (`tsc -b` for packages, Vite build for dashboard)
+- `pnpm lint` (ESLint + Prettier check) / `pnpm format`
+- `pnpm test` (Vitest, all packages)
+- `pnpm scan:secrets` (tracked files; `--staged` runs in pre-commit; uses gitleaks if installed)
 
 ## Folder map
 

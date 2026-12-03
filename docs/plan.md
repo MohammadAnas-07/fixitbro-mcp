@@ -11,13 +11,16 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 1: monorepo scaffold, shared config, lint, CI
 
-- [ ] pnpm workspaces, root scripts (`dev`, `build`, `test`, `lint`, `typecheck`)
-- [ ] Shared `tsconfig` (strict), ESLint, Prettier
-- [ ] `packages/shared`: zod schemas (Issue, Fix, Run, events, config) + config loader
-- [ ] Storage choice (SQLite vs JSON) decided
-- [ ] Vitest wired in every package
-- [ ] `.github/workflows/ci.yml`: install, lint, typecheck, test, secret scan, Semgrep
-- [ ] Pin versions, commit lockfile
+- [x] pnpm workspaces, root scripts (`dev`, `build`, `test`, `lint`, `typecheck`)
+- [x] Shared `tsconfig` (strict), ESLint, Prettier
+- [x] `packages/shared`: zod schemas (Issue, Fix, Run, events, config) + config loader
+- [x] Storage choice decided: JSON files (`database.md`)
+- [x] Vitest wired in every package
+- [x] `.github/workflows/ci.yml`: install, lint, typecheck, test, build, secret scan
+- [ ] Semgrep in CI (moved to chunk 6)
+- [x] Pin versions, commit lockfile
+- [x] Redacting stderr logger in `packages/shared`
+- [x] Pre-commit hook: secret scan on staged files + lint-staged
 
 ## Chunk 2: MCP server + 5 core tools
 
@@ -58,6 +61,7 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 6: hardening, tests, COVERAGE.md
 
+- [ ] Semgrep step in CI
 - [ ] Security tests: path traversal, symlinks, DNS rebinding, CSRF, redaction
 - [ ] e2e tests for dashboard
 - [ ] Error paths: browser missing, port busy, target down
