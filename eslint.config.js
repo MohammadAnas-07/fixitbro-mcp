@@ -12,7 +12,7 @@ export default defineConfig(
     languageOptions: {
       globals: globals.node,
       parserOptions: {
-        projectService: { allowDefaultProject: ['vitest.config.ts'] },
+        projectService: { allowDefaultProject: ['vitest.config.ts', 'playwright.config.ts'] },
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -32,11 +32,11 @@ export default defineConfig(
   },
   {
     // Tool config files must use a default export.
-    files: ['*.config.{js,ts}', 'apps/*/*.config.ts'],
+    files: ['*.config.{js,ts}', 'apps/*/*.config.ts', 'tests/e2e/global-setup.ts'],
     rules: { 'no-restricted-syntax': 'off' },
   },
   {
-    files: ['tests/fixtures/**/*.js'],
+    files: ['tests/fixtures/**/*.js', 'apps/dashboard/public/**/*.js'],
     ignores: ['tests/fixtures/**/server.js'],
     languageOptions: { globals: globals.browser },
   },

@@ -19,6 +19,8 @@ export interface FixItBro {
   session: Session;
   start: () => Promise<void>;
   close: () => Promise<void>;
+  /** Starts the dashboard on first call and returns its URL with the session token. */
+  dashboardUrl: () => Promise<string>;
 }
 
 /** Builds the MCP server around one session. Tool inputs are strict zod objects; outputs are redacted and capped. */
@@ -80,6 +82,7 @@ export function createFixItBro(config: Config, logger: Logger): FixItBro {
       await session.start();
       if (config.dashboardAutostart) await startDashboard();
     },
+    dashboardUrl: ctx.dashboardUrl,
     close: async () => {
       await server.close();
       if (dashboard !== null) await (await dashboard).close();

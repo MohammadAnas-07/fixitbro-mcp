@@ -1,0 +1,179 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+const SECRET = 'FAKE_API_KEY_EXAMPLE_123456';
+
+function dashboardUrl(): string {
+  const url = process.env.DASHBOARD_URL;
+  if (url === undefined) throw new Error('DASHBOARD_URL not set by global setup');
+  return url;
+}
+
+async function open(page: Page, path = '/'): Promise<void> {
+  const url = new URL(dashboardUrl());
+  url.pathname = path;
+  await page.goto(url.toString());
+  await expect(page.getByTestId('connection')).toHaveText('Live');
+}
+
+async function axe(page: Page, include?: string) {
+  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']);
+  const result = await (include === undefined ? builder : builder.include(include)).analyze();
+  return result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('opens with the token, strips it from the address bar, never shows it', async ({ page }) => {
+  await open(page);
+  expect(page.url()).not.toContain('#token');
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+  // A reload has no token: the page explains how to get a new link.
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: /Open the dashboard from your AI tool/ }),
+  ).toBeVisible();
+});
+
+test('runs a scan; issues stream in and are announced', async ({ page }) => {
+  await open(page, '/issues');
+  const rows = page.locator('[data-issue-row]');
+  const before = await rows.count();
+  const rescan = page.getByRole('button', { name: /Re-scan/ });
+  await rescan.click();
+  await expect(page.getByRole('progressbar', { name: 'Scan progress' })).toBeVisible();
+  await expect(rows).not.toHaveCount(before);
+  await expect(page.getByTestId('announcer')).toContainText(/New .* issue/);
+  await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 45_000 });
+  // Cooldown: the second scan is refused with a countdown, not queued.
+  await page.getByRole('button', { name: /Re-scan/ }).click();
+  await expect(page.getByText(/Wait \d+ s/)).toBeVisible();
+});
+
+test('detail panel shows location, redacted evidence, diff and disabled fix buttons', async ({
+  page,
+}) => {
+  await open(page, '/issues/console');
+  await page.locator('[data-issue-row]', { hasText: "reading 'name'" }).first().click();
+  const detail = page.getByTestId('detail');
+  await expect(detail.getByTestId('location')).toHaveText(/app\.js:5/);
+  await expect(detail.getByTestId('diff')).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'Fix this issue' })).toBeDisabled();
+  await expect(detail.getByRole('button', { name: 'Dry run' })).toBeDisabled();
+  await expect(detail.getByText(/Coming soon/)).toBeVisible();
+  expect(await page.content()).not.toContain(SECRET);
+  // Every issue's evidence, too.
+  for (const row of await page.locator('[data-issue-row]').all()) {
+    await row.click();
+    expect(await detail.innerText()).not.toContain(SECRET);
+  }
+  expect(await axe(page, '[data-testid="detail"]')).toEqual([]);
+});
+
+test('ignore hides an issue; un-ignore brings it back', async ({ page }) => {
+  await open(page, '/issues');
+  const first = page.locator('[data-issue-row]').first();
+  const title = (await first.locator('span.font-medium').innerText()).trim();
+  const id = await first.getAttribute('data-issue-row');
+  await first.click();
+  await page.getByRole('button', { name: 'Ignore issue' }).click();
+  await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(0);
+  await page.getByLabel('Status').selectOption('ignored');
+  await page.locator(`[data-issue-row="${String(id)}"]`).click();
+  await expect(page.getByTestId('detail')).toContainText(title);
+  await page.getByRole('button', { name: 'Stop ignoring' }).click();
+  await page.getByRole('button', { name: 'Clear all filters' }).click();
+  await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(1);
+});
+
+test('search, no results and Clear all', async ({ page }) => {
+  await open(page, '/issues');
+  await page.getByLabel('Search').fill('zzzz-no-such-issue');
+  await expect(page.getByRole('heading', { name: 'No issues match these filters' })).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(page.locator('[data-issue-row]').first()).toBeVisible();
+  await expect(page.getByLabel('Search')).toHaveValue('');
+});
+
+test('theme switches instantly and survives a reload without flashing', async ({ page }) => {
+  await open(page);
+  const html = page.locator('html');
+  await expect(html).not.toHaveClass(/light/);
+  await page.getByRole('button', { name: 'Switch to light theme' }).click();
+  await expect(html).toHaveClass(/light/);
+  expect(await page.evaluate(() => localStorage.getItem('fixitbro-theme'))).toBe('light');
+  // Only the theme is stored: never the token.
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/token/i);
+  await page.reload();
+  await expect(html).toHaveClass(/light/);
+  await page.evaluate(() => {
+    localStorage.removeItem('fixitbro-theme');
+  });
+});
+
+test('command palette runs actions; invalid input shakes; focus returns', async ({ page }) => {
+  await open(page);
+  const opener = page.getByRole('button', { name: /Open command palette/ });
+  await opener.focus();
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Command palette' });
+  await expect(dialog).toBeVisible();
+  const input = dialog.getByRole('combobox');
+  await expect(input).toBeFocused();
+  await input.fill('nothing matches this');
+  await input.press('Enter');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await input.fill('go to history');
+  await input.press('Enter');
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
+test('keyboard only: j/k, Enter, Escape, ? help', async ({ page }) => {
+  await open(page, '/issues');
+  const firstRow = page.locator('[data-issue-row]').first();
+  await expect(firstRow).toBeVisible();
+  await page.keyboard.press('j');
+  await expect(firstRow).toBeFocused();
+  await page.keyboard.press('j');
+  await expect(page.locator('[data-issue-row]').nth(1)).toBeFocused();
+  await page.keyboard.press('k');
+  await expect(firstRow).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#detail-title')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('detail')).toHaveCount(0);
+  await expect(firstRow).toBeFocused();
+  await page.keyboard.press('?');
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(help).toBeVisible();
+  // Focus is trapped inside the dialog.
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Tab');
+  expect(await help.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+});
+
+test('404 page links back to Overview', async ({ page }) => {
+  await open(page, '/nope');
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Overview' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+});
+
+test('axe: no serious or critical violations on Overview and feed, dark and light', async ({
+  page,
+}) => {
+  for (const theme of ['dark', 'light'] as const) {
+    await page.addInitScript((t) => {
+      localStorage.setItem('fixitbro-theme', t);
+    }, theme);
+    await open(page);
+    expect(await axe(page)).toEqual([]);
+    await open(page, '/issues');
+    expect(await axe(page)).toEqual([]);
+  }
+});
