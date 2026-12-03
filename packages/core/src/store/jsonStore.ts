@@ -56,6 +56,11 @@ export class JsonStore {
     return [...this.issues.values()];
   }
 
+  /** Oldest first, capped at MAX_RUNS. */
+  listRuns(): Run[] {
+    return [...this.runs.values()];
+  }
+
   getEvidence(issueId: string): Evidence | undefined {
     return this.evidence.get(issueId);
   }

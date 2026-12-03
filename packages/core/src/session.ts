@@ -103,6 +103,10 @@ export class Session {
     );
   }
 
+  get targetUrl(): string {
+    return this.config.targetUrl;
+  }
+
   get offTarget(): readonly string[] {
     return this.driver.offTarget;
   }
