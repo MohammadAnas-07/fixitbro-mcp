@@ -45,7 +45,14 @@ const EnvSchema = z
     ),
     HEADLESS: optional(z.enum(['true', 'false'])),
     DEV_COMMAND: optional(
-      z.string().transform(splitCommand).pipe(z.array(z.string()).min(1, 'must name a program')),
+      z
+        .string()
+        .refine(
+          (line) => !hasShellMeta(line),
+          'must be a plain command (no ; & | < > ` $ or unquoted parentheses); it runs without a shell',
+        )
+        .transform(splitCommand)
+        .pipe(z.array(z.string()).min(1, 'must name a program')),
     ),
     LOG_FILE: optional(z.string()),
   })
@@ -119,6 +126,16 @@ export function splitCommand(line: string): string[] {
     args.push(m[1] ?? m[2] ?? m[3] ?? '');
   }
   return args;
+}
+
+// Shell operators are never meaningful without a shell, so they signal a mistaken or hostile value.
+const SHELL_META = /[;&|<>`$\r\n]/;
+
+/** True if the line holds shell operators. Parentheses are allowed inside quotes (e.g. "Program Files (x86)"). */
+export function hasShellMeta(line: string): boolean {
+  if (SHELL_META.test(line)) return true;
+  const unquoted = line.replace(/"[^"]*"|'[^']*'/g, '');
+  return /[()]/.test(unquoted);
 }
 
 /** Absolute path of `path` (relative to root) if it stays inside root, following symlinks when it exists. */

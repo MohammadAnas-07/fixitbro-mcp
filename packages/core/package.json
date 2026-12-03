@@ -15,7 +15,11 @@
   },
   "dependencies": {
     "@fixitbro/shared": "workspace:*",
+    "cross-spawn": "7.0.6",
     "playwright": "1.65.2",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/cross-spawn": "6.0.6"
   }
 }

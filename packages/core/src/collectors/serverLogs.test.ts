@@ -68,3 +68,31 @@ describe('ServerLogs with LOG_FILE', () => {
     expect(fresh[0]?.text).not.toContain('FAKE_API_KEY_EXAMPLE_123456');
   });
 });
+
+describe('ServerLogs with DEV_COMMAND', () => {
+  const quiet = createLogger({ level: 'error', write: () => undefined });
+
+  async function runToExit(devCommand: string[]): Promise<string[]> {
+    const logs = new ServerLogs({ devCommand, logFile: null, cwd: process.cwd() }, quiet);
+    logs.start();
+    for (let i = 0; i < 200; i += 1) {
+      const texts = logs.all().map((l) => l.text);
+      if (texts.some((t) => t.includes('dev command exited'))) return texts;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    logs.stop();
+    throw new Error('dev command did not exit');
+  }
+
+  // Bare `npm` is `npm.cmd` on Windows: plain spawn without a shell fails with ENOENT there.
+  it.each(['npm', 'npx'])('runs %s through its platform shim without a shell', async (program) => {
+    const texts = await runToExit([program, '--version']);
+    expect(texts.some((t) => /^\d+\.\d+\.\d+/.test(t))).toBe(true);
+    expect(texts.at(-1)).toContain('exited with code 0');
+  });
+
+  it('passes args literally (no shell expansion)', async () => {
+    const texts = await runToExit(['node', '-e', 'console.log(process.argv[1])', '%PATH% $HOME']);
+    expect(texts).toContain('%PATH% $HOME');
+  });
+});

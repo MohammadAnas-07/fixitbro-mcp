@@ -1,4 +1,5 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawnSync, type ChildProcess } from 'node:child_process';
+import spawn from 'cross-spawn';
 import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs';
 import { redact, type Logger } from '@fixitbro/shared';
 import type { RawServerError, ServerErrorKind } from '../issues/raw.js';
@@ -39,7 +40,10 @@ export class ServerLogs {
     return this.opts.logFile === null ? 'none' : 'log_file';
   }
 
-  /** Spawns DEV_COMMAND (args array, no shell). It comes from config only. */
+  /**
+   * Spawns DEV_COMMAND (args array, no shell). It comes from config only.
+   * cross-spawn resolves npm/pnpm/yarn/npx `.cmd` shims on Windows and escapes args safely.
+   */
   start(): void {
     const cmd = this.opts.devCommand;
     if (cmd === null || this.child !== null) return;
@@ -54,10 +58,10 @@ export class ServerLogs {
       windowsHide: true,
     });
     this.child = child;
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
       this.ingest('stdout', chunk);
     });
-    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+    child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
       this.ingest('stderr', chunk);
     });
     child.on('error', (error) => {

@@ -41,7 +41,7 @@ claude mcp add fixitbro \
   -- node /path/to/fixitbro-mcp/packages/mcp-server/dist/cli.js
 ```
 
-Build first (`pnpm build`). `DEV_COMMAND` is optional: FixItBro then starts your dev server and stops it on exit. Use `LOG_FILE` instead if you start it yourself. To drive your own Chrome, start it with `--remote-debugging-port=9222` and add `-e BROWSER_MODE=attach -e CDP_URL=http://127.0.0.1:9222`.
+Build first (`pnpm build`). `DEV_COMMAND` is optional: FixItBro then starts your dev server and stops it on exit. It is split into an args array and run without a shell (via cross-spawn), so `npm run dev`, `pnpm dev`, `yarn dev` and `npx vite` work on Windows too. Shell operators (`;`, `&`, `|`, `<`, `>`, backtick, `$`, unquoted parentheses) are rejected at startup; quote paths with spaces, e.g. `"C:\Program Files (x86)\nodejs\npm.cmd" run dev`. Use `LOG_FILE` instead if you start it yourself. To drive your own Chrome, start it with `--remote-debugging-port=9222` and add `-e BROWSER_MODE=attach -e CDP_URL=http://127.0.0.1:9222`.
 
 Check with `claude mcp list`. Then ask: "use fixitbro to get console errors".
 
