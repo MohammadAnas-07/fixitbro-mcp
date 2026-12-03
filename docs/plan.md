@@ -51,11 +51,13 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 4: live dashboard
 
-- [ ] Dashboard server: 127.0.0.1, token, Host/Origin check, SSE
-- [ ] Vite + React + Tailwind app: sidebar, live feed, detail panel, diff
-- [ ] All UI states and loaders from `design.md`
-- [ ] Command palette, keyboard nav, aria-live, themes, reduced motion
-- [ ] `get_dashboard_url` tool
+- [x] Dashboard server: 127.0.0.1, token, Host/Origin check, SSE
+- [x] Vite + React + Tailwind app: sidebar, live feed, detail panel, diff
+- [x] All UI states and loaders from `design.md`
+- [x] Command palette, keyboard nav, aria-live, themes, reduced motion
+- [x] `get_dashboard_url` tool
+- [x] Re-scan and Ignore from the UI; Fix / Dry run shown disabled until chunk 5
+- [x] e2e + axe on broken-app, screenshots in `docs/screens/`
 
 ## Chunk 5: fixer, fix_all, check_if_fixed, undo
 

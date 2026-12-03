@@ -78,13 +78,22 @@ FixItBro is one local Node process. It drives a Chromium browser against a local
 ## 5. Transport
 
 - **MCP:** stdio only. No network listener for MCP.
-- **Dashboard:** HTTP on `127.0.0.1:DASHBOARD_PORT`. Live events via SSE (one-way, simple, auto-reconnect). Actions (fix, undo, re-check) via POST. WebSocket only if a later need appears.
+- **Dashboard:** HTTP on `127.0.0.1:DASHBOARD_PORT` (random free port if busy), in `packages/mcp-server/src/dashboard/`, separate from the MCP tools. Started by the first `get_dashboard_url` call, or at startup with `DASHBOARD_AUTOSTART=true`. Never writes to stdout (MCP stdio owns it); logs go to stderr.
+  - `GET /api/state`: runs (latest 20), issues, counts, `scanning`, `last_event_id`.
+  - `GET /api/events`: SSE. Every bus event (`scan.started`, `scan.progress`, `issue.found`, `issue.updated`, `scan.finished`, `target.offline`, `tool.called`) is schema-checked, redacted, numbered and kept in a 500-event ring. A reconnect with `Last-Event-ID` gets what it missed; an unknown id gets `event: reset` and the client refetches state. Heartbeat comment every 15 s, max 8 streams (503).
+  - `POST /api/scan` (`{}`): 202 and the full scan runs in the background (network audit off). 409 while any scan runs (dashboard or MCP), 429 + `Retry-After` within 10 s of the last dashboard scan.
+  - `POST /api/issues/:id/ignore` (`{"ignored": bool}`): ignore / un-ignore. Ignored issues stay ignored on re-scan.
+  - No endpoint reads or writes project files. The diff view shows the suggestion `read_file_and_fix` stored on the issue.
+  - The browser reads the stream with `fetch` (EventSource cannot send the token header) and folds events into the TanStack Query cache.
+  - `tool.called` carries the tool name and `started` / `ok` / `failed` only, never arguments.
+  - Fix actions arrive in chunk 5.
 
 ## 6. Security model (the tool itself)
 
 - **Bind:** dashboard listens on `127.0.0.1` only, never `0.0.0.0`.
-- **Session token:** random 32-byte token generated at start, required on every request (query param once, then header). Never logged.
-- **Origin / Host check:** reject requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` (blocks DNS rebinding) and whose `Origin` is not the dashboard origin (blocks CSRF). State-changing routes are POST only.
+- **Session token:** random 32-byte token per start, never logged. `get_dashboard_url` returns `http://127.0.0.1:<port>/#token=...`; the fragment never reaches the server, logs or Referer. The page reads it, strips it with `history.replaceState` and keeps it in memory only (a reload needs a new link). Every `/api/*` call sends `Authorization: Bearer <token>` (constant-time compare; 401 otherwise). The static shell is served without a token: it holds no data.
+- **Response headers:** CSP `default-src 'self'` (no inline scripts or styles, no eval, `connect-src 'self'`, `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, COOP/CORP `same-origin`; `/api/*` is `Cache-Control: no-store`. POST bodies: JSON only (415), 4 KB cap (413), strict zod objects (400). Errors are generic; unknown routes 404.
+- **Origin / Host check:** reject requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` (blocks DNS rebinding) and whose `Origin` is not the dashboard origin (blocks CSRF); both checked on every request, generic 403. `Origin: null` is refused and POST must send a matching `Origin`. State-changing routes are POST only.
 - **Target allowlist:** `TARGET_URL` and `CDP_URL` must be `localhost`, `127.0.0.1` or `::1` (same validator in `packages/shared`). Requests the page makes to other origins are only recorded as network findings (`external`), never treated as the target.
 - **File access:** `read_file_and_fix` resolves the real path (`fs.realpath`) and requires it to stay inside `PROJECT_ROOT`. Blocks `..`, absolute paths outside root, and symlinks that point outside. Blocks `.git/`, `node_modules/`, `.fixitbro/`, `.env*` and key files, and files over 200 KB. MCP never takes a free-form path: `read_file_and_fix` takes an issue id and reads the file mapped from its stack trace.
 - **Redaction:** secrets are masked (keep a short prefix/suffix) before they reach logs, the store, the UI or MCP output.

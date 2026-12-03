@@ -45,6 +45,10 @@ Build first (`pnpm build`). `DEV_COMMAND` is optional: FixItBro then starts your
 
 Check with `claude mcp list`. Then ask: "use fixitbro to get console errors".
 
+### Open the dashboard
+
+Ask your AI tool: "open the fixitbro dashboard". It calls `get_dashboard_url`, which starts the dashboard (or reuses it) and returns `http://127.0.0.1:<port>/#token=...`. Open that link. The token is new on every FixItBro start and lives only in the page's memory: after a reload, ask for the link again. Set `-e DASHBOARD_AUTOSTART=true` to start the dashboard with the MCP server (you still get the link from `get_dashboard_url`; it is never printed). `DASHBOARD_PORT` (default 4311) falls back to a random free port when busy. Run `pnpm build` first so `apps/dashboard/dist` exists.
+
 ## 5. Register in Claude Desktop
 
 Add to `claude_desktop_config.json`:
