@@ -69,12 +69,13 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 6: hardening, tests, COVERAGE.md
 
-- [ ] Semgrep step in CI
-- [ ] Security tests: path traversal, symlinks, DNS rebinding, CSRF, redaction
-- [ ] e2e tests for dashboard
-- [ ] Error paths: browser missing, port busy, target down
-- [ ] Retention and `clean` command
-- [ ] `COVERAGE.md` with what is and is not covered
+- [x] Semgrep step in CI (plus knip, prod audit, history secret scan)
+- [x] Security tests: path traversal, symlinks, junctions, Windows path tricks, DNS rebinding, CSRF, redaction, prompt injection, ReDoS
+- [x] e2e tests for dashboard (incl. no other origins)
+- [x] Error paths: browser crash, attach disconnect, target down (circuit breaker), slow/hung target, shutdown without orphans
+- [x] Retention and `clean` command
+- [x] vite-app fixture (real Vite + React) and scanner fixes it found
+- [x] `COVERAGE.md` with what is and is not covered
 
 ## Chunk 7: final verification and full report
 
