@@ -1,6 +1,9 @@
 import type { RunStatus } from '@fixitbro/shared/wire';
+import { FixHistory } from '../components/fix/FixHistory';
 import { StateBox } from '../components/States';
 import { useLoadedDashboard } from '../hooks/useDashboard';
+import { fixErrorText, useUndo } from '../hooks/useFixes';
+import { groupFixHistory } from '../lib/fixes';
 import { timeAgo } from '../lib/format';
 
 const RUN_LABEL: Record<RunStatus, string> = {
@@ -11,10 +14,28 @@ const RUN_LABEL: Record<RunStatus, string> = {
 };
 
 export function HistoryPage() {
-  const { runs } = useLoadedDashboard();
+  const { runs, fixes, fix_runs: fixRuns, issues, fixing } = useLoadedDashboard();
+  const undo = useUndo();
+  const titleOf = (id: string) => issues.find((i) => i.id === id)?.title ?? 'Issue';
   return (
     <div className="flex flex-col gap-3 p-4">
       <h1 className="text-xl font-semibold">History</h1>
+      <h2 className="text-sm font-semibold text-muted">Fixes</h2>
+      <FixHistory
+        {...groupFixHistory(fixRuns, fixes)}
+        titleOf={titleOf}
+        busy={fixing}
+        pendingId={undo.isPending ? undo.variables : null}
+        onUndo={(id) => {
+          undo.mutate(id);
+        }}
+      />
+      {undo.error !== null && (
+        <p role="alert" className="text-sm text-sev-critical">
+          {fixErrorText(undo.error)}
+        </p>
+      )}
+      <h2 className="text-sm font-semibold text-muted">Scans</h2>
       {runs.length === 0 ? (
         <StateBox icon="search" title="No scans yet">
           Runs appear here after the first scan.

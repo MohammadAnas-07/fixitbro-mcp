@@ -3,10 +3,14 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   EvidenceSchema,
+  FixRunSchema,
+  FixSchema,
   IssueSchema,
   redactValue,
   RunSchema,
   type Evidence,
+  type Fix,
+  type FixRun,
   type Issue,
   type Logger,
   type Run,
@@ -15,8 +19,16 @@ import { z } from 'zod';
 
 const MAX_RUNS = 20;
 const MAX_ISSUES = 1000;
+const MAX_FIXES = 200;
+const MAX_FIX_RUNS = 50;
 
-const FILES = { runs: 'runs.json', issues: 'issues.json', evidence: 'evidence.json' } as const;
+const FILES = {
+  runs: 'runs.json',
+  issues: 'issues.json',
+  evidence: 'evidence.json',
+  fixes: 'fixes.json',
+  fixRuns: 'fix-runs.json',
+} as const;
 type Kind = keyof typeof FILES;
 
 /**
@@ -27,6 +39,8 @@ export class JsonStore {
   private runs = new Map<string, Run>();
   private issues = new Map<string, Issue>();
   private evidence = new Map<string, Evidence>();
+  private fixes = new Map<string, Fix>();
+  private fixRuns = new Map<string, FixRun>();
   private queue: Promise<void> = Promise.resolve();
 
   constructor(
@@ -41,6 +55,44 @@ export class JsonStore {
     this.evidence = new Map(
       (await this.read('evidence', EvidenceSchema)).map((e) => [e.issue_id, e]),
     );
+    this.fixes = new Map((await this.read('fixes', FixSchema)).map((f) => [f.id, f]));
+    this.fixRuns = new Map((await this.read('fixRuns', FixRunSchema)).map((r) => [r.id, r]));
+  }
+
+  getFix(id: string): Fix | undefined {
+    return this.fixes.get(id);
+  }
+
+  /** Oldest first, capped at MAX_FIXES. */
+  listFixes(): Fix[] {
+    return [...this.fixes.values()];
+  }
+
+  getFixRun(id: string): FixRun | undefined {
+    return this.fixRuns.get(id);
+  }
+
+  /** Oldest first, capped at MAX_FIX_RUNS. */
+  listFixRuns(): FixRun[] {
+    return [...this.fixRuns.values()];
+  }
+
+  async putFix(fix: Fix): Promise<Fix> {
+    const clean = FixSchema.parse(redactValue(fix));
+    this.fixes.delete(clean.id);
+    this.fixes.set(clean.id, clean);
+    trim(this.fixes, MAX_FIXES);
+    await this.persist('fixes', [...this.fixes.values()]);
+    return clean;
+  }
+
+  async putFixRun(run: FixRun): Promise<FixRun> {
+    const clean = FixRunSchema.parse(run);
+    this.fixRuns.delete(clean.id);
+    this.fixRuns.set(clean.id, clean);
+    trim(this.fixRuns, MAX_FIX_RUNS);
+    await this.persist('fixRuns', [...this.fixRuns.values()]);
+    return clean;
   }
 
   getIssue(id: string): Issue | undefined {

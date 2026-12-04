@@ -1,0 +1,133 @@
+import type { Fix, Issue } from '@fixitbro/shared/wire';
+import { lazy, Suspense } from 'react';
+import { fixErrorText, useFixIssue, useUndo } from '../../hooks/useFixes';
+import { fixActionState, fixLine, fixTone, type FixTone } from '../../lib/fixes';
+import { Button } from '../Button';
+import { Icon } from '../Icon';
+import { Menu, type MenuItem } from '../Menu';
+
+const DiffView = lazy(() => import('../DiffView').then((m) => ({ default: m.DiffView })));
+
+export const TONE_CLASS: Record<FixTone, string> = {
+  bad: 'text-sev-critical',
+  good: 'text-ok',
+  neutral: 'text-muted',
+};
+
+/** Live status of the newest fix: step while running, reason + Retry when it failed. */
+export function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
+  const failed = fixTone(fix) === 'bad';
+  const tone = TONE_CLASS[fixTone(fix)];
+  return (
+    <div data-testid="fix-status" className="flex w-full flex-col gap-1">
+      <p className={`inline-flex items-center gap-2 text-sm ${tone}`}>
+        {fix.step !== null && (
+          <span
+            className="spinner size-spinner-sm rounded-full border-2 border-current border-t-transparent"
+            aria-hidden="true"
+          />
+        )}
+        {fixLine(fix)}
+      </p>
+      {failed && fix.reason !== null && <p className="text-xs text-muted">{fix.reason}</p>}
+      {failed && (
+        <Button className="self-start" onClick={onRetry}>
+          <Icon name="refresh" />
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Fix (shows the diff, then Apply), Dry run (diff only) and a More menu (Undo, Copy for AI,
+ * Ignore). Three primary actions at most.
+ */
+export function FixActions({
+  issue,
+  fix,
+  busy,
+  menu,
+}: {
+  issue: Issue;
+  fix: Fix | null;
+  /** Another fix or fix_all is running. */
+  busy: boolean;
+  menu: readonly MenuItem[];
+}) {
+  const flow = useFixIssue(issue.id);
+  const undo = useUndo();
+  const { canFix, canUndo, nextStep } = fixActionState(issue, fix, busy);
+  const undoItem: MenuItem = {
+    id: 'undo',
+    label: (
+      <>
+        <Icon name="undo" />
+        Undo fix
+      </>
+    ),
+    disabled: !canUndo,
+    onSelect: () => {
+      if (fix !== null) undo.mutate(fix.id);
+    },
+  };
+  const error = flow.error ?? undo.error;
+
+  return (
+    <div className="flex w-full flex-col gap-3">
+      {fix !== null && <FixStatus fix={fix} onRetry={flow.preview} />}
+      {flow.plan !== null && (
+        <section aria-label="Planned change" data-testid="fix-plan" className="flex flex-col gap-2">
+          <p className="text-sm">{flow.plan.summary}</p>
+          <p className="text-xs text-muted">
+            Risk {flow.plan.risk}. Files: {flow.plan.files.join(', ')}.
+            {flow.plan.needs_review && ' Review the placeholder text after applying.'}
+            {flow.plan.needs_restart && ' Restart the dev server to see it.'} A backup is made
+            first; Undo restores it.
+          </p>
+          <Suspense fallback={<div className="skeleton h-24 rounded-lg" aria-hidden="true" />}>
+            <DiffView diff={flow.plan.diff} />
+          </Suspense>
+          <div className="flex gap-2">
+            <Button variant="primary" onClick={flow.apply} loading={flow.applying} disabled={busy}>
+              <Icon name="check" />
+              Apply fix
+            </Button>
+            <Button onClick={flow.cancel}>Cancel</Button>
+          </div>
+        </section>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="primary"
+          onClick={flow.preview}
+          loading={flow.planning}
+          disabled={!canFix}
+          aria-describedby={nextStep === null ? undefined : 'fix-next-step'}
+        >
+          <Icon name="wrench" />
+          Fix this issue
+        </Button>
+        <Button
+          onClick={flow.preview}
+          disabled={!canFix || flow.planning}
+          aria-describedby={nextStep === null ? undefined : 'fix-next-step'}
+        >
+          Dry run
+        </Button>
+        <Menu label="More" items={[undoItem, ...menu]} />
+      </div>
+      {nextStep !== null && (
+        <p id="fix-next-step" className="text-xs text-muted">
+          {nextStep}
+        </p>
+      )}
+      {error !== null && (
+        <p role="alert" className="text-xs text-sev-critical">
+          {fixErrorText(error)}
+        </p>
+      )}
+    </div>
+  );
+}

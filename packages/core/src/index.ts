@@ -10,7 +10,7 @@ export {
   type LogLine,
   type LogSource,
 } from './collectors/serverLogs.js';
-export { FixItBroError, TargetUnreachableError } from './errors.js';
+export { FixBusyError, FixItBroError, FixRefusedError, TargetUnreachableError } from './errors.js';
 export { EventBus, type EventOf, type EventType } from './events/bus.js';
 export { readProjectFile, resolveProjectFile, type FileWindow } from './files/fileReader.js';
 export { suggestFix, type FixSuggestion } from './fixer/suggest.js';
@@ -28,6 +28,7 @@ export {
   type CheckResult,
   type CollectOptions,
   type FixReport,
+  type SessionOptions,
   type ScanOptions,
   type ScanReport,
 } from './session.js';
@@ -37,6 +38,7 @@ export {
   LocalFetcher,
   parseAudit,
   PROBE_PATHS,
+  runCommand,
   runScanners,
   SCANNERS,
   scannersFor,
@@ -50,3 +52,14 @@ export {
   type ScannerRun,
   type ScannerName,
 } from './scanners/index.js';
+export {
+  FixEngine,
+  PLAN_TTL_MS,
+  type AiEdit,
+  type FixAllOptions,
+  type FixAllReport,
+  type Plan,
+  type Skipped,
+} from './fixer/engine.js';
+export { FIXERS, fixerFor } from './fixer/fixers/index.js';
+export { isLeakedSecret, isProtectedPath, MAX_FIX_FILES, ROTATE_FIRST } from './fixer/safety.js';

@@ -111,7 +111,7 @@ export const TOOLS: ToolDef[] = [
   define({
     name: 'read_file_and_fix',
     description:
-      'Use after a get_* tool returned an issue id: reads the mapped source window (with line numbers) and returns the error plus a suggested fix as a diff. Read-only; it does not edit files.',
+      'Use after a get_* tool returned an issue id: reads the mapped source window (with line numbers) and returns the error plus a suggested fix as a diff. Read-only. To change the file, write exact-match edits and submit them with apply_fix.',
     input: z.strictObject({ issueId }),
     run: async (session, input) => {
       const { issue, window, suggestion } = await session.readForFix(input.issueId);

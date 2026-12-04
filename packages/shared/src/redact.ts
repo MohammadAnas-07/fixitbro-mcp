@@ -73,6 +73,10 @@ export function redact(text: string): string {
 
 const SENSITIVE_KEY = new RegExp(`^${SENSITIVE_NAME}$`, 'i');
 
+/** FixItBro's own file hashes (fix records): content digests, not secrets. */
+const HASH_KEY = /^(?:before|after|baseHash|hash)$/;
+const SHA256 = /^[a-f0-9]{64}$/;
+
 /** Deep-redacts any value: strings by pattern, values under sensitive keys fully. */
 export function redactValue(value: unknown): unknown {
   if (typeof value === 'string') return redact(value);
@@ -86,7 +90,9 @@ export function redactValue(value: unknown): unknown {
         key,
         SENSITIVE_KEY.test(key) && (typeof v === 'string' || typeof v === 'number')
           ? '[REDACTED]'
-          : redactValue(v),
+          : HASH_KEY.test(key) && typeof v === 'string' && SHA256.test(v)
+            ? v
+            : redactValue(v),
       ]),
     );
   }

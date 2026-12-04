@@ -18,15 +18,23 @@ function statusOf(state: LiveState, connection: Connection) {
   return { dot: 'bg-ok', text: 'Live' };
 }
 
+export interface FixAllControl {
+  open: () => void;
+  loading: boolean;
+  disabled: boolean;
+}
+
 export function TopBar({
   state,
   connection,
   scan,
+  fixAll,
   onPalette,
 }: {
   state: LiveState;
   connection: Connection;
   scan: ScanControl;
+  fixAll: FixAllControl;
   onPalette: () => void;
 }) {
   const { theme, toggle } = useTheme();
@@ -56,6 +64,14 @@ export function TopBar({
         )}
         <Button
           variant="primary"
+          onClick={fixAll.open}
+          loading={fixAll.loading}
+          disabled={fixAll.disabled}
+        >
+          <Icon name="wrench" />
+          {state.fixing ? 'Fixing' : 'Fix all'}
+        </Button>
+        <Button
           className="w-28"
           onClick={scan.start}
           loading={scan.pending}

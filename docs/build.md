@@ -45,6 +45,18 @@ Build first (`pnpm build`). `DEV_COMMAND` is optional: FixItBro then starts your
 
 Check with `claude mcp list`. Then ask: "use fixitbro to get console errors".
 
+### Open the dashboard from the terminal
+
+```
+TARGET_URL=http://localhost:3000 PROJECT_ROOT=/path/to/project pnpm dashboard
+```
+
+Starts the dashboard (or reuses the one the MCP server already runs for that project, via `.fixitbro/dashboard.json`), prints the full one-time link and opens it in the default browser. Add `-- --no-open` to only print it. Same token and Host/Origin checks as `get_dashboard_url`; bound to 127.0.0.1.
+
+### Fix tools
+
+`preview_fix`, `apply_fix`, `fix_all`, `undo_fix`. Optional env: `VERIFY_COMMAND` (e.g. `pnpm typecheck`; runs after every fix, no shell; git and installs are rejected) and `HMR_SETTLE_MS` (default 1500, wait for hot reload before re-checking).
+
 ### Open the dashboard
 
 Ask your AI tool: "open the fixitbro dashboard". It calls `get_dashboard_url`, which starts the dashboard (or reuses it) and returns `http://127.0.0.1:<port>/#token=...`. Open that link. The token is new on every FixItBro start and lives only in the page's memory: after a reload, ask for the link again. Set `-e DASHBOARD_AUTOSTART=true` to start the dashboard with the MCP server (you still get the link from `get_dashboard_url`; it is never printed). `DASHBOARD_PORT` (default 4311) falls back to a random free port when busy. Run `pnpm build` first so `apps/dashboard/dist` exists.

@@ -20,7 +20,8 @@
     "mcp:inspect": "pnpm build && pnpm --filter @fixitbro/mcp-server inspect",
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "prepare": "simple-git-hooks",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "dashboard": "pnpm build && pnpm --filter @fixitbro/mcp-server dashboard"
   },
   "simple-git-hooks": {
     "pre-commit": "node scripts/scan-secrets.mjs --staged && pnpm exec lint-staged"

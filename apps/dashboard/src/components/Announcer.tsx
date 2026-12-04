@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { SEVERITY_LABEL } from '../lib/format';
 import type { LiveState } from '../state/live';
 
-/** Announces new issues politely to screen readers. */
-export function Announcer({ state }: { state: LiveState }) {
+/** Announces new issues and fix progress politely to screen readers. */
+export function Announcer({ state, fixText }: { state: LiveState; fixText: string }) {
   const [text, setText] = useState('');
   const seen = useRef(state.live.fresh[0]);
   const newest = state.live.fresh[0];
@@ -14,8 +14,13 @@ export function Announcer({ state }: { state: LiveState }) {
     if (issue !== undefined) setText(`New ${SEVERITY_LABEL[issue.severity]} issue: ${issue.title}`);
   }, [newest, state.issues]);
   return (
-    <div aria-live="polite" className="sr-only" data-testid="announcer">
-      {text}
-    </div>
+    <>
+      <div aria-live="polite" className="sr-only" data-testid="announcer">
+        {text}
+      </div>
+      <div aria-live="polite" className="sr-only" data-testid="fix-announcer">
+        {fixText}
+      </div>
+    </>
   );
 }

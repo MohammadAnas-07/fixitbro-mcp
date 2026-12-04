@@ -291,6 +291,9 @@ importers:
       cross-spawn:
         specifier: 7.0.6
         version: 7.0.6
+      diff:
+        specifier: 8.0.4
+        version: 8.0.4
       playwright:
         specifier: 1.65.2
         version: 1.65.2
@@ -1517,6 +1520,10 @@ packages:
 
   diff@4.0.4:
     resolution: {integrity: sha512-X07nttJQkwkfKfvTPG/KSnE2OMdcUCao6+eXF3wmnIQRn2aPAHH3VxDbDOdegkd6JbPsXqShpvEOHfAT+nCNwQ==}
+    engines: {node: '>=0.3.1'}
+
+  diff@8.0.4:
+    resolution: {integrity: sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==}
     engines: {node: '>=0.3.1'}
 
   dom-accessibility-api@0.5.16:
@@ -3891,6 +3898,8 @@ snapshots:
   detect-node-es@1.1.0: {}
 
   diff@4.0.4: {}
+
+  diff@8.0.4: {}
 
   dom-accessibility-api@0.5.16: {}
 

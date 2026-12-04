@@ -74,7 +74,7 @@ function imageChecks(
         title: `Image without alt text: ${route}`,
         evidence: `<img src="${route}"${img.alt === null ? '' : ' alt=""'}> shown at ${String(img.displayWidth)}x${String(img.displayHeight)}`,
         file: route,
-        fixKind: 'assisted',
+        fixKind: 'autofix',
         fixHint: 'Add alt text describing the image (alt="" only for purely decorative images).',
         prodRisk: 'Screen-reader users get no description, and image search cannot index it.',
       }),

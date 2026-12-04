@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import {
   IssueStatusSchema,
+  redact,
   SeveritySchema,
   type Config,
   type Issue,
@@ -16,11 +17,13 @@ import { detectServerErrors, ServerLogs, type LogLine } from './collectors/serve
 import { FixItBroError, TargetUnreachableError } from './errors.js';
 import { EventBus } from './events/bus.js';
 import { readProjectFile, type FileWindow } from './files/fileReader.js';
+import { FixEngine, type VerifyResult } from './fixer/engine.js';
+import { fixerFor } from './fixer/fixers/index.js';
 import { suggestFix, type FixSuggestion } from './fixer/suggest.js';
 import { buildIssue, dedupe, type IssueDraft } from './issues/build.js';
 import type { RawEvent } from './issues/raw.js';
 import type { MapContext } from './issues/stack.js';
-import type { ScanContext, ScannerName } from './scanners/context.js';
+import type { CommandRunner, ScanContext, ScannerName } from './scanners/context.js';
 import { LocalFetcher } from './scanners/fetcher.js';
 import { runScanners, SCANNERS, scannersFor, type ScanGroup } from './scanners/index.js';
 import { runCommand } from './scanners/runCommand.js';
@@ -61,23 +64,37 @@ export interface FixReport {
 }
 
 const OPEN: ReadonlySet<IssueStatus> = new Set(['found', 'fixing', 'fixed', 'failed']);
+const VERIFY_OUTPUT_CHARS = 400;
+/** Same wait for late console errors in the pre-fix baseline and the post-fix re-check. */
+const FIX_SETTLE_MS = 500;
+
+export interface SessionOptions {
+  /** Runs programs (git reads, audits, VERIFY_COMMAND). Injected by tests. */
+  run?: CommandRunner;
+}
 
 /** One debugging session: browser + server logs + store + event bus. */
 export class Session {
   readonly bus: EventBus;
   readonly store: JsonStore;
   readonly logs: ServerLogs;
+  readonly fixes: FixEngine;
   private readonly driver: BrowserDriver;
   private readonly console: ConsoleCollector;
   private readonly network: NetworkCollector;
   private readonly recorder = new PageRecorder();
   private readonly ctx: MapContext;
+  private readonly run: CommandRunner;
   private lock: Promise<unknown> = Promise.resolve();
+  /** Runs started and not finished yet (in memory: a crashed process leaves no stale entries). */
+  private readonly activeRuns = new Set<string>();
 
   constructor(
     private readonly config: Config,
     private readonly logger: Logger,
+    opts: SessionOptions = {},
   ) {
+    this.run = opts.run ?? runCommand;
     this.ctx = { projectRoot: config.projectRoot, targetOrigin: new URL(config.targetUrl).origin };
     this.bus = new EventBus((error) => {
       logger.error('event handler failed', { error });
@@ -101,10 +118,38 @@ export class Session {
       },
       logger,
     );
+    this.fixes = new FixEngine(
+      config.projectRoot,
+      this.store,
+      this.bus,
+      {
+        verify: (issue, step) => this.verifyFix(issue, step),
+        baseline: async () => {
+          await this.collectBrowser({ reload: true, waitMs: FIX_SETTLE_MS });
+          await this.collectServer();
+        },
+        getIssue: (id) => this.getIssue(id),
+        listIssues: () => this.store.listIssues(),
+        setIssueStatus: async (id, status) => {
+          await this.exclusive(() => this.setStatus(this.getIssue(id), status));
+        },
+      },
+      logger,
+    );
+  }
+
+  /** A fix, fix_all or undo is running. */
+  get fixing(): boolean {
+    return this.fixes.fixing;
   }
 
   get targetUrl(): string {
     return this.config.targetUrl;
+  }
+
+  /** True while any run (scan or collect) is in progress. */
+  get scanning(): boolean {
+    return this.activeRuns.size > 0;
   }
 
   get offTarget(): readonly string[] {
@@ -113,6 +158,7 @@ export class Session {
 
   async start(): Promise<void> {
     await this.store.load();
+    await this.fixes.recoverInterrupted();
     this.logs.start();
   }
 
@@ -187,7 +233,7 @@ export class Session {
       page: () => (snapshot ??= this.loadSnapshot()),
       fetch: new LocalFetcher(this.config.targetUrl),
       networkAudit,
-      run: runCommand,
+      run: this.run,
       notes: [],
     };
   }
@@ -225,6 +271,8 @@ export class Session {
 
   /** Reloads, re-collects and compares fingerprints for one issue or all open ones. */
   async checkIfFixed(id: string | undefined, waitMs: number): Promise<CheckResult> {
+    // Let the dev server's hot reload settle first, or the re-check sees the old code.
+    if (this.config.hmrSettleMs > 0) await sleep(this.config.hmrSettleMs);
     const targets =
       id === undefined
         ? this.store.listIssues().filter((i) => OPEN.has(i.status))
@@ -248,6 +296,29 @@ export class Session {
       checked.push({ issue, fixed });
     }
     return { checked, newIssues: fresh.filter((i) => !known.has(i.fingerprint)) };
+  }
+
+  /** Fix verification: re-check the one issue, then VERIFY_COMMAND (args array, no shell). */
+  private async verifyFix(
+    issue: Issue,
+    step: (text: string) => Promise<void>,
+  ): Promise<VerifyResult> {
+    const check = await this.checkIfFixed(issue.id, FIX_SETTLE_MS);
+    const cleared = check.checked.some((c) => c.issue.id === issue.id && c.fixed);
+    const newSevere = check.newIssues
+      .filter((i) => i.severity === 'critical' || i.severity === 'high')
+      .map((i) => i.title);
+    const command = this.config.verifyCommand;
+    if (command === null || newSevere.length > 0)
+      return { cleared, newSevere, commandFailure: null };
+    await step('Verifying');
+    const [program = '', ...args] = command;
+    const result = await this.run(program, args, this.config.projectRoot);
+    const commandFailure =
+      result.code === 0
+        ? null
+        : `VERIFY_COMMAND (${command.join(' ')}) failed${result.code === null ? ' to run' : ` with exit code ${String(result.code)}`}: ${redact(result.stdout.trim().slice(-VERIFY_OUTPUT_CHARS))}`;
+    return { cleared, newSevere, commandFailure };
   }
 
   /**
@@ -310,7 +381,7 @@ export class Session {
     const now = new Date().toISOString();
     const prev = this.store.findByFingerprint(draft.fingerprint);
     const { evidence, ...fields } = draft;
-    const issue: Issue = {
+    const built: Issue = {
       ...fields,
       id: prev?.id ?? randomUUID(),
       run_id: runId,
@@ -321,10 +392,28 @@ export class Session {
       created_at: prev?.created_at ?? now,
       updated_at: now,
     };
-    const stored = await this.store.putIssue(issue);
+    const stored = await this.store.putIssue({ ...built, fix_kind: this.fixKindOf(built) });
     await this.store.addEvidence(stored.id, evidence);
     this.bus.emit({ type: prev === undefined ? 'issue.found' : 'issue.updated', issue: stored });
     return stored;
+  }
+
+  /**
+   * Scanners mark framework-dependent fixes (source maps, security headers) assisted/manual. When a
+   * deterministic fixer can plan the change in this project, it is an autofix here.
+   */
+  private fixKindOf(issue: Issue): Issue['fix_kind'] {
+    if (issue.fix_kind === 'autofix') return 'autofix';
+    const fixer = fixerFor(issue);
+    if (fixer === null) return issue.fix_kind;
+    try {
+      fixer.plan(issue, this.config.projectRoot);
+      return 'autofix';
+    } catch (error) {
+      // Refused (not clearly safe here): keep the scanner's kind.
+      if (!(error instanceof FixItBroError)) this.logger.debug('fix probe failed', { error });
+      return issue.fix_kind;
+    }
   }
 
   private async setStatus(issue: Issue, status: IssueStatus): Promise<Issue> {
@@ -346,6 +435,7 @@ export class Session {
       status: 'running',
       summary: summarize([]),
     };
+    this.activeRuns.add(run.id);
     await this.store.putRun(run);
     this.bus.emit({ type: 'scan.started', run });
     return run;
@@ -358,7 +448,11 @@ export class Session {
       finished_at: new Date().toISOString(),
       summary: summarize(issues),
     };
-    await this.store.putRun(done);
+    try {
+      await this.store.putRun(done);
+    } finally {
+      this.activeRuns.delete(run.id);
+    }
     this.bus.emit({ type: 'scan.finished', run: done });
     return done;
   }
@@ -370,6 +464,8 @@ export class Session {
     return next;
   }
 }
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 function summarize(issues: readonly Issue[]): Run['summary'] {
   const zero = <K extends string>(keys: readonly K[]) =>

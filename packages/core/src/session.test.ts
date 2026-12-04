@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -73,5 +74,59 @@ describe('Session scan lifecycle', () => {
     await session.scan('dependencies', { confirm: false });
     expect(session.getIssue(issue.id).status).toBe('ignored');
     expect((await session.setIgnored(issue.id, false)).status).toBe('found');
+  });
+});
+
+describe('Session start after a crash', () => {
+  it('closes fixes and fix runs a killed process left in progress', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-crash-')));
+    const config = loadConfig({
+      TARGET_URL: `http://127.0.0.1:${String(await closedPort())}/`,
+      PROJECT_ROOT: root,
+      LOG_LEVEL: 'error',
+    });
+    const logger = createLogger({ level: 'error', write: () => undefined });
+    const now = new Date().toISOString();
+    const first = new Session(config, logger);
+    await first.start();
+    const runId = randomUUID();
+    const fixId = randomUUID();
+    await first.store.putFixRun({
+      id: runId,
+      status: 'running',
+      total: 2,
+      done: 0,
+      fix_ids: [fixId],
+      started_at: now,
+      finished_at: null,
+    });
+    await first.store.putFix({
+      id: fixId,
+      issue_id: randomUUID(),
+      run_id: runId,
+      plan_id: randomUUID(),
+      source: 'autofix',
+      summary: 'x',
+      risk: 'low',
+      needs_review: false,
+      diff: '',
+      files: [{ path: 'index.html', before: 'a'.repeat(64), after: null }],
+      backup_path: `.fixitbro/backups/${fixId}`,
+      status: 'fixing',
+      step: 'Applying',
+      reason: null,
+      created_at: now,
+      updated_at: now,
+    });
+    await first.close();
+
+    const second = new Session(config, logger);
+    await second.start();
+    expect(second.store.getFixRun(runId)).toMatchObject({ status: 'done' });
+    const fix = second.store.getFix(fixId);
+    expect(fix).toMatchObject({ status: 'failed', step: null });
+    expect(fix?.reason).toContain(`.fixitbro/backups/${fixId}`);
+    await second.close();
+    rmSync(root, { recursive: true, force: true });
   });
 });

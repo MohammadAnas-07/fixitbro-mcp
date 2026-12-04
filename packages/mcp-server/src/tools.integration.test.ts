@@ -48,17 +48,21 @@ describe('MCP tools against the broken fixture app', () => {
   it('lists the tools, each with a description and a strict input schema', async () => {
     const { tools } = await h.client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'apply_fix',
       'check_if_fixed',
+      'fix_all',
       'get_console_errors',
       'get_dashboard_url',
       'get_network_errors',
       'get_server_logs',
+      'preview_fix',
       'read_file_and_fix',
       'run_full_scan',
       'scan_assets',
       'scan_dependencies',
       'scan_security',
       'scan_seo',
+      'undo_fix',
     ]);
     for (const tool of tools) {
       expect(tool.description?.length).toBeGreaterThan(20);

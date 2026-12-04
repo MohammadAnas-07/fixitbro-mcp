@@ -1,0 +1,88 @@
+/*
+ * Theme tokens: the one place for colors, fonts, spacing, radii, shadows and motion.
+ * Components use these through Tailwind utilities (bg-panel, shadow-overlay, ...) or var(--...);
+ * they never hard-code style values.
+ */
+
+/* Dark is the default; .light on <html> (set pre-paint by /theme.js) switches instantly. */
+:root {
+  color-scheme: dark;
+  --bg: #0e1116;
+  --panel: #161a22;
+  --raised: #1f2530;
+  --line: #3a4352;
+  --fg: #e8ebf1;
+  --muted: #a8b0be;
+  --accent: #2f5fe0;
+  --accent-hover: #2550c4;
+  --on-accent: #ffffff;
+  --ok: #56d364;
+  --sev-critical: #ff8080;
+  --sev-high: #ffa657;
+  --sev-medium: #e3b341;
+  --sev-low: #79c0ff;
+  --warn-bg: #3a2a12;
+  --diff-add: #12361f;
+  --diff-del: #43161b;
+}
+:root.light {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --raised: #eceff3;
+  --line: #8b94a3;
+  --fg: #14171c;
+  --muted: #4f5866;
+  --accent: #2f5fe0;
+  --accent-hover: #2550c4;
+  --on-accent: #ffffff;
+  --ok: #1a7f37;
+  --sev-critical: #b42318;
+  --sev-high: #a34a06;
+  --sev-medium: #7d5800;
+  --sev-low: #1f5fbf;
+  --warn-bg: #fff4dd;
+  --diff-add: #dcf5e3;
+  --diff-del: #fde2e2;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-high: var(--sev-high);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-low: var(--sev-low);
+  --color-warn-bg: var(--warn-bg);
+  --color-diff-add: var(--diff-add);
+  --color-diff-del: var(--diff-del);
+}
+
+/* Non-color tokens, the same in both themes. */
+:root {
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-size-root: clamp(15px, 0.9rem + 0.15vw, 16px);
+  --space-2: 8px;
+  --space-3: 12px;
+  --radius-control: 8px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --duration-progress: 200ms;
+}
+
+@theme {
+  /* Floating layers: menus, toasts. */
+  --shadow-overlay: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+  /* Sizes used by fix UI. */
+  --spacing-menu: 11rem;
+  --spacing-file-list: 10rem;
+  --spacing-spinner-sm: 0.875rem;
+}

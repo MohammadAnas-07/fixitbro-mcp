@@ -1,4 +1,4 @@
-import { FixItBroError, Session } from '@fixitbro/core';
+import { FixItBroError, Session, type SessionOptions } from '@fixitbro/core';
 import { redact, type Config, type Logger } from '@fixitbro/shared';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
@@ -7,7 +7,9 @@ import {
   type CallToolResult,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { removeDashboardInfo, writeDashboardInfo } from './dashboard/handoff.js';
 import { DashboardServer } from './dashboard/server.js';
+import { FIX_TOOLS } from './fixTools.js';
 import { TOOLS, type ToolContext } from './tools.js';
 
 export const SERVER_VERSION = '0.0.0';
@@ -24,21 +26,32 @@ export interface FixItBro {
 }
 
 /** Builds the MCP server around one session. Tool inputs are strict zod objects; outputs are redacted and capped. */
-export function createFixItBro(config: Config, logger: Logger): FixItBro {
-  const session = new Session(config, logger);
+export function createFixItBro(
+  config: Config,
+  logger: Logger,
+  opts: SessionOptions = {},
+): FixItBro {
+  const session = new Session(config, logger, opts);
   const server = new McpServer(
     { name: 'fixitbro', version: SERVER_VERSION },
     { capabilities: { tools: {} } },
   );
-  const tools = new Map(TOOLS.map((t) => [t.name, t]));
+  const all = [...TOOLS, ...FIX_TOOLS];
+  const tools = new Map(all.map((t) => [t.name, t]));
   let dashboard: Promise<DashboardServer> | null = null;
   const startDashboard = (): Promise<DashboardServer> => {
-    dashboard ??= DashboardServer.start({ session, logger, port: config.dashboardPort }).catch(
-      (error: unknown) => {
+    dashboard ??= DashboardServer.start({ session, logger, port: config.dashboardPort })
+      .then(async (dash) => {
+        // Lets `pnpm dashboard` reuse this dashboard instead of starting a second one.
+        await writeDashboardInfo(config.projectRoot, dash.url).catch((error: unknown) => {
+          logger.warn('could not write dashboard handoff file', { error });
+        });
+        return dash;
+      })
+      .catch((error: unknown) => {
         dashboard = null;
         throw error;
-      },
-    );
+      });
     return dashboard;
   };
   const ctx: ToolContext = { dashboardUrl: async () => (await startDashboard()).url };
@@ -47,7 +60,7 @@ export function createFixItBro(config: Config, logger: Logger): FixItBro {
   };
 
   server.server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: TOOLS.map((t) => ({
+    tools: all.map((t) => ({
       name: t.name,
       description: t.description,
       inputSchema: toInputSchema(t.input),
@@ -85,7 +98,11 @@ export function createFixItBro(config: Config, logger: Logger): FixItBro {
     dashboardUrl: ctx.dashboardUrl,
     close: async () => {
       await server.close();
-      if (dashboard !== null) await (await dashboard).close();
+      if (dashboard !== null) {
+        const dash = await dashboard;
+        await removeDashboardInfo(config.projectRoot, dash.url);
+        await dash.close();
+      }
       await session.close();
     },
   };

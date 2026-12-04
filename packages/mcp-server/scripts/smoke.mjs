@@ -54,7 +54,7 @@ let failed = false;
 try {
   await client.connect(transport);
   const { tools } = await client.listTools();
-  check('tools/list', tools.length === 11, tools.map((t) => t.name).join(', '));
+  check('tools/list', tools.length === 15, tools.map((t) => t.name).join(', '));
 
   const con = (await call('get_console_errors', { reload: true, waitMs: 1500 })).json;
   const typeError = con.issues.find((i) => i.message.includes('TypeError'));
@@ -104,6 +104,13 @@ try {
     'run_full_scan',
     critical > 0 && full.top.length === 10,
     `${full.total} issues, ${critical} critical, ${full.duration_ms} ms`,
+  );
+  // Fix tools: dry run only, so the smoke never writes to the fixture copy.
+  const plan = (await call('fix_all')).json;
+  check(
+    'fix_all (dry run)',
+    plan?.dry_run === true && plan.files_to_change.length > 0,
+    `${plan?.files_to_change?.length ?? '?'} files would change`,
   );
   const deps = (await call('scan_dependencies')).json;
   check('scan_dependencies', /skipped, opt-in/.test(deps.notes?.join(' ') ?? ''), deps.notes?.[0]);

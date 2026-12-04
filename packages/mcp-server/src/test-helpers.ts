@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { SessionOptions } from '@fixitbro/core';
 import { createLogger, loadConfig } from '@fixitbro/shared';
 import { createFixItBro, type FixItBro } from './server.js';
 
@@ -55,6 +56,7 @@ export function copyFixture(name: FixtureName = 'broken-app'): string {
 export async function startHarness(
   fixture: FixtureName = 'broken-app',
   env: Record<string, string> = {},
+  opts: SessionOptions = {},
 ): Promise<Harness> {
   const root = copyFixture(fixture);
   const port = await freePort();
@@ -64,12 +66,14 @@ export async function startHarness(
     PROJECT_ROOT: root,
     DEV_COMMAND: `node server.js ${String(port)} ${String(corsPort)}`,
     LOG_LEVEL: 'error',
+    HMR_SETTLE_MS: '0',
     ...env,
   });
   const logLines: string[] = [];
   const app = createFixItBro(
     config,
     createLogger({ level: 'debug', write: (line) => logLines.push(line) }),
+    opts,
   );
   await app.start();
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

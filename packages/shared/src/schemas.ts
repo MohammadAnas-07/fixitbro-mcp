@@ -37,7 +37,15 @@ export type IssueStatus = z.infer<typeof IssueStatusSchema>;
 export const RunStatusSchema = z.enum(['running', 'done', 'failed', 'cancelled']);
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
-export const FixStatusSchema = z.enum(['pending', 'applied', 'verified', 'failed', 'undone']);
+/** fixing -> fixed -> verified | failed | rolled_back; undone after undo_fix. */
+export const FixStatusSchema = z.enum([
+  'fixing',
+  'fixed',
+  'verified',
+  'failed',
+  'rolled_back',
+  'undone',
+]);
 export type FixStatus = z.infer<typeof FixStatusSchema>;
 
 const timestamp = z.iso.datetime({ offset: true });
@@ -98,17 +106,51 @@ export const IssueSchema = z.object({
 });
 export type Issue = z.infer<typeof IssueSchema>;
 
+export const FixRiskSchema = z.enum(['low', 'medium']);
+export type FixRisk = z.infer<typeof FixRiskSchema>;
+
+const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+
+/** One applied change set for one issue. The diff is redacted; the backup is not (local only). */
 export const FixSchema = z.object({
   id: z.uuid(),
   issue_id: z.uuid(),
+  /** The fix_all run this belongs to, or null for a single fix. */
+  run_id: z.uuid().nullable(),
+  plan_id: z.uuid(),
+  /** autofix: FixItBro's own fixer; ai: edits submitted by the AI client through apply_fix. */
+  source: z.enum(['autofix', 'ai']),
+  summary: z.string(),
+  risk: FixRiskSchema,
+  needs_review: z.boolean(),
   diff: z.string(),
+  /** Root-relative paths with the hash before the fix and after it (null until written). */
+  files: z
+    .array(z.object({ path: z.string().min(1), before: sha256, after: sha256.nullable() }))
+    .min(1)
+    .max(25),
   backup_path: z.string().min(1),
-  dry_run: z.boolean(),
   status: FixStatusSchema,
+  /** What is happening now ("Backing up", "Applying", "Re-scanning", "Verifying"), null when done. */
+  step: z.string().nullable(),
+  /** Why it failed, rolled back or could not be undone. */
+  reason: z.string().nullable(),
   created_at: timestamp,
   updated_at: timestamp,
 });
 export type Fix = z.infer<typeof FixSchema>;
+
+/** One fix_all call. */
+export const FixRunSchema = z.object({
+  id: z.uuid(),
+  status: z.enum(['running', 'done', 'undone']),
+  total: z.number().int().nonnegative(),
+  done: z.number().int().nonnegative(),
+  fix_ids: z.array(z.uuid()),
+  started_at: timestamp,
+  finished_at: timestamp.nullable(),
+});
+export type FixRun = z.infer<typeof FixRunSchema>;
 
 export const EvidenceSchema = z.object({
   issue_id: z.uuid(),

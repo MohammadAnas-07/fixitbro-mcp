@@ -1,13 +1,21 @@
 import { z } from 'zod';
-import { FixSchema, IssueSchema, LocalTargetUrlSchema, RunSchema } from './schemas.js';
+import {
+  FixRunSchema,
+  FixSchema,
+  IssueSchema,
+  LocalTargetUrlSchema,
+  RunSchema,
+} from './schemas.js';
 
 // Event bus payloads (docs/architecture.md §3, §7). Also the SSE wire format.
 
 export const EventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('issue.found'), issue: IssueSchema }),
   z.object({ type: z.literal('issue.updated'), issue: IssueSchema }),
-  z.object({ type: z.literal('fix.started'), fix: FixSchema }),
-  z.object({ type: z.literal('fix.done'), fix: FixSchema }),
+  // Every status or step change of a fix (fixing -> fixed -> verified | failed | rolled_back).
+  z.object({ type: z.literal('fix.updated'), fix: FixSchema }),
+  // fix_all progress: `done` of `total` fixes finished.
+  z.object({ type: z.literal('fix_run.updated'), run: FixRunSchema }),
   z.object({
     type: z.literal('scan.progress'),
     run_id: z.uuid(),

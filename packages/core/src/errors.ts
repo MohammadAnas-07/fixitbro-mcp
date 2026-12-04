@@ -7,3 +7,16 @@ export class FixItBroError extends Error {
 export class TargetUnreachableError extends FixItBroError {
   override name = 'TargetUnreachableError';
 }
+
+/** A fix was refused by a safety rule; nothing was written. */
+export class FixRefusedError extends FixItBroError {
+  override name = 'FixRefusedError';
+}
+
+/** Another fix operation is running (one at a time). HTTP 409. */
+export class FixBusyError extends FixItBroError {
+  override name = 'FixBusyError';
+  constructor() {
+    super('Another fix is running. Wait for it to finish.');
+  }
+}
