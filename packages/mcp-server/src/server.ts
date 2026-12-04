@@ -7,6 +7,7 @@ import {
   type CallToolResult,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { removeDashboardInfo, writeDashboardInfo } from './dashboard/handoff.js';
 import { DashboardServer } from './dashboard/server.js';
 import { FIX_TOOLS } from './fixTools.js';
 import { TOOLS, type ToolContext } from './tools.js';
@@ -39,12 +40,18 @@ export function createFixItBro(
   const tools = new Map(all.map((t) => [t.name, t]));
   let dashboard: Promise<DashboardServer> | null = null;
   const startDashboard = (): Promise<DashboardServer> => {
-    dashboard ??= DashboardServer.start({ session, logger, port: config.dashboardPort }).catch(
-      (error: unknown) => {
+    dashboard ??= DashboardServer.start({ session, logger, port: config.dashboardPort })
+      .then(async (dash) => {
+        // Lets `pnpm dashboard` reuse this dashboard instead of starting a second one.
+        await writeDashboardInfo(config.projectRoot, dash.url).catch((error: unknown) => {
+          logger.warn('could not write dashboard handoff file', { error });
+        });
+        return dash;
+      })
+      .catch((error: unknown) => {
         dashboard = null;
         throw error;
-      },
-    );
+      });
     return dashboard;
   };
   const ctx: ToolContext = { dashboardUrl: async () => (await startDashboard()).url };
@@ -91,7 +98,11 @@ export function createFixItBro(
     dashboardUrl: ctx.dashboardUrl,
     close: async () => {
       await server.close();
-      if (dashboard !== null) await (await dashboard).close();
+      if (dashboard !== null) {
+        const dash = await dashboard;
+        await removeDashboardInfo(config.projectRoot, dash.url);
+        await dash.close();
+      }
       await session.close();
     },
   };

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "bin": {
-    "fixitbro-mcp": "./dist/cli.js"
+    "fixitbro-mcp": "./dist/cli.js",
+    "fixitbro-dashboard": "./dist/dashboardMain.js"
   },
   "exports": {
     ".": {
@@ -17,7 +18,8 @@
     "build": "tsc -b",
     "dev": "tsc -b --watch --preserveWatchOutput",
     "smoke": "node scripts/smoke.mjs",
-    "inspect": "node scripts/inspect.mjs"
+    "inspect": "node scripts/inspect.mjs",
+    "dashboard": "node dist/dashboardMain.js"
   },
   "dependencies": {
     "@fixitbro/core": "workspace:*",
