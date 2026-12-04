@@ -162,3 +162,28 @@ describe('store retention (docs/database.md section 5)', () => {
     expect(existsSync(join(dir, 'issues.json.bak'))).toBe(true);
   });
 });
+
+describe('size cap after the age rule', () => {
+  it('counts what is left after old backups were removed, so the cap still applies', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fixitbro-retention-'));
+    try {
+      const store = new JsonStore(dir, createLogger({ level: 'error' }));
+      await store.load();
+      const make = (id: string, bytes: number, ageDays: number) => {
+        const path = join(dir, 'backups', id);
+        mkdirSync(path, { recursive: true });
+        writeFileSync(join(path, 'a.js'), 'x'.repeat(bytes));
+        const t = new Date(NOW - ageDays * DAY);
+        utimesSync(path, t, t);
+        return path;
+      };
+      const old = make(randomUUID(), 20_000, 9);
+      const young = make(randomUUID(), 3000, 1);
+      await store.prune(NOW, 2000);
+      expect(existsSync(old)).toBe(false);
+      expect(existsSync(young)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

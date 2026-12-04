@@ -45,7 +45,7 @@ export async function enforceRetention(
     if (orphanAndOld && !policy.protected.has(b.name)) await drop(b);
     else kept.push(b);
   }
-  let bytes = (await sizeOf(dir)) - sum(backups) + sum(kept);
+  let bytes = await sizeOf(dir); // After the age rule: removed backups are already gone.
   if (bytes > policy.maxBytes) {
     const invalid = (await entries(dir)).filter((e) => e.name.endsWith('.invalid'));
     const candidates = [
@@ -94,8 +94,4 @@ async function sizeOf(path: string): Promise<number> {
   let total = 0;
   for (const name of await readdir(path)) total += await sizeOf(join(path, name));
   return total;
-}
-
-function sum(list: readonly Entry[]): number {
-  return list.reduce((n, e) => n + e.bytes, 0);
 }
