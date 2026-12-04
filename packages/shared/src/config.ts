@@ -213,14 +213,14 @@ export function isWriteCommand(args: readonly string[]): boolean {
 /** Absolute path of `path` (relative to root) if it stays inside root, following symlinks when it exists. */
 function resolveInside(root: string, path: string): string | null {
   const abs = resolve(root, path);
-  const real = existsSync(abs) ? realpathSync(abs) : abs;
+  const real = existsSync(abs) ? realpathSync.native(abs) : abs;
   const rel = relative(root, real);
   return rel.startsWith('..') || isAbsolute(rel) ? null : real;
 }
 
 function resolveDirectory(path: string): string | null {
   try {
-    const real = realpathSync(path);
+    const real = realpathSync.native(path);
     return statSync(real).isDirectory() ? real : null;
   } catch {
     // Missing or unreadable path: reported by the caller as an invalid PROJECT_ROOT.

@@ -1,10 +1,16 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
 import type { Issue } from '@fixitbro/shared';
 import { FixRefusedError } from '../errors.js';
 import { MAX_FILE_BYTES } from '../files/fileReader.js';
-import { isInsideRoot, looksAbsolute, toProjectPath } from '../files/paths.js';
+import {
+  isInsideRoot,
+  pathSegments,
+  realPath,
+  toProjectPath,
+  unsafePathReason,
+} from '../files/paths.js';
 
 /** Most files one fix or one fix_all run may change. */
 export const MAX_FIX_FILES = 25;
@@ -31,7 +37,7 @@ const PROTECTED_NAME =
 
 /** Secrets, lockfiles, VCS data, dependencies, build output and FixItBro's own store. */
 export function isProtectedPath(projectPath: string): boolean {
-  const parts = projectPath.split('/');
+  const parts = pathSegments(projectPath);
   return parts.some((p) => PROTECTED_DIRS.has(p)) || PROTECTED_NAME.test(basename(projectPath));
 }
 
@@ -47,23 +53,24 @@ export interface WritableFile {
  * no symlink escape), not protected, at most 200 KB. A missing file is allowed if its folder exists.
  */
 export function resolveWritable(root: string, path: string): WritableFile {
-  if (path.includes('\0') || path.trim() === '') throw new FixRefusedError('Path is invalid.');
-  if (looksAbsolute(path)) throw new FixRefusedError('File is outside PROJECT_ROOT.');
+  const unsafe = unsafePathReason(path);
+  if (unsafe !== null) throw new FixRefusedError(unsafe);
   const abs = resolve(root, path);
   if (!isInsideRoot(root, abs)) throw new FixRefusedError('File is outside PROJECT_ROOT.');
   refuseProtected(toProjectPath(root, abs));
   const exists = existsSync(abs);
+  const realRoot = realPath(root);
   // A missing file: its folder must be real and inside root.
-  const real = exists ? realpathSync(abs) : resolve(realDir(root, dirname(abs)), basename(abs));
-  if (!isInsideRoot(root, real)) throw new FixRefusedError('File is outside PROJECT_ROOT.');
-  refuseProtected(toProjectPath(root, real));
+  const real = exists ? realPath(abs) : resolve(realDir(realRoot, dirname(abs)), basename(abs));
+  if (!isInsideRoot(realRoot, real)) throw new FixRefusedError('File is outside PROJECT_ROOT.');
+  refuseProtected(toProjectPath(realRoot, real));
   if (exists) {
     const stat = statSync(real);
     if (!stat.isFile()) throw new FixRefusedError('Not a regular file.');
     if (stat.size > MAX_FILE_BYTES)
       throw new FixRefusedError('File is over 200 KB; FixItBro does not edit it.');
   }
-  return { abs: real, path: toProjectPath(root, real), exists };
+  return { abs: real, path: toProjectPath(realRoot, real), exists };
 }
 
 function refuseProtected(path: string): void {
@@ -73,7 +80,7 @@ function refuseProtected(path: string): void {
 
 function realDir(root: string, dir: string): string {
   if (!existsSync(dir)) throw new FixRefusedError('Folder does not exist.');
-  const real = realpathSync(dir);
+  const real = realPath(dir);
   if (real !== root && !isInsideRoot(root, real))
     throw new FixRefusedError('File is outside PROJECT_ROOT.');
   return real;

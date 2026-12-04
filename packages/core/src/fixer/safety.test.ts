@@ -60,15 +60,11 @@ describe('resolveWritable', () => {
     expect(() => resolveWritable(root, 'big.js')).toThrow(/200 KB/);
   });
 
-  it('refuses a symlink that escapes the root', (ctx) => {
-    try {
-      symlinkSync(join(outside, 'victim.js'), join(root, 'link.js'));
-    } catch (error) {
-      // Windows needs Developer Mode or admin for symlinks; Linux CI runs this.
-      if ((error as NodeJS.ErrnoException).code === 'EPERM') ctx.skip();
-      throw error;
-    }
-    expect(() => resolveWritable(root, 'link.js')).toThrow(/outside PROJECT_ROOT/);
+  it('refuses a junction or symlink that escapes the root', () => {
+    // A directory junction needs no admin rights on Windows; on POSIX the type is ignored.
+    symlinkSync(outside, join(root, 'link'), 'junction');
+    expect(() => resolveWritable(root, 'link/victim.js')).toThrow(/outside PROJECT_ROOT/);
+    expect(() => resolveWritable(root, 'link/new.js')).toThrow(/outside PROJECT_ROOT/);
   });
 });
 

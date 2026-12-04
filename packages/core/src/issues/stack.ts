@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isBlockedPath, MAX_FILE_BYTES } from '../files/fileReader.js';
-import { isInsideRoot, toProjectPath } from '../files/paths.js';
+import { isInsideRoot, realPath, toProjectPath } from '../files/paths.js';
 
 export interface Frame {
   fn: string | null;
@@ -87,9 +87,10 @@ function candidatePaths(rawUrl: string, ctx: MapContext): string[] {
 
 function toSourceFile(abs: string, root: string): string | null {
   if (!isInsideRoot(root, abs) || !existsSync(abs)) return null;
-  const real = realpathSync(abs);
-  if (!isInsideRoot(root, real)) return null;
-  const rel = toProjectPath(root, real);
+  const realRoot = realPath(root);
+  const real = realPath(abs);
+  if (!isInsideRoot(realRoot, real)) return null;
+  const rel = toProjectPath(realRoot, real);
   if (isBlockedPath(rel)) return null;
   const stat = statSync(real);
   if (!stat.isFile() || stat.size > MAX_FILE_BYTES) return null;

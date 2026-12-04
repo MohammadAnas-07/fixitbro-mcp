@@ -316,14 +316,11 @@ describe('FixEngine', () => {
     expect(readFileSync(join(root, 'index.html')).equals(original)).toBe(false);
   });
 
-  it('refuses a path that escapes through a symlink', (ctx) => {
+  it('refuses a path that escapes through a junction or symlink', () => {
     const outside = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-out-')));
     writeFileSync(join(outside, 'x.js'), 'a\n');
-    try {
-      symlinkSync(outside, join(root, 'link'), 'junction');
-    } catch {
-      ctx.skip('symlinks need extra privileges here');
-    }
+    // A directory junction needs no admin rights on Windows; on POSIX the type is ignored.
+    symlinkSync(outside, join(root, 'link'), 'junction');
     const i = add(issue({ type: 'console', details: {} }));
     expect(() =>
       engine.planEdits(i, [{ path: 'link/x.js', find: 'a', replace: 'b' }], 's'),
