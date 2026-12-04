@@ -15,6 +15,8 @@ jobs:
       SKIP_INSTALL_SIMPLE_GIT_HOOKS: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The secret scan reads every commit.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -22,6 +24,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm knip
+      - run: pnpm audit:prod
       - run: pnpm typecheck
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test
@@ -29,3 +33,13 @@ jobs:
       - run: pnpm test:e2e
       - run: pnpm mcp:smoke
       - run: pnpm scan:secrets
+      - run: pnpm scan:secrets:history
+
+  semgrep:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pipx install semgrep==1.188.0
+      - run: >-
+          semgrep scan --metrics=off --error
+          --config p/javascript --config p/typescript --config p/nodejs --config p/react .
