@@ -90,12 +90,16 @@ Field names are stored as written below (snake_case). zod schemas in `packages/s
 
 ## 5. Retention
 
-- Keep the last 20 runs per project (configurable). Older runs, their issues and fixes are deleted at startup.
-- Backups: kept until the fix is older than 7 days **and** its run is pruned; never deleted while `undo` is still possible for the latest run.
-- Own logs: rotate at 5 MB, keep 3 files.
+Runs at every startup (`JsonStore.prune`, `store/retention.ts`):
+
+- Keep the last 20 runs. Issues whose latest run was pruned and their evidence are deleted (skipped when the runs file is empty or lost, so a bad file never wipes every issue).
+- Fix records are deleted when older than 7 days, not undoable (`failed`, `rolled_back`, `undone`), not in the latest fix_all run, and their issue is gone. The store also caps records (200 fixes, 50 fix runs, 1000 issues).
+- Backups: a backup with no fix record is deleted once it is older than 7 days. Backups of fixes that can still be undone (`fixing`, `fixed`, `verified`) or that belong to the latest fix_all run are never deleted.
+- Size cap: 50 MB for `.fixitbro/`, counting `.bak` and `.invalid` store files. When over it: `.invalid` files first, then the oldest backups that are not protected. `.bak` files and protected backups stay, with a warning in the log.
+- Own logs: FixItBro logs to stderr only (redacted) and keeps no log files, so there is nothing to rotate.
 
 ## 6. Delete
 
-- `fixitbro clean` (chunk 6) removes `.fixitbro/` after a confirm prompt.
+- `pnpm clean` (or `fixitbro-mcp clean`) removes `PROJECT_ROOT/.fixitbro/` after a confirm prompt; `--yes` skips it. It refuses a symlinked `.fixitbro` and, without a terminal, refuses unless `--yes`.
 - Deleting a run cascades to its issues and fixes, then removes their backups.
 - Nothing is ever stored outside `.fixitbro/`; deleting the folder removes all FixItBro data.

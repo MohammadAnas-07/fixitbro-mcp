@@ -170,6 +170,7 @@ export class Session {
   async start(): Promise<void> {
     await this.store.load();
     await this.fixes.recoverInterrupted();
+    await this.store.prune();
     this.logs.start();
   }
 

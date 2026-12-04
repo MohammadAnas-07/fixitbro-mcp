@@ -16,12 +16,15 @@ import {
   type Run,
 } from '@fixitbro/shared';
 import { z } from 'zod';
+import { BACKUP_MIN_AGE_MS, enforceRetention, MAX_STORE_BYTES } from './retention.js';
 
 const MAX_RUNS = 20;
 const MAX_ISSUES = 1000;
 /** Fix records kept; older ones are dropped. */
 export const MAX_FIXES = 200;
 const MAX_FIX_RUNS = 50;
+/** Fix states that can still be undone (or are mid-fix): never pruned. */
+const LIVE_FIX: ReadonlySet<Fix['status']> = new Set(['fixing', 'fixed', 'verified']);
 
 const FILES = {
   runs: 'runs.json',
@@ -58,6 +61,40 @@ export class JsonStore {
     );
     this.fixes = new Map((await this.read('fixes', FixSchema)).map((f) => [f.id, f]));
     this.fixRuns = new Map((await this.read('fixRuns', FixRunSchema)).map((r) => [r.id, r]));
+  }
+
+  /**
+   * Retention (docs/database.md section 5), run at startup: issues whose latest run was pruned,
+   * their evidence, and fix records that are older than 7 days, cannot be undone and whose issue
+   * is gone. Then backups and the size cap (retention.ts).
+   */
+  async prune(now = Date.now(), maxBytes = MAX_STORE_BYTES): Promise<void> {
+    // An empty runs file (lost or invalid) must not wipe every issue.
+    const issues = this.runs.size > 0 && dropWhere(this.issues, (i) => !this.runs.has(i.run_id));
+    const evidence = dropWhere(this.evidence, (e) => !this.issues.has(e.issue_id));
+    const latest = new Set([...this.fixRuns.values()].at(-1)?.fix_ids ?? []);
+    const fixes = dropWhere(
+      this.fixes,
+      (f) =>
+        !LIVE_FIX.has(f.status) &&
+        !latest.has(f.id) &&
+        !this.issues.has(f.issue_id) &&
+        now - Date.parse(f.updated_at) > BACKUP_MIN_AGE_MS,
+    );
+    if (issues) await this.persist('issues', [...this.issues.values()]);
+    if (evidence) await this.persist('evidence', [...this.evidence.values()]);
+    if (fixes) await this.persist('fixes', [...this.fixes.values()]);
+    const live = [...this.fixes.values()].filter((f) => LIVE_FIX.has(f.status) || latest.has(f.id));
+    await enforceRetention(
+      this.dir,
+      {
+        known: new Set(this.fixes.keys()),
+        protected: new Set(live.map((f) => f.id)),
+        now,
+        maxBytes,
+      },
+      this.logger,
+    );
   }
 
   getFix(id: string): Fix | undefined {
@@ -205,6 +242,13 @@ async function atomicWrite(path: string, text: string): Promise<void> {
     await rm(tmp, { force: true });
     throw error;
   }
+}
+
+/** Deletes matching entries; true when any was deleted. */
+function dropWhere<V>(map: Map<string, V>, drop: (value: V) => boolean): boolean {
+  const before = map.size;
+  for (const [key, value] of map) if (drop(value)) map.delete(key);
+  return map.size < before;
 }
 
 function trim<V>(map: Map<string, V>, max: number): void {
