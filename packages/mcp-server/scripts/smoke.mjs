@@ -45,6 +45,9 @@ async function call(name, args = {}) {
   return { text, json: JSON.parse(text) };
 }
 
+/** Page, URL and log text comes wrapped as {untrusted: true, text}. */
+const t = (v) => (v !== null && typeof v === 'object' && v.untrusted === true ? v.text : v);
+
 function check(name, ok, summary) {
   if (!ok) throw new Error(`${name}: unexpected result: ${summary}`);
   console.log(`${name}: ${summary}`);
@@ -57,34 +60,34 @@ try {
   check('tools/list', tools.length === 15, tools.map((t) => t.name).join(', '));
 
   const con = (await call('get_console_errors', { reload: true, waitMs: 1500 })).json;
-  const typeError = con.issues.find((i) => i.message.includes('TypeError'));
+  const typeError = con.issues.find((i) => t(i.message).includes('TypeError'));
   check(
     'get_console_errors',
-    typeError?.file === 'app.js' && typeError.line === 5,
-    con.issues.map((i) => `${i.kind} ${i.file}:${i.line} "${i.message}"`).join(' | '),
+    t(typeError?.file) === 'app.js' && typeError.line === 5,
+    con.issues.map((i) => `${i.kind} ${t(i.file)}:${i.line} "${t(i.message)}"`).join(' | '),
   );
 
   const net = (await call('get_network_errors', { waitMs: 0 })).json;
-  const api = net.groups.find((g) => g.path === '/api/data');
+  const api = net.groups.find((g) => t(g.path) === '/api/data');
   check(
     'get_network_errors',
     api?.calls[0]?.status === 500,
-    net.groups.map((g) => `${g.path} ${g.calls[0].status ?? g.calls[0].cause}`).join(' | '),
+    net.groups.map((g) => `${t(g.path)} ${g.calls[0].status ?? g.calls[0].cause}`).join(' | '),
   );
 
   const logs = (await call('get_server_logs', { lines: 10 })).json;
-  const dbError = logs.errors.find((e) => e.message.includes('Database connection failed'));
+  const dbError = logs.errors.find((e) => t(e.message).includes('Database connection failed'));
   check(
     'get_server_logs',
-    dbError?.file === 'server.js',
-    `${logs.lines.length} lines; ${logs.errors.map((e) => `${e.file}:${e.line} "${e.message}"`).join(' | ')}`,
+    t(dbError?.file) === 'server.js',
+    `${logs.lines.length} lines; ${logs.errors.map((e) => `${t(e.file)}:${e.line} "${t(e.message)}"`).join(' | ')}`,
   );
 
   const fix = (await call('read_file_and_fix', { issueId: typeError.id })).json;
   check(
     'read_file_and_fix',
-    fix.mapped && fix.fix.diff?.includes('user.profile?.name'),
-    `${fix.file}:${fix.line} ${fix.fix.confidence} ${fix.fix.diff?.split('\n').at(-1)}`,
+    fix.mapped && t(fix.fix.diff)?.includes('user.profile?.name'),
+    `${t(fix.file)}:${fix.line} ${fix.fix.confidence} ${t(fix.fix.diff)?.split('\n').at(-1)}`,
   );
 
   const unmapped = (await call('read_file_and_fix', { issueId: api.calls[0].id })).json;
@@ -113,7 +116,8 @@ try {
     `${plan?.files_to_change?.length ?? '?'} files would change`,
   );
   const deps = (await call('scan_dependencies')).json;
-  check('scan_dependencies', /skipped, opt-in/.test(deps.notes?.join(' ') ?? ''), deps.notes?.[0]);
+  const notes = (deps.notes ?? []).map(t);
+  check('scan_dependencies', /skipped, opt-in/.test(notes.join(' ')), notes[0]);
 
   // The dashboard runs in the same process as MCP stdio: the calls after it prove stdout stays clean.
   const dash = await call('get_dashboard_url');
