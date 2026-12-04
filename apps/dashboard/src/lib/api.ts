@@ -1,7 +1,11 @@
 import {
   DashboardStateSchema,
+  FixAllPreviewSchema,
+  FixPlanViewSchema,
   IssueSchema,
   type DashboardState,
+  type FixAllPreview,
+  type FixPlanView,
   type Issue,
 } from '@fixitbro/shared/wire';
 import { z } from 'zod';
@@ -11,8 +15,10 @@ export class ApiError extends Error {
     readonly status: number,
     /** Seconds, from Retry-After on 429. */
     readonly retryAfter: number | null = null,
+    /** The server's own message (refusal reasons are safe to show). */
+    readonly detail: string | null = null,
   ) {
-    super(`Request failed (${String(status)})`);
+    super(detail ?? `Request failed (${String(status)})`);
     this.name = 'ApiError';
   }
 }
@@ -21,6 +27,19 @@ type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
 const STATE_TIMEOUT_MS = 10_000;
 const IgnoreResponse = z.object({ issue: IssueSchema });
+const DryRunResponse = z.object({ plan: FixPlanViewSchema });
+const UndoResponse = z.object({ undone: z.array(z.uuid()) });
+const ErrorBody = z.object({ error: z.string().max(500) });
+
+async function errorDetail(res: Response): Promise<string | null> {
+  try {
+    const parsed = ErrorBody.safeParse(await res.json());
+    return parsed.success ? parsed.data.error : null;
+  } catch {
+    // Not JSON (e.g. a proxy page): no detail.
+    return null;
+  }
+}
 
 export type Api = ReturnType<typeof createApi>;
 
@@ -34,7 +53,11 @@ export function createApi(token: string, fetchFn: FetchFn = (u, i) => fetch(u, i
     const res = await fetchFn(url, { ...init, headers });
     if (!res.ok) {
       const retry = Number(res.headers.get('retry-after'));
-      throw new ApiError(res.status, Number.isFinite(retry) && retry > 0 ? retry : null);
+      throw new ApiError(
+        res.status,
+        Number.isFinite(retry) && retry > 0 ? retry : null,
+        await errorDetail(res),
+      );
     }
     return res;
   }
@@ -64,6 +87,26 @@ export function createApi(token: string, fetchFn: FetchFn = (u, i) => fetch(u, i
     async ignore(id: string, ignored: boolean): Promise<Issue> {
       const res = await post(`/api/issues/${encodeURIComponent(id)}/ignore`, { ignored });
       return (await parse(res, IgnoreResponse)).issue;
+    },
+    /** Plans the fix for an issue; writes nothing. */
+    async dryRun(id: string): Promise<FixPlanView> {
+      const res = await post(`/api/issues/${encodeURIComponent(id)}/dry-run`, {});
+      return (await parse(res, DryRunResponse)).plan;
+    },
+    /** Applies a stored plan; progress arrives as fix.updated events. */
+    async fix(id: string, planId: string): Promise<void> {
+      await post(`/api/issues/${encodeURIComponent(id)}/fix`, { planId });
+    },
+    async fixAllPreview(): Promise<FixAllPreview> {
+      return parse(await post('/api/fix-all', { confirm: false }), FixAllPreviewSchema);
+    },
+    async fixAll(): Promise<void> {
+      await post('/api/fix-all', { confirm: true });
+    },
+    /** A fix id or a fix_all run id. */
+    async undo(id: string): Promise<string[]> {
+      const res = await post(`/api/fixes/${encodeURIComponent(id)}/undo`, {});
+      return (await parse(res, UndoResponse)).undone;
     },
     /** Raw SSE response; the caller reads the stream (EventSource cannot send headers). */
     events(lastEventId: string | null, signal: AbortSignal): Promise<Response> {

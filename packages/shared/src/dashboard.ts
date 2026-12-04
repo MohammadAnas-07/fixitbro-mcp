@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  FixRiskSchema,
   FixRunSchema,
   FixSchema,
   IssueSchema,
@@ -54,3 +55,28 @@ export function countIssues(issues: readonly Issue[]): DashboardState['counts'] 
   }
   return { total: issues.length, open, by_severity: bySeverity, by_status: byStatus };
 }
+
+/** POST /api/issues/:id/dry-run: a stored plan (15 min) the dashboard may apply by id. */
+export const FixPlanViewSchema = z.object({
+  planId: z.uuid(),
+  issueId: z.uuid(),
+  summary: z.string(),
+  risk: FixRiskSchema,
+  needs_review: z.boolean(),
+  needs_restart: z.boolean(),
+  files: z.array(z.string()),
+  /** Unified diff, redacted. */
+  diff: z.string(),
+});
+export type FixPlanView = z.infer<typeof FixPlanViewSchema>;
+
+const SkippedSchema = z.object({ issueId: z.uuid(), title: z.string(), reason: z.string() });
+
+/** POST /api/fix-all {confirm:false}: what Fix all would change. Writes nothing. */
+export const FixAllPreviewSchema = z.object({
+  plans: z.array(FixPlanViewSchema),
+  files: z.array(z.string()),
+  manual: z.array(SkippedSchema),
+  needs_ai: z.array(SkippedSchema),
+});
+export type FixAllPreview = z.infer<typeof FixAllPreviewSchema>;
