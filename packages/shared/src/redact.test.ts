@@ -68,6 +68,18 @@ describe('redact', () => {
     }
   });
 
+  it('masks the value of an overlong sensitive name (over 100 chars)', () => {
+    const name = `${'x'.repeat(120)}_password`;
+    for (const line of [
+      `${name}=hunter2`,
+      `"${name}": "hunter2"`,
+      `${'y'.repeat(150)}${name}: hunter2`,
+    ]) {
+      expect(redact(line)).not.toContain('hunter2');
+    }
+    expect(redact(`${'x'.repeat(150)}=visible`)).toContain('visible'); // Not a sensitive name.
+  });
+
   it('is stable when run twice', () => {
     const once = redact(cases.map(([, input]) => input).join('\n'));
     expect(redact(once)).toBe(once);

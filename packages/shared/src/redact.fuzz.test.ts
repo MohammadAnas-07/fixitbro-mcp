@@ -129,6 +129,8 @@ describe('redactor pathological input', () => {
     ['colons', `x://${'a:'.repeat(20_000)}`],
     ['long url credentials, no @', `x://${'u'.repeat(50_000)}:${'p'.repeat(50_000)}`],
     ['many url starts', 'x://u:p'.repeat(15_000)],
+    ['long name run, no =', `${'password_'.repeat(10_000)} `],
+    ['many long names', `${'a'.repeat(120)}_token= `.repeat(500)],
     ['PEM start only', `-----BEGIN RSA ${['PRIVATE', 'KEY'].join(' ')}-----${'A'.repeat(50_000)}`],
   ])('%s runs under 100 ms', (_name, text) => {
     redact(text.slice(0, 1000)); // warm-up

@@ -13,6 +13,7 @@ export function mask(secret: string): string {
 const SENSITIVE_WORD =
   'passw(?:or)?d|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|credential|session|cookie';
 const SENSITIVE_NAME = `[A-Za-z0-9_.-]*(?:${SENSITIVE_WORD})[A-Za-z0-9_.-]*`;
+const SENSITIVE_WORD_RE = new RegExp(SENSITIVE_WORD, 'i');
 
 interface Rule {
   pattern: RegExp;
@@ -55,6 +56,13 @@ const RULES: Rule[] = [
       'gi',
     ),
     group: 1,
+  },
+  // The same for names over 100 chars: one try per name run (lookbehind), the keyword check is
+  // done on the captured name, so it stays linear.
+  {
+    pattern: /(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]{101,})["']?\s*[:=]\s*["']?([^\s"'&,;}]+)/g,
+    group: 2,
+    accept: (groups) => typeof groups[0] === 'string' && SENSITIVE_WORD_RE.test(groups[0]),
   },
   // Long hex (32+)
   { pattern: /\b[a-f0-9]{32,}\b/gi, group: 0 },
