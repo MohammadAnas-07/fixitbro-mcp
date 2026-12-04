@@ -424,17 +424,20 @@ export class Session {
    * Scanners mark framework-dependent fixes (source maps, security headers) assisted/manual. When a
    * deterministic fixer can plan the change in this project, it is an autofix here.
    */
+  /**
+   * The label must match what apply_fix will do: probe the fixer. A scanner "autofix" whose plan
+   * is refused here (e.g. the <img> is in JSX, not the HTML entry) becomes "assisted"; a scanner
+   * "assisted"/"manual" whose plan works becomes "autofix".
+   */
   private fixKindOf(issue: Issue): Issue['fix_kind'] {
-    if (issue.fix_kind === 'autofix') return 'autofix';
     const fixer = fixerFor(issue);
     if (fixer === null) return issue.fix_kind;
     try {
       fixer.plan(issue, this.config.projectRoot);
       return 'autofix';
     } catch (error) {
-      // Refused (not clearly safe here): keep the scanner's kind.
       if (!(error instanceof FixItBroError)) this.logger.debug('fix probe failed', { error });
-      return issue.fix_kind;
+      return issue.fix_kind === 'autofix' ? 'assisted' : issue.fix_kind;
     }
   }
 
