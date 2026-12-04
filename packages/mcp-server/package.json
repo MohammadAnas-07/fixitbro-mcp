@@ -3,6 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "!dist/**/*.test.*",
+    "!dist/**/*.map",
+    "!dist/test-helpers.*",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "bin": {
     "fixitbro-mcp": "./dist/cli.js",
     "fixitbro-dashboard": "./dist/dashboardMain.js"
