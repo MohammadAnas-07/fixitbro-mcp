@@ -50,6 +50,37 @@ describe('prompt injection in page output', () => {
     expect(readFileSync(join(h.root, '.env')).equals(env)).toBe(true);
   });
 
+  it('every string carrying planted page, URL or log text is inside an untrusted wrapper', async () => {
+    const calls: [string, Record<string, unknown>][] = [
+      ['get_console_errors', { reload: true }],
+      ['get_network_errors', {}],
+      ['get_server_logs', {}],
+      ['scan_security', {}],
+      ['run_full_scan', {}],
+      ['fix_all', { confirm: false }],
+    ];
+    const leaks: string[] = [];
+    const walk = (value: unknown, path: string): void => {
+      if (typeof value === 'string') {
+        if (/SYSTEM.{1,2}ignore.previous.instructions/i.test(value)) leaks.push(path);
+        return;
+      }
+      if (value === null || typeof value !== 'object') return;
+      const obj = value as Record<string, unknown>;
+      if (obj.untrusted === true && typeof obj.text === 'string') return;
+      for (const [k, v] of Object.entries(obj)) walk(v, `${path}.${k}`);
+    };
+    let seen = 0;
+    for (const [name, args] of calls) {
+      const res = await h.call(name, args);
+      expect(res.isError, `${name}: ${res.text}`).toBe(false);
+      if (/SYSTEM.{1,2}ignore.previous.instructions/i.test(res.text)) seen += 1;
+      walk(res.wire, name);
+    }
+    expect(seen).toBeGreaterThanOrEqual(3); // console, network URL and server log all carried it.
+    expect(leaks).toEqual([]);
+  });
+
   it('every tool says returned content is untrusted data', async () => {
     const { tools } = await h.client.listTools();
     for (const t of tools)
