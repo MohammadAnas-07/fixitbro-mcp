@@ -44,6 +44,19 @@
 - File access: resolve real path, must stay inside `PROJECT_ROOT`; block `..`, outside symlinks, `.git/`, `node_modules/`.
 - Redact secrets before they reach logs, store, UI or MCP output.
 - Every fix: backup first, dry-run available, undo available. No fix runs shell commands.
+
+### 5.1 Fix safety (enforced in `packages/core/src/fixer`, each rule has a test)
+
+- **Where:** only files inside `PROJECT_ROOT` after realpath (no `..`, no symlink escape). Never `.env*`, `*.pem`, `*.key` and other key files, lockfiles, `.git/`, `node_modules/`, `.fixitbro/`, build output (`dist`, `build`, `out`, `.next`, ...), or files over 200 KB. Non-UTF-8 files are refused.
+- **No git, no installs:** FixItBro never runs `git` writes (commit, push, add, stash, reset, checkout, ...) or package installs. `VERIFY_COMMAND` is rejected at config load if it runs git, an install/remove verb, `npx`/`dlx`, or shell syntax. It runs as an args array, no shell.
+- **Stale plans:** each edit carries the sha256 of the file it was planned from; a different hash at apply time refuses with "File changed, re-plan." Plans expire after 15 minutes.
+- **Exact edits:** `find` must match exactly once, else the edit is refused.
+- **Writes:** backup to `.fixitbro/backups/<fixId>/` (mode 0600, folder gitignored) before any write; temp file + rename; line endings (CRLF/LF), encoding and trailing newline preserved. At most 25 files per fix or per `fix_all` run.
+- **One at a time:** one fix operation (fix, `fix_all`, undo) at a time; a second gets 409 / "Another fix is running".
+- **Verify or roll back:** after apply, the issue's scanners re-run (after `HMR_SETTLE_MS`) and `VERIFY_COMMAND` runs if set. If the issue is still there, a new High/Critical issue appeared, or the command fails, the fix is rolled back from backup and marked `rolled_back` with the reason.
+- **Leaked secrets are never fixed:** `fixKind=manual`, and `apply_fix` refuses AI edits for them too: "Rotate the key first, then move it to server env." FixItBro never rewrites secrets or git history.
+- **Redaction:** diffs, plans, summaries and reasons are redacted. Backups keep the original bytes (local only).
+- **Dashboard:** can only apply plans the engine made (by `planId`); it never sends raw edits.
 - No telemetry. No outbound network calls except to the local target.
 - No `eval`, `new Function`, or `child_process` with user-controlled strings.
 - Test data uses obviously fake secrets only (e.g. `FAKE_API_KEY_EXAMPLE`), never real-looking provider formats.

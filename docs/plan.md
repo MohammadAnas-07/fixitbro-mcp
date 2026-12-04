@@ -61,11 +61,11 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 5: fixer, fix_all, check_if_fixed, undo
 
-- [ ] `read_file_and_fix` applies the fix: backup, dry-run
-- [ ] Fix generators per issue type
-- [ ] `fix_all` in severity order, then verify each
-- [ ] Undo from backup (tool + dashboard button)
-- [ ] Per-file lock, dry-run everywhere
+- [x] Fix engine: plans, exact edits, backups, atomic writes, verify, rollback (`apply_fix`, `preview_fix`)
+- [x] Autofixers per issue type; assisted issues go through `apply_fix`; leaked secrets stay manual
+- [x] `fix_all` in severity order, then verify each; `undo_fix` for a fix or a run
+- [x] Dashboard: Fix, Dry run, Fix all, live status, Undo toast, History
+- [x] One fix at a time (mutex), dry-run everywhere, `pnpm dashboard` CLI
 
 ## Chunk 6: hardening, tests, COVERAGE.md
 

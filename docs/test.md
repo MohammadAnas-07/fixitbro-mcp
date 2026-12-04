@@ -63,6 +63,20 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 - **Opt-in audit:** the audit runner is never called without `ALLOW_NETWORK_AUDIT=true` and `confirm: true`.
 - **Protected paths:** writes to `.git/`, `node_modules/`, `.fixitbro/` -> rejected.
 
+### 5.1 Fix safety tests
+
+`packages/core/src/fixer/*.test.ts`, `packages/mcp-server/src/*fix*.test.ts`, `tests/e2e/fix.spec.ts`. All copy fixtures to a temp dir; repo fixtures are never modified.
+
+- Traversal, absolute paths, symlink escape (skipped on Windows without symlink rights), protected files (`.env`, lockfiles, `.git`, `node_modules`, build output), files over 200 KB.
+- Stale hash refused; `find` matching 0 or 2 times refused; CRLF stays CRLF; missing trailing newline kept.
+- Concurrent fix -> 409; spy on the command runner: no git write, no install.
+- Leaked secret: no autofixer, AI edits refused with the rotate-first message.
+- Verify failure (bad edit / failing `VERIFY_COMMAND` / new High issue) -> rolled back byte-identical.
+- Undo restores byte-identical content; undo after a later edit -> conflict, nothing changed.
+- One test per autofixer on broken-app: found -> applied -> re-check clears it.
+- End to end: scan -> `fix_all(confirm)` -> fewer issues -> `undo_run` -> byte-identical.
+- Playwright: single fix (diff first), Fix all keyboard-only with confirm dialog, progress, announcements, Undo toast, History; axe on each.
+
 ## 6. What we do not test
 
 - Real third-party sites or hosts other than localhost.
