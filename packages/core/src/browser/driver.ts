@@ -8,11 +8,17 @@ import {
 } from 'playwright';
 import { FixItBroError, TargetUnreachableError } from '../errors.js';
 import { redactQuery } from '../collectors/network.js';
+import { TargetBreaker } from './breaker.js';
 
 const LAUNCH_TIMEOUT = 30_000;
 const NAV_TIMEOUT = 15_000;
 const UNREACHABLE_RETRY_MS = 10_000;
 const MAX_OFF_TARGET = 20;
+// Playwright errors when the tab crashed or the browser / CDP connection went away.
+const GONE =
+  /Target (?:page, context or browser )?(?:has been )?closed|Page crashed|Browser has been closed|browser has disconnected|Target crashed|frame was detached/i;
+const ATTACH_LOST =
+  'Lost the connection to Chrome at CDP_URL (Chrome closed or the tab crashed). Restart Chrome with --remote-debugging-port, then retry.';
 
 export type DriverConfig = Pick<Config, 'browserMode' | 'cdpUrl' | 'headless' | 'targetUrl'>;
 
@@ -24,7 +30,10 @@ export class BrowserDriver {
   private browser: Browser | null = null;
   private page: Page | null = null;
   private ownsPage = false;
+  private crashed = false;
   private readonly targetOrigin: string;
+  private readonly breaker: TargetBreaker;
+  private readonly navTimeoutMs: number;
   /** Non-local pages the tab navigated to. Recorded only, never scanned as the target. */
   readonly offTarget: string[] = [];
 
@@ -32,18 +41,78 @@ export class BrowserDriver {
     private readonly config: DriverConfig,
     private readonly onSession: (cdp: CDPSession, page: Page) => Promise<void>,
     private readonly logger: Logger,
+    opts: { breaker?: TargetBreaker; navTimeoutMs?: number } = {},
   ) {
     this.targetOrigin = new URL(config.targetUrl).origin;
+    this.breaker =
+      opts.breaker ?? new TargetBreaker({ threshold: 3, baseMs: 5_000, maxMs: 60_000 });
+    this.navTimeoutMs = opts.navTimeoutMs ?? NAV_TIMEOUT;
   }
 
-  /** Loads TARGET_URL fresh (reload when already there). */
-  async load(): Promise<void> {
+  /** PID of the browser FixItBro launched (null in attach mode or before launch). For tests. */
+  async browserPid(): Promise<number | null> {
+    if (this.config.browserMode !== 'launch' || this.browser?.isConnected() !== true) return null;
+    const cdp = await this.browser.newBrowserCDPSession();
+    try {
+      const info = (await cdp.send('SystemInfo.getProcessInfo')) as {
+        processInfo: { type: string; id: number }[];
+      };
+      return info.processInfo.find((p) => p.type === 'browser')?.id ?? null;
+    } finally {
+      await cdp.detach().catch(() => undefined);
+    }
+  }
+
+  /**
+   * Loads TARGET_URL fresh (reload when already there). Behind the target circuit breaker. A
+   * crashed tab or browser is restarted once (launch mode); in attach mode it is a clear error.
+   */
+  load(): Promise<void> {
+    return this.breaker.run(() => this.loadOnce(true));
+  }
+
+  /** Drops the page (e.g. it hung); the next load opens a fresh one. */
+  discardPage(): void {
+    const page = this.page;
+    this.page = null;
+    if (page !== null && this.ownsPage) page.close().catch(() => undefined);
+  }
+
+  private async loadOnce(canRestart: boolean): Promise<void> {
+    try {
+      await this.navigate();
+    } catch (error) {
+      const text = error instanceof Error ? error.message : '';
+      if (!GONE.test(text) && !this.crashed) throw error;
+      this.logger.warn('browser tab or connection lost', { error });
+      if (this.config.browserMode === 'attach') {
+        this.page = null;
+        this.browser = null;
+        throw new FixItBroError(ATTACH_LOST);
+      }
+      if (!canRestart) throw new FixItBroError('The browser crashed again after a restart.');
+      await this.restart();
+      await this.loadOnce(false);
+    }
+  }
+
+  private async restart(): Promise<void> {
+    const browser = this.browser;
+    this.page = null;
+    this.browser = null;
+    this.crashed = false;
+    await browser?.close().catch(() => undefined);
+  }
+
+  private async navigate(): Promise<void> {
     const page = await this.ensurePage();
     if (this.onTarget(page)) {
-      await this.withReachability(() => page.reload({ waitUntil: 'load', timeout: NAV_TIMEOUT }));
+      await this.withReachability(() =>
+        page.reload({ waitUntil: 'load', timeout: this.navTimeoutMs }),
+      );
     } else {
       await this.withReachability(() =>
-        page.goto(this.config.targetUrl, { waitUntil: 'load', timeout: NAV_TIMEOUT }),
+        page.goto(this.config.targetUrl, { waitUntil: 'load', timeout: this.navTimeoutMs }),
       );
     }
   }
@@ -70,6 +139,7 @@ export class BrowserDriver {
   }
 
   private async ensurePage(): Promise<Page> {
+    if (this.crashed) throw new FixItBroError('Target crashed');
     if (this.page !== null && !this.page.isClosed()) return this.page;
     const browser = await this.connect();
     const context =
@@ -77,6 +147,11 @@ export class BrowserDriver {
         ? (browser.contexts()[0] ?? (await browser.newContext()))
         : await browser.newContext();
     const page = await this.pickPage(context);
+    page.on('crash', () => {
+      this.logger.warn('browser tab crashed');
+      // A late event from a tab already replaced must not mark the new one.
+      if (this.page === page) this.crashed = true;
+    });
     page.on('framenavigated', (frame) => {
       if (frame !== page.mainFrame()) return;
       const url = frame.url();
@@ -103,6 +178,11 @@ export class BrowserDriver {
 
   private async connect(): Promise<Browser> {
     if (this.browser?.isConnected() === true) return this.browser;
+    if (this.browser !== null && this.config.browserMode === 'attach') {
+      // The user's Chrome went away: say so instead of silently reconnecting to whatever runs now.
+      this.browser = null;
+      throw new FixItBroError(ATTACH_LOST);
+    }
     try {
       this.browser =
         this.config.browserMode === 'attach' && this.config.cdpUrl !== null
@@ -139,6 +219,16 @@ export class BrowserDriver {
         return;
       } catch (error) {
         const text = error instanceof Error ? error.message : '';
+        // A crashed tab or lost browser is not the target's fault: let load() restart it.
+        if (GONE.test(text) || this.crashed) throw error;
+        if (/Timeout \d+ms exceeded/.test(text)) {
+          this.logger.warn('target navigation timed out', { error });
+          // The tab is still waiting on that load; the next goto would abort. Start fresh.
+          this.discardPage();
+          throw new TargetUnreachableError(
+            `Target did not finish loading within ${String(Math.round(this.navTimeoutMs / 1000))}s (slow or stuck dev server).`,
+          );
+        }
         const refused = /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_EMPTY_RESPONSE/.test(text);
         if (!refused || Date.now() > deadline) {
           this.logger.warn('target navigation failed', { error });

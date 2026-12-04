@@ -1,3 +1,4 @@
+import { withTimeout } from '../timeout.js';
 import type { Logger } from '@fixitbro/shared';
 import type { IssueDraft } from '../issues/build.js';
 import { assetsScanner } from './assets.js';
@@ -57,11 +58,15 @@ export interface ScannerRun {
   failed: ScannerName[];
 }
 
-/** Runs scanners in parallel. A failing scanner adds a note and is listed in `failed`. */
+/**
+ * Runs scanners in parallel, each capped at `timeoutMs`. A failing or timed-out scanner adds a note
+ * and is listed in `failed` (its findings are unknown, not absent).
+ */
 export async function runScanners(
   names: readonly ScannerName[],
   ctx: ScanContext,
   logger: Logger,
+  timeoutMs: number,
   onDone: (name: ScannerName, done: number, total: number) => void = () => undefined,
 ): Promise<ScannerRun> {
   const failed: ScannerName[] = [];
@@ -73,7 +78,7 @@ export async function runScanners(
   const results = await Promise.all(
     names.map(async (name) => {
       try {
-        const drafts = await SCANNERS[name].scan(ctx);
+        const drafts = await withTimeout(SCANNERS[name].scan(ctx), timeoutMs, `Scanner ${name}`);
         finish(name);
         return drafts;
       } catch (error) {
