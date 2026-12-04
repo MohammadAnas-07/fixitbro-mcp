@@ -62,6 +62,7 @@ function headChecks(snap: PageSnapshot): IssueDraft[] {
       seo({
         severity: 'high',
         key: 'title_missing',
+        fixKind: 'autofix',
         title: 'Page has no <title>',
         evidence: '<title> missing or empty',
         fixHint: 'Add a unique <title> of 30-60 characters describing the page.',
@@ -86,6 +87,7 @@ function headChecks(snap: PageSnapshot): IssueDraft[] {
       seo({
         severity: 'medium',
         key: 'description_missing',
+        fixKind: 'autofix',
         title: 'No meta description',
         evidence: '<meta name="description"> missing or empty',
         fixHint: 'Add <meta name="description" content="..."> with 70-160 characters.',
@@ -109,6 +111,7 @@ function headChecks(snap: PageSnapshot): IssueDraft[] {
       seo({
         severity: 'low',
         key: 'canonical_missing',
+        fixKind: 'autofix',
         title: 'No canonical link',
         evidence: '<link rel="canonical"> missing',
         fixHint: 'Add <link rel="canonical" href="https://your-domain/path">.',
@@ -192,6 +195,7 @@ function socialChecks(snap: PageSnapshot): IssueDraft[] {
       seo({
         severity: 'low',
         key: 'og_tags',
+        fixKind: 'autofix',
         title: `Missing Open Graph tags: ${missingOg.join(', ')}`,
         evidence: missingOg.join(', '),
         fixHint: 'Add og:title, og:description and og:image meta tags.',
@@ -205,6 +209,7 @@ function socialChecks(snap: PageSnapshot): IssueDraft[] {
       seo({
         severity: 'low',
         key: 'twitter_tags',
+        fixKind: 'autofix',
         title: 'Missing twitter:card meta tag',
         evidence: missingTw.join(', '),
         fixHint: 'Add <meta name="twitter:card" content="summary_large_image">.',

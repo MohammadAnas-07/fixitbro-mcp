@@ -71,7 +71,8 @@ export function finding(scanner: ScannerName, f: FindingInput): IssueDraft {
     title: f.title,
     file: f.file ?? null,
     line: f.line ?? null,
-    details: { scanner, ...f.details },
+    // rule: the key's first segment (e.g. "lazy" for "lazy|/hero.png"); fixers match on it.
+    details: { scanner, rule: f.key.split('|')[0] ?? f.key, ...f.details },
     evidence: redact(f.evidence),
     fix_kind: f.fixKind,
     fix_hint: f.fixHint,
