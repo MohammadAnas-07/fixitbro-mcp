@@ -117,10 +117,17 @@ export function audit(roots, n = N) {
     }
     for (const input of inputs(r.source)) {
       const text = input.slice(0, n);
-      const t0 = performance.now();
-      const hits = re.global ? [...text.matchAll(re)].length : Number(re.test(text));
-      const ms = performance.now() - t0;
-      if (ms > LIMIT_MS && hits >= 0) {
+      const time = () => {
+        const t0 = performance.now();
+        if (re.global) Array.from(text.matchAll(re));
+        else re.test(text);
+        return performance.now() - t0;
+      };
+      // Catastrophic backtracking is slow every time; a busy machine (GC, parallel test workers)
+      // only sometimes. Re-time a slow hit and keep the fastest run.
+      let ms = time();
+      if (ms > LIMIT_MS) ms = Math.min(ms, time(), time());
+      if (ms > LIMIT_MS) {
         slow.push({ ...r, ms: Math.round(ms), sample: JSON.stringify(text.slice(0, 40)) });
         break;
       }
