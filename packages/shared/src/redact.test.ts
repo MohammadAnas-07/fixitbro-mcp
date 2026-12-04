@@ -81,6 +81,18 @@ describe('redactValue', () => {
     expect(out).toContain('"accept":"text/html"');
   });
 
+  it('keeps sha256 file hashes under hash keys, but not elsewhere', () => {
+    const hash = 'ab'.repeat(32);
+    expect(redactValue({ before: hash, after: hash, note: hash })).toEqual({
+      before: hash,
+      after: hash,
+      note: redact(hash),
+    });
+    const leak = 'api_key=FAKE_API_KEY_EXAMPLE_123456';
+    expect(redactValue({ before: leak })).toEqual({ before: redact(leak) });
+    expect(redact(leak)).not.toBe(leak);
+  });
+
   it('redacts error messages', () => {
     const out = JSON.stringify(redactValue(new Error(`failed with ${fake.openai}`)));
     expect(out).not.toContain(fake.openai);

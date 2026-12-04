@@ -6,7 +6,6 @@ import {
   FixRunSchema,
   FixSchema,
   IssueSchema,
-  redact,
   redactValue,
   RunSchema,
   type Evidence,
@@ -79,13 +78,7 @@ export class JsonStore {
   }
 
   async putFix(fix: Fix): Promise<Fix> {
-    // Text fields only: the generic redactor would mangle the sha256 file hashes.
-    const clean = FixSchema.parse({
-      ...fix,
-      summary: redact(fix.summary),
-      diff: redact(fix.diff),
-      reason: fix.reason === null ? null : redact(fix.reason),
-    });
+    const clean = FixSchema.parse(redactValue(fix));
     this.fixes.delete(clean.id);
     this.fixes.set(clean.id, clean);
     trim(this.fixes, MAX_FIXES);
