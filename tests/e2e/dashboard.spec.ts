@@ -59,7 +59,7 @@ test('runs a scan; issues stream in and are announced', async ({ page }) => {
   await expect(page.getByText(/Wait \d+ s/)).toBeVisible();
 });
 
-test('detail panel shows location, redacted evidence, diff and disabled fix buttons', async ({
+test('detail panel: location, redacted evidence, diff; assisted issues explain the AI patch', async ({
   page,
 }) => {
   await open(page, '/issues/console');
@@ -69,7 +69,7 @@ test('detail panel shows location, redacted evidence, diff and disabled fix butt
   await expect(detail.getByTestId('diff')).toBeVisible();
   await expect(detail.getByRole('button', { name: 'Fix this issue' })).toBeDisabled();
   await expect(detail.getByRole('button', { name: 'Dry run' })).toBeDisabled();
-  await expect(detail.getByText(/Coming soon/)).toBeVisible();
+  await expect(detail.getByText(/FixItBro does not guess code here/)).toBeVisible();
   expect(await page.content()).not.toContain(SECRET);
   // Every issue's evidence, too.
   for (const row of await page.locator('[data-issue-row]').all()) {
@@ -85,12 +85,14 @@ test('ignore hides an issue; un-ignore brings it back', async ({ page }) => {
   const title = (await first.locator('span.font-medium').innerText()).trim();
   const id = await first.getAttribute('data-issue-row');
   await first.click();
-  await page.getByRole('button', { name: 'Ignore issue' }).click();
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Ignore issue' }).click();
   await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(0);
   await page.getByLabel('Status').selectOption('ignored');
   await page.locator(`[data-issue-row="${String(id)}"]`).click();
   await expect(page.getByTestId('detail')).toContainText(title);
-  await page.getByRole('button', { name: 'Stop ignoring' }).click();
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Stop ignoring' }).click();
   await page.getByRole('button', { name: 'Clear all filters' }).click();
   await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(1);
 });
