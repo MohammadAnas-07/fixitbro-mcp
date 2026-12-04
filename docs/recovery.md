@@ -6,11 +6,11 @@ What to do when something goes wrong. All data lives in `PROJECT_ROOT/.fixitbro/
 
 - `undo_fix({fixId})` for one fix, or `undo_fix({runId})` for a whole `fix_all`. The dashboard Fixes page has the same buttons.
 - Undo refuses when the file changed after the fix (your newer edits win). Then restore by hand from `.fixitbro/backups/<fixId>/`: the files there are the originals, same relative paths.
-- Backups of fixes you can still undo are never removed by retention.
+- Backups of fixes you can still undo are never removed by retention; other backups are kept 7 days after their record is gone.
 
 ## FixItBro was killed during a fix
 
-- On the next start, interrupted fixes are rolled back from their backups automatically and marked `rolled_back`.
+- On the next start, interrupted fixes are marked `failed` with a reason that names their backup folder. Files are not restored automatically (they may be half-changed): compare them with `.fixitbro/backups/<fixId>/` and copy the originals back if needed.
 
 ## A store file is corrupt
 
