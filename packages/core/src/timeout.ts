@@ -1,6 +1,6 @@
 import { FixItBroError } from './errors.js';
 
-export class StepTimeoutError extends FixItBroError {
+class StepTimeoutError extends FixItBroError {
   override name = 'StepTimeoutError';
 }
 

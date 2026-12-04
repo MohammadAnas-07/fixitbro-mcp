@@ -6,8 +6,8 @@ import { htmlEntry } from './project.js';
 import { editsFor, matchRule, readExisting, type Fixer, type PlanDraft } from './types.js';
 
 /** Placeholders pass the scanner's own length rules (title 30-60, description 70-160). */
-export const TITLE_PLACEHOLDER = 'TODO: page title for search results (FixItBro)';
-export const DESCRIPTION_PLACEHOLDER =
+const TITLE_PLACEHOLDER = 'TODO: page title for search results (FixItBro)';
+const DESCRIPTION_PLACEHOLDER =
   'TODO: describe this page in one or two sentences for search results. Placeholder added by FixItBro.';
 
 interface Tag {
@@ -176,7 +176,7 @@ const lazyFixer: Fixer = {
 };
 
 /** Words from the file name: "/img/team-photo_2.png" -> "Team photo 2". */
-export function altFromFilename(src: string): string {
+function altFromFilename(src: string): string {
   const words = basename(src, extname(src))
     .replace(/[-_.]+/g, ' ')
     .trim();

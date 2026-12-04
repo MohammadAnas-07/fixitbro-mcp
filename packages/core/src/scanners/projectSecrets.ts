@@ -170,7 +170,7 @@ function gitignoreCoverage(root: string, envFiles: string[]): IssueDraft[] {
 }
 
 /** Minimal gitignore matching for a root-level file name (globs, negation, leading slash). */
-export function isIgnored(lines: readonly string[], name: string): boolean {
+function isIgnored(lines: readonly string[], name: string): boolean {
   let ignored = false;
   for (const raw of lines) {
     const line = raw.trim();

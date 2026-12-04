@@ -14,7 +14,7 @@ export function toProjectPath(root: string, abs: string): string {
 }
 
 /** Absolute in either POSIX or Windows form (drive letter, UNC, `\\?\`, leading slash). */
-export function looksAbsolute(path: string): boolean {
+function looksAbsolute(path: string): boolean {
   return /^(?:[a-zA-Z]:|[\\/])/.test(path);
 }
 

@@ -25,7 +25,7 @@ export interface Harness {
   logLines: string[];
 }
 
-export interface ToolResult {
+interface ToolResult {
   isError: boolean;
   text: string;
   /** Parsed result (null for errors) with `{ untrusted, text }` wrappers replaced by their text. */
@@ -34,7 +34,7 @@ export interface ToolResult {
   wire: unknown;
 }
 
-export async function freePort(): Promise<number> {
+async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const srv = createServer();
     srv.once('error', reject);

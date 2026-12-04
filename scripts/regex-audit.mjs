@@ -97,7 +97,7 @@ const FILLERS = [
   '_',
 ];
 
-export function inputs(source) {
+function inputs(source) {
   const list = FILLERS.map((f) => f.repeat(Math.ceil(N / f.length)).slice(0, N));
   for (const s of seeds(source)) {
     list.push(s.repeat(Math.ceil(N / s.length)).slice(0, N));

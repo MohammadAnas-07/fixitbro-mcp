@@ -1,6 +1,6 @@
 import { EMPTY_FILTERS, type Filters } from '../lib/filters';
 
-export type Dialog = 'palette' | 'help' | null;
+type Dialog = 'palette' | 'help' | null;
 
 export interface UiState {
   filters: Filters;

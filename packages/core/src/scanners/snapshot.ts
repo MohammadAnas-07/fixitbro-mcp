@@ -139,9 +139,9 @@ const DomSchema = z.object({
   indexedDb: z.array(z.string()),
   globals: z.array(z.tuple([z.string(), z.string()])),
 });
-export type PageDom = z.infer<typeof DomSchema>;
+type PageDom = z.infer<typeof DomSchema>;
 
-export interface PageCookie {
+interface PageCookie {
   name: string;
   value: string;
 }

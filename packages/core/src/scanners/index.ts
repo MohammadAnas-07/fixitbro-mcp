@@ -105,4 +105,3 @@ export {
   type ScanContext,
   type ScannerName,
 } from './context.js';
-export { PageRecorder, takeSnapshot, type PageSnapshot } from './snapshot.js';

@@ -15,7 +15,7 @@ export const TONE_CLASS: Record<FixTone, string> = {
 };
 
 /** Live status of the newest fix: step while running, reason + Retry when it failed. */
-export function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
+function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
   const failed = fixTone(fix) === 'bad';
   const tone = TONE_CLASS[fixTone(fix)];
   return (

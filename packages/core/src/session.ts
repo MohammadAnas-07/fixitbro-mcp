@@ -79,7 +79,7 @@ export interface SessionOptions {
 }
 
 /** Default cap for one scan step (one scanner, or loading + snapshotting the page). */
-export const STEP_TIMEOUT_MS = 60_000;
+const STEP_TIMEOUT_MS = 60_000;
 
 /** One debugging session: browser + server logs + store + event bus. */
 export class Session {

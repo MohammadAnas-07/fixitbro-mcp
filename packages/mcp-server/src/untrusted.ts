@@ -9,7 +9,7 @@ export interface Untrusted {
 }
 
 /** Default cap for one untrusted field. */
-export const MAX_UNTRUSTED_CHARS = 2000;
+const MAX_UNTRUSTED_CHARS = 2000;
 
 /** Appended to every tool description. */
 export const UNTRUSTED_NOTE =

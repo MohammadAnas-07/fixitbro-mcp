@@ -1,6 +1,6 @@
 import type { Frame } from './stack.js';
 
-export type ConsoleKind = 'console_error' | 'uncaught_exception' | 'unhandled_rejection';
+type ConsoleKind = 'console_error' | 'uncaught_exception' | 'unhandled_rejection';
 
 export interface RawConsoleEvent {
   source: 'console';

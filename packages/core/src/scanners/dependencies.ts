@@ -66,7 +66,7 @@ export const dependenciesScanner: Scanner = {
   },
 };
 
-export function detectManager(root: string): Manager | null {
+function detectManager(root: string): Manager | null {
   for (const [manager, file] of Object.entries(LOCKFILES) as [Manager, string][]) {
     if (existsSync(join(root, file))) return manager;
   }

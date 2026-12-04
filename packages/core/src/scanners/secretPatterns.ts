@@ -1,7 +1,7 @@
 // Key detection shared by the browser and project secret scanners.
 // Values are only ever matched here; callers report a rule id and a redacted snippet.
 
-export type SecretClass =
+type SecretClass =
   /** A private credential: must be rotated if exposed. */
   | 'secret'
   /** A session/user token (JWT, bearer): sensitive but not a server key. */
@@ -143,7 +143,7 @@ export function looksSecretName(name: string): boolean {
 }
 
 /** Shannon entropy in bits per char. */
-export function entropy(value: string): number {
+function entropy(value: string): number {
   const counts = new Map<string, number>();
   for (const ch of value) counts.set(ch, (counts.get(ch) ?? 0) + 1);
   let bits = 0;
@@ -167,7 +167,7 @@ export function looksRandom(value: string): boolean {
 }
 
 /** JWT payload `role` (Supabase uses anon / service_role), or null. */
-export function jwtRole(token: string): string | null {
+function jwtRole(token: string): string | null {
   const payload = token.split('.')[1];
   if (payload === undefined) return null;
   try {
@@ -247,6 +247,6 @@ export function maskedSnippet(text: string, match: SecretMatch, radius = 40): st
     .trim();
 }
 
-export function mask(value: string): string {
+function mask(value: string): string {
   return value.length < 12 ? '[REDACTED]' : `${value.slice(0, 4)}****${value.slice(-2)}`;
 }

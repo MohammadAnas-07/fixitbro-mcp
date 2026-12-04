@@ -30,8 +30,8 @@ import {
 } from './safety.js';
 
 /** apply_fix with AI-written edits: at most this many files and changed lines per call. */
-export const MAX_AI_FILES = 5;
-export const MAX_AI_CHANGED_LINES = 200;
+const MAX_AI_FILES = 5;
+const MAX_AI_CHANGED_LINES = 200;
 
 /** Plans kept at once (each holds file text); older ones expire early. */
 const MAX_PLANS = 100;
