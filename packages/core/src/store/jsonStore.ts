@@ -19,7 +19,8 @@ import { z } from 'zod';
 
 const MAX_RUNS = 20;
 const MAX_ISSUES = 1000;
-const MAX_FIXES = 200;
+/** Fix records kept; older ones are dropped. */
+export const MAX_FIXES = 200;
 const MAX_FIX_RUNS = 50;
 
 const FILES = {

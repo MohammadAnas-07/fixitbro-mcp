@@ -15,7 +15,7 @@ import {
 import { FixBusyError, FixItBroError, FixRefusedError } from '../errors.js';
 import type { EventBus } from '../events/bus.js';
 import { SEVERITY_RANK } from '../scanners/context.js';
-import type { JsonStore } from '../store/jsonStore.js';
+import { MAX_FIXES, type JsonStore } from '../store/jsonStore.js';
 import { applyEdits, unifiedDiff, type TextEdit } from './edits.js';
 import { atomicWriteFile, backupFile, readBackup } from './files.js';
 import { fixerFor, type PlannedEdit } from './fixers/index.js';
@@ -375,6 +375,15 @@ export class FixEngine {
   async undoRun(runId: string): Promise<{ undone: Fix[]; conflict: string | null }> {
     const run = this.store.getFixRun(runId);
     if (run === undefined) throw new FixItBroError('Fix run not found.');
+    const missing = run.fix_ids.filter((id) => this.store.getFix(id) === undefined);
+    if (missing.length > 0) {
+      // Records were pruned from the store; undoing the rest and marking the run undone would leave
+      // those edits behind silently.
+      return {
+        undone: [],
+        conflict: `${String(missing.length)} fix record(s) of this run were pruned. Nothing was changed; undo single fixes or restore from .fixitbro/backups (see docs/recovery.md).`,
+      };
+    }
     const undone: Fix[] = [];
     for (const id of [...run.fix_ids].reverse()) {
       const fix = this.store.getFix(id);
@@ -417,7 +426,13 @@ export class FixEngine {
     for (const issue of candidates) {
       const plan = this.tryPreview(issue, report)[0];
       if (plan !== undefined) {
-        if (new Set([...files, ...plan.files]).size > MAX_FIX_FILES) {
+        if (run.fix_ids.length >= MAX_FIXES) {
+          // The store keeps MAX_FIXES records; more would make the run impossible to undo.
+          report.needsAi.push({
+            issue,
+            reason: `Skipped: run limit of ${String(MAX_FIXES)} fixes.`,
+          });
+        } else if (new Set([...files, ...plan.files]).size > MAX_FIX_FILES) {
           report.needsAi.push({
             issue,
             reason: `Skipped: run limit of ${String(MAX_FIX_FILES)} files.`,

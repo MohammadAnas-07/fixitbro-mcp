@@ -299,6 +299,23 @@ describe('FixEngine', () => {
     expect(readFileSync(join(root, 'index.html')).equals(original)).toBe(true);
   });
 
+  it('undo_run refuses when fix records of the run were pruned, and keeps the run undoable', async () => {
+    const original = readFileSync(join(root, 'index.html'));
+    add(langIssue());
+    const done = await engine.exclusive(() => engine.fixAll({ apply: true }));
+    const [applied] = done.fixes;
+    if (applied === undefined) throw new Error('no fix');
+    // Later fixes push the run's record out of the capped store.
+    for (let n = 0; n < 200; n++)
+      await store.putFix({ ...applied, id: randomUUID(), run_id: null, status: 'undone' });
+    expect(store.getFix(applied.id)).toBeUndefined();
+
+    const undo = await engine.exclusive(() => engine.undoRun(done.runId ?? ''));
+    expect(undo.conflict).toMatch(/backups/);
+    expect(store.getFixRun(done.runId ?? '')?.status).toBe('done');
+    expect(readFileSync(join(root, 'index.html')).equals(original)).toBe(false);
+  });
+
   it('refuses a path that escapes through a symlink', (ctx) => {
     const outside = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-out-')));
     writeFileSync(join(outside, 'x.js'), 'a\n');
