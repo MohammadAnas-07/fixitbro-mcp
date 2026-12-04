@@ -311,6 +311,34 @@ describe('DashboardServer', () => {
     expect(scans).toBe(0);
   });
 
+  it('starts with scanning=true when a session run is already in progress', async () => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    const putRun = session.store.putRun.bind(session.store);
+    let calls = 0;
+    const spy = vi.spyOn(session.store, 'putRun').mockImplementation(async (run) => {
+      calls += 1;
+      if (calls === 2) await gate; // hold finishRun: the run stays in progress
+      return putRun(run);
+    });
+    const pending = session.collectServer([]);
+    await vi.waitFor(() => {
+      expect(calls).toBe(2);
+    });
+    await dash.close();
+    dash = await DashboardServer.start({
+      session,
+      logger: createLogger({ level: 'error', write: () => undefined }),
+      port: 0,
+      staticDir,
+    });
+    const state = JSON.parse((await send('/api/state')).body) as { scanning: boolean };
+    expect(state.scanning).toBe(true);
+    release();
+    await pending;
+    spy.mockRestore();
+  });
+
   it('caps the body size and rejects bad input', async () => {
     const big = JSON.stringify({ ignored: true, pad: 'x'.repeat(5000) });
     const issue = await fakeIssue();

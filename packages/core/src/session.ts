@@ -73,6 +73,8 @@ export class Session {
   private readonly recorder = new PageRecorder();
   private readonly ctx: MapContext;
   private lock: Promise<unknown> = Promise.resolve();
+  /** Runs started and not finished yet (in memory: a crashed process leaves no stale entries). */
+  private readonly activeRuns = new Set<string>();
 
   constructor(
     private readonly config: Config,
@@ -105,6 +107,11 @@ export class Session {
 
   get targetUrl(): string {
     return this.config.targetUrl;
+  }
+
+  /** True while any run (scan or collect) is in progress. */
+  get scanning(): boolean {
+    return this.activeRuns.size > 0;
   }
 
   get offTarget(): readonly string[] {
@@ -346,6 +353,7 @@ export class Session {
       status: 'running',
       summary: summarize([]),
     };
+    this.activeRuns.add(run.id);
     await this.store.putRun(run);
     this.bus.emit({ type: 'scan.started', run });
     return run;
@@ -358,7 +366,11 @@ export class Session {
       finished_at: new Date().toISOString(),
       summary: summarize(issues),
     };
-    await this.store.putRun(done);
+    try {
+      await this.store.putRun(done);
+    } finally {
+      this.activeRuns.delete(run.id);
+    }
     this.bus.emit({ type: 'scan.finished', run: done });
     return done;
   }

@@ -59,7 +59,7 @@ export class DashboardServer {
   readonly token = newToken();
   private readonly stream: EventStream;
   private readonly unsubscribe: (() => void)[];
-  private scanning = false;
+  private scanning: boolean;
   private lastScanAt = 0;
   private server: Server | null = null;
   port = 0;
@@ -67,6 +67,8 @@ export class DashboardServer {
   private constructor(private readonly opts: DashboardOptions) {
     this.stream = new EventStream(opts.maxClients ?? 8, opts.heartbeatMs ?? 15_000);
     const bus = opts.session.bus;
+    // A scan started before this server subscribed (e.g. an MCP scan) has no scan.started for us.
+    this.scanning = opts.session.scanning;
     this.unsubscribe = EVENT_TYPES.map((type) =>
       bus.on(type, (event: FixItBroEvent) => {
         if (event.type === 'scan.started') this.scanning = true;
