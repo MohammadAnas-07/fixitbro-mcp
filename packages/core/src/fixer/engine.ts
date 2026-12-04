@@ -121,6 +121,33 @@ export class FixEngine {
     return this.busy;
   }
 
+  /**
+   * A process killed mid-fix leaves records "in progress" forever. Close them on start; files may
+   * be half-changed, so the reason points at the backup for a manual restore.
+   */
+  async recoverInterrupted(): Promise<void> {
+    const at = iso(this.now());
+    for (const fix of this.store.listFixes()) {
+      if (fix.status !== 'fixing' && fix.step === null) continue;
+      await this.store.putFix({
+        ...fix,
+        status: 'failed',
+        step: null,
+        reason: `Interrupted (FixItBro stopped mid-fix). Check the files; originals are in ${fix.backup_path}.`,
+        updated_at: at,
+      });
+      const issue = this.store.getIssue(fix.issue_id);
+      if (issue?.status === 'fixing') {
+        await this.store.putIssue({ ...issue, status: 'failed', updated_at: at });
+      }
+    }
+    for (const run of this.store.listFixRuns()) {
+      if (run.status === 'running') {
+        await this.store.putFixRun({ ...run, status: 'done', finished_at: at });
+      }
+    }
+  }
+
   /** Runs one fix operation; a second concurrent one gets FixBusyError (HTTP 409). */
   async exclusive<T>(fn: () => Promise<T>): Promise<T> {
     if (this.busy) throw new FixBusyError();
