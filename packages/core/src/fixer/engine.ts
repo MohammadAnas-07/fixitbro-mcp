@@ -33,6 +33,9 @@ import {
 export const MAX_AI_FILES = 5;
 export const MAX_AI_CHANGED_LINES = 200;
 
+/** Plans kept at once (each holds file text); older ones expire early. */
+const MAX_PLANS = 100;
+
 export const PLAN_TTL_MS = 15 * 60_000;
 
 export interface Plan {
@@ -236,7 +239,17 @@ export class FixEngine {
       expiresAt: this.now() + PLAN_TTL_MS,
     };
     this.plans.set(plan.planId, plan);
+    // Oldest first: past the cap, the oldest plan must be re-planned.
+    for (const id of this.plans.keys()) {
+      if (this.plans.size <= MAX_PLANS) break;
+      this.plans.delete(id);
+    }
     return plan;
+  }
+
+  /** Stored plans (bounded). For tests and health checks. */
+  get planCount(): number {
+    return this.plans.size;
   }
 
   private dropExpired(): void {
