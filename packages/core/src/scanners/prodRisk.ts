@@ -100,7 +100,9 @@ function scriptChecks(path: string, body: string): IssueDraft[] {
         evidence: `${path}:${String(lineOf(body, dbg.index))}: debugger;`,
         file: path,
         line: lineOf(body, dbg.index),
-        fixKind: 'autofix',
+        // Autofix only when the served path maps to a project file (session probes the fixer);
+        // a built bundle needs a source edit.
+        fixKind: 'assisted',
         fixHint: 'Delete the debugger statement (or drop them at build time).',
         prodRisk: 'Pages freeze for anyone with DevTools open, and it signals unreviewed code.',
       }),
