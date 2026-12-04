@@ -126,3 +126,7 @@ Shortcuts: `j/k` move in feed, `Enter` open, `f` fix, `u` undo, `r` re-scan, `?`
 ## 13. Content tone
 
 Plain English. Say what broke, why it matters in production, what the fix does. No jargon, no scare words, no "100% secure" claims.
+
+## Theme tokens
+
+All colors, fonts, spacing, radii, shadows and motion live in `apps/dashboard/src/theme/tokens.css` (CSS variables; Tailwind `@theme` exposes them as utilities such as `bg-panel`, `shadow-overlay`, `min-w-menu`). Components never hard-code style values; logic lives in hooks and `lib/`, components only display.

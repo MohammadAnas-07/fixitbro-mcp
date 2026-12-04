@@ -24,7 +24,7 @@ export function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
       <p className={`inline-flex items-center gap-2 text-sm ${tone}`}>
         {fix.step !== null && (
           <span
-            className="spinner size-3.5 rounded-full border-2 border-current border-t-transparent"
+            className="spinner size-spinner-sm rounded-full border-2 border-current border-t-transparent"
             aria-hidden="true"
           />
         )}

@@ -33,7 +33,7 @@ export function FixAllDialog({
               you can undo the whole run.
             </p>
             <ul
-              className="max-h-40 overflow-auto rounded bg-raised p-2 font-mono text-xs"
+              className="max-h-file-list overflow-auto rounded bg-raised p-2 font-mono text-xs"
               aria-label="Files that will change"
             >
               {preview.files.map((f) => (

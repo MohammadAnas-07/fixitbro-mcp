@@ -67,7 +67,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
           role="menu"
           aria-label={label}
           onKeyDown={onKeyDown}
-          className="anim-pop absolute bottom-full left-0 z-30 mb-1 flex min-w-44 flex-col rounded-lg border border-line bg-panel p-1 shadow-xl"
+          className="anim-pop absolute bottom-full left-0 z-30 mb-1 flex min-w-menu flex-col rounded-lg border border-line bg-panel p-1 shadow-overlay"
         >
           {items.map((item) => (
             <li key={item.id} role="none">

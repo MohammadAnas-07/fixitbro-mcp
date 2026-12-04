@@ -18,7 +18,7 @@ export function FixRunProgress({ run }: { run: FixRun | null }) {
         className="h-1 overflow-hidden bg-raised"
       >
         <div
-          className="h-full origin-left bg-ok transition-transform duration-200"
+          className="h-full origin-left bg-ok transition-transform duration-(--duration-progress)"
           style={{ transform: `scaleX(${String(ratio)})` }}
         />
       </div>
