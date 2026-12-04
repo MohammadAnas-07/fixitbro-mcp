@@ -80,7 +80,7 @@ describe('ServerLogs with DEV_COMMAND', () => {
       if (texts.some((t) => t.includes('dev command exited'))) return texts;
       await new Promise((r) => setTimeout(r, 50));
     }
-    logs.stop();
+    await logs.stop();
     throw new Error('dev command did not exit');
   }
 

@@ -21,8 +21,9 @@ async function main(): Promise<void> {
       },
     );
   };
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  // The MCP client closing our stdin is the normal way to stop; signals cover terminals.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, shutdown);
+  process.stdin.on('end', shutdown);
   process.stdin.on('close', shutdown);
   await app.server.connect(new StdioServerTransport());
   logger.info('fixitbro mcp server ready', { target: config.targetUrl });

@@ -80,10 +80,25 @@ export class ServerLogs {
     this.logger.info('dev command started', { program, pid: child.pid });
   }
 
-  /** Stops the dev command and its children. Safe to call more than once. */
-  stop(): void {
+  /**
+   * Stops the dev command and its whole process tree and waits for it to exit (POSIX: SIGTERM,
+   * then SIGKILL after a grace period). Safe to call more than once.
+   */
+  async stop(graceMs = 3000): Promise<void> {
     process.removeListener('exit', this.killOnExit);
-    this.kill();
+    const child = this.child;
+    if (child?.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+    const exited = new Promise<void>((r) =>
+      child.once('exit', () => {
+        r();
+      }),
+    );
+    this.kill('SIGTERM');
+    const timer = setTimeout(() => {
+      this.kill('SIGKILL');
+    }, graceMs);
+    await exited;
+    clearTimeout(timer);
   }
 
   /** Last `n` lines. */
@@ -108,7 +123,7 @@ export class ServerLogs {
     return this.ring.filter((l) => l.seq > cursor);
   }
 
-  private kill(): void {
+  private kill(signal: NodeJS.Signals = 'SIGTERM'): void {
     const pid = this.child?.pid;
     if (pid === undefined || this.child?.exitCode !== null) return;
     try {
@@ -118,7 +133,7 @@ export class ServerLogs {
           windowsHide: true,
         });
       } else {
-        process.kill(-pid, 'SIGTERM');
+        process.kill(-pid, signal);
       }
     } catch (error) {
       this.logger.warn('could not stop dev command', { error });
