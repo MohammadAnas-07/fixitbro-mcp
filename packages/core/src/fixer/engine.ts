@@ -62,6 +62,11 @@ export interface VerifyResult {
 }
 
 export interface FixHooks {
+  /**
+   * Records the issues that exist before a fix operation (console, network, server), so verify
+   * only blames a fix for issues it really introduced.
+   */
+  baseline: () => Promise<void>;
   /** Re-scans the issue (after the dev server's hot reload) and runs VERIFY_COMMAND. */
   verify: (issue: Issue, step: (text: string) => Promise<void>) => Promise<VerifyResult>;
   getIssue: (id: string) => Issue;
@@ -208,6 +213,8 @@ export class FixEngine {
     const writes = this.prepare(plan);
     this.plans.delete(plan.planId);
     const issue = this.hooks.getIssue(plan.issueId);
+    // fix_all takes one baseline for the whole run.
+    if (runId === null) await this.hooks.baseline();
     let fix = await this.putFix(newFix(plan, runId, writes, this.now()));
     await this.hooks.setIssueStatus(issue.id, 'fixing');
     try {
@@ -378,6 +385,7 @@ export class FixEngine {
     }
     let run = await this.putRun(newRun(candidates.length, this.now()));
     report.runId = run.id;
+    await this.hooks.baseline();
     const files = new Set<string>();
     for (const issue of candidates) {
       const plan = this.tryPreview(issue, report)[0];

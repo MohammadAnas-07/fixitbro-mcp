@@ -64,6 +64,7 @@ describe('FixEngine', () => {
       new EventBus(() => undefined),
       {
         verify: () => verify(),
+        baseline: () => Promise.resolve(),
         getIssue: (id) => {
           const found = issues.get(id);
           if (found === undefined) throw new Error('no issue');

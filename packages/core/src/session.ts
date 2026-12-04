@@ -64,6 +64,8 @@ export interface FixReport {
 
 const OPEN: ReadonlySet<IssueStatus> = new Set(['found', 'fixing', 'fixed', 'failed']);
 const VERIFY_OUTPUT_CHARS = 400;
+/** Same wait for late console errors in the pre-fix baseline and the post-fix re-check. */
+const FIX_SETTLE_MS = 500;
 
 export interface SessionOptions {
   /** Runs programs (git reads, audits, VERIFY_COMMAND). Injected by tests. */
@@ -121,6 +123,10 @@ export class Session {
       this.bus,
       {
         verify: (issue, step) => this.verifyFix(issue, step),
+        baseline: async () => {
+          await this.collectBrowser({ reload: true, waitMs: FIX_SETTLE_MS });
+          await this.collectServer();
+        },
         getIssue: (id) => this.getIssue(id),
         listIssues: () => this.store.listIssues(),
         setIssueStatus: async (id, status) => {
@@ -295,7 +301,7 @@ export class Session {
     issue: Issue,
     step: (text: string) => Promise<void>,
   ): Promise<VerifyResult> {
-    const check = await this.checkIfFixed(issue.id, 0);
+    const check = await this.checkIfFixed(issue.id, FIX_SETTLE_MS);
     const cleared = check.checked.some((c) => c.issue.id === issue.id && c.fixed);
     const newSevere = check.newIssues
       .filter((i) => i.severity === 'critical' || i.severity === 'high')
