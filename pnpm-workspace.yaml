@@ -1,6 +1,8 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+  # Real Vite + React app with planted bugs (tests only).
+  - 'tests/fixtures/vite-app'
 
 allowBuilds:
   simple-git-hooks: false
