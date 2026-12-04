@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  FixRunSchema,
+  FixSchema,
   IssueSchema,
   IssueStatusSchema,
   RunSchema,
@@ -19,6 +21,12 @@ export const DashboardStateSchema = z.object({
   /** Newest first. */
   runs: z.array(RunSchema),
   issues: z.array(IssueSchema),
+  /** A fix or fix_all is in progress (one at a time). */
+  fixing: z.boolean(),
+  /** Newest first. */
+  fixes: z.array(FixSchema),
+  /** Newest first. */
+  fix_runs: z.array(FixRunSchema),
   counts: z.object({
     total: count,
     /** Not verified and not ignored. */

@@ -29,8 +29,37 @@ describe('loadConfig', () => {
       logFile: null,
       allowNetworkAudit: false,
       dashboardAutostart: false,
+      verifyCommand: null,
+      hmrSettleMs: 1500,
     });
   });
+
+  it('splits VERIFY_COMMAND and reads HMR_SETTLE_MS', () => {
+    const config = loadConfig({ ...base, VERIFY_COMMAND: 'pnpm typecheck', HMR_SETTLE_MS: '0' });
+    expect(config.verifyCommand).toEqual(['pnpm', 'typecheck']);
+    expect(config.hmrSettleMs).toBe(0);
+    expect(() => loadConfig({ ...base, HMR_SETTLE_MS: '99999' })).toThrow(/HMR_SETTLE_MS/);
+  });
+
+  it.each([
+    'git commit -am x',
+    String.raw`C:\tools\git.exe status`,
+    'pnpm install',
+    'pnpm',
+    'npm i left-pad',
+    'yarn add x',
+    'npx something',
+    'pnpm typecheck && git push',
+  ])('rejects VERIFY_COMMAND %j (git, installs, shell)', (line) => {
+    expect(() => loadConfig({ ...base, VERIFY_COMMAND: line })).toThrow(/VERIFY_COMMAND/);
+  });
+
+  it.each(['pnpm typecheck', 'npm run build', 'node scripts/check.mjs', 'tsc --noEmit'])(
+    'accepts VERIFY_COMMAND %j',
+    (line) => {
+      expect(() => loadConfig({ ...base, VERIFY_COMMAND: line })).not.toThrow();
+    },
+  );
 
   it('splits DEV_COMMAND into an args array without a shell', () => {
     const config = loadConfig({ ...base, DEV_COMMAND: `pnpm run dev -- --port 3000` });

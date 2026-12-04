@@ -51,5 +51,8 @@ export function makeState(issues: Issue[] = []): DashboardState {
     runs: [],
     issues,
     counts: countIssues(issues),
+    fixing: false,
+    fixes: [],
+    fix_runs: [],
   };
 }

@@ -72,8 +72,21 @@ export function applyEvent(state: DashboardState | LiveState, event: FixItBroEve
         ...s,
         live: { ...s.live, tool: { tool: event.tool, status: event.status, at: event.at } },
       };
-    case 'fix.started':
-    case 'fix.done':
-      return s;
+    case 'fix.updated': {
+      const fixes = [event.fix, ...s.fixes.filter((f) => f.id !== event.fix.id)];
+      return { ...s, fixes, fixing: isFixing(fixes, s.fix_runs) };
+    }
+    case 'fix_run.updated': {
+      const runs = [event.run, ...s.fix_runs.filter((r) => r.id !== event.run.id)];
+      return { ...s, fix_runs: runs, fixing: isFixing(s.fixes, runs) };
+    }
   }
+}
+
+/** A single fix is mid-flight or a fix_all run is still going. */
+function isFixing(fixes: DashboardState['fixes'], runs: DashboardState['fix_runs']): boolean {
+  return (
+    fixes.some((f) => f.status === 'fixing' || f.step !== null) ||
+    runs.some((r) => r.status === 'running')
+  );
 }

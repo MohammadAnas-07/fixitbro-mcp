@@ -16,6 +16,7 @@
   "dependencies": {
     "@fixitbro/shared": "workspace:*",
     "cross-spawn": "7.0.6",
+    "diff": "8.0.4",
     "playwright": "1.65.2",
     "zod": "4.6.7"
   },
