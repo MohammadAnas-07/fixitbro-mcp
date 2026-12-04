@@ -28,6 +28,7 @@ export {
   type CheckResult,
   type CollectOptions,
   type FixReport,
+  type SessionOptions,
   type ScanOptions,
   type ScanReport,
 } from './session.js';
@@ -37,6 +38,7 @@ export {
   LocalFetcher,
   parseAudit,
   PROBE_PATHS,
+  runCommand,
   runScanners,
   SCANNERS,
   scannersFor,

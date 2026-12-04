@@ -19,6 +19,7 @@ import { readStatic } from './static.js';
 export const HOST = '127.0.0.1';
 const MAX_BODY = 4096;
 const RECENT_RUNS = 20;
+const RECENT_FIXES = 100;
 const DEFAULT_STATIC = fileURLToPath(new URL('../../../../apps/dashboard/dist/', import.meta.url));
 
 export interface DashboardOptions {
@@ -189,6 +190,9 @@ export class DashboardServer {
         runs: session.store.listRuns().slice(-RECENT_RUNS).reverse(),
         issues,
         counts: countIssues(issues),
+        fixing: session.fixing,
+        fixes: session.store.listFixes().slice(-RECENT_FIXES).reverse(),
+        fix_runs: session.store.listFixRuns().slice(-RECENT_RUNS).reverse(),
       }),
     );
   }
