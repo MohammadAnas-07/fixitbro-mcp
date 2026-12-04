@@ -28,7 +28,7 @@ describe('pnpm dashboard', () => {
     const first = await runDashboardCli(config, logger, open, (l) => lines.push(l));
     started.push(first);
     expect(first.reused).toBe(false);
-    expect(first.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#token=[w-]{20,}$/);
+    expect(first.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#token=[\w-]{43}$/);
     expect(lines[0]).toContain(first.url);
     expect(open).toHaveBeenCalledWith(first.url);
 
