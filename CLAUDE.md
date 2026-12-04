@@ -28,6 +28,7 @@ FixItBro: MCP server for localhost debugging. Collects console errors, failed ne
 - No AI mention, co-author or attribution lines in commits, PR titles or PR descriptions.
 - PR: short title, 3-5 line plain description.
 - Do not merge until CI, Codex and CodeRabbit have all finished and every comment is read. If a review is still running, wait (check every 2 minutes, up to 15 minutes). Merge with a merge commit.
+- If a reviewer is rate-limited, wait at most 15 minutes, then proceed and handle its comments in the next chunk.
 
 ## Coding (full list: docs/rules.md)
 
