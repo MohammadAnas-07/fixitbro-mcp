@@ -8,11 +8,19 @@ export interface LiveInfo {
   tool: { tool: string; status: 'started' | 'ok' | 'failed'; at: string } | null;
   /** Ids that arrived over SSE, for the slide-in. */
   fresh: readonly string[];
+  /** Newest dashboard-started fix that failed before recording a fix (shown in the feed). */
+  fixFailure: { issue_id: string | null; reason: string; at: string } | null;
 }
 
 export type LiveState = DashboardState & { live: LiveInfo };
 
-export const initialLive: LiveInfo = { progress: null, offline: false, tool: null, fresh: [] };
+export const initialLive: LiveInfo = {
+  progress: null,
+  offline: false,
+  tool: null,
+  fresh: [],
+  fixFailure: null,
+};
 
 const MAX_FRESH = 8;
 
@@ -74,12 +82,31 @@ export function applyEvent(state: DashboardState | LiveState, event: FixItBroEve
       };
     case 'fix.updated': {
       const fixes = [event.fix, ...s.fixes.filter((f) => f.id !== event.fix.id)];
-      return { ...s, fixes, fixing: isFixing(fixes, s.fix_runs) };
+      // New fix activity replaces an older failure notice.
+      return {
+        ...s,
+        fixes,
+        fixing: isFixing(fixes, s.fix_runs),
+        live: { ...s.live, fixFailure: null },
+      };
     }
     case 'fix_run.updated': {
       const runs = [event.run, ...s.fix_runs.filter((r) => r.id !== event.run.id)];
-      return { ...s, fix_runs: runs, fixing: isFixing(s.fixes, runs) };
+      return {
+        ...s,
+        fix_runs: runs,
+        fixing: isFixing(s.fixes, runs),
+        live: { ...s.live, fixFailure: null },
+      };
     }
+    case 'fix.failed':
+      return {
+        ...s,
+        live: {
+          ...s.live,
+          fixFailure: { issue_id: event.issue_id, reason: event.reason, at: event.at },
+        },
+      };
   }
 }
 

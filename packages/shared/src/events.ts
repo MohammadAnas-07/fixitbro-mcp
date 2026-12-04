@@ -16,6 +16,13 @@ export const EventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('fix.updated'), fix: FixSchema }),
   // fix_all progress: `done` of `total` fixes finished.
   z.object({ type: z.literal('fix_run.updated'), run: FixRunSchema }),
+  // A dashboard-started fix or fix_all failed before it could record a fix (e.g. stale plan).
+  z.object({
+    type: z.literal('fix.failed'),
+    issue_id: z.uuid().nullable(),
+    reason: z.string().max(500),
+    at: z.iso.datetime(),
+  }),
   z.object({
     type: z.literal('scan.progress'),
     run_id: z.uuid(),

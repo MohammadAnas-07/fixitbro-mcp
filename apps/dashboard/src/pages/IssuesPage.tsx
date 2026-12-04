@@ -107,6 +107,21 @@ export function IssuesPage({
         <p className="sr-only" role="status">
           {visible.length} issues shown
         </p>
+        {state.live.fixFailure !== null && (
+          <div
+            role="alert"
+            data-testid="fix-failed"
+            className="mx-4 mt-4 rounded-lg border border-sev-critical bg-warn-bg px-3 py-2 text-sm"
+          >
+            <strong>Fix failed</strong>
+            {(() => {
+              const id = state.live.fixFailure.issue_id;
+              const issue = id === null ? undefined : state.issues.find((i) => i.id === id);
+              return issue === undefined ? ' (fix all)' : `: ${issue.title}`;
+            })()}
+            . {state.live.fixFailure.reason} Nothing was changed.
+          </div>
+        )}
         {body}
       </div>
       {selected && <DetailPanel issue={selected} onClose={close} />}

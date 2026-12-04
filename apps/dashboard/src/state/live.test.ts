@@ -35,6 +35,20 @@ describe('applyEvent', () => {
     expect(state.runs).toHaveLength(1);
   });
 
+  it('keeps the newest background fix failure as a notice', () => {
+    const issue = makeIssue();
+    const state = applyEvent(makeState(), {
+      type: 'fix.failed',
+      issue_id: issue.id,
+      reason: 'File changed, re-plan.',
+      at: new Date().toISOString(),
+    });
+    expect(state.live.fixFailure).toMatchObject({
+      issue_id: issue.id,
+      reason: 'File changed, re-plan.',
+    });
+  });
+
   it('records the target going offline until the next successful scan', () => {
     let state = applyEvent(makeState(), {
       type: 'target.offline',
