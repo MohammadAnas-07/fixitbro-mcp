@@ -88,6 +88,12 @@ describe('autofixers on broken-app', () => {
 
   // These take effect only after a dev-server restart / build, and the fixture is plain node:http,
   // so the re-check cannot clear them: the fix is written and reported as "fixed", not verified.
+  it('marks a conditional fix (sourcemap in a detected config) autofix; plain-http headers stay assisted', () => {
+    expect(issue('exposure', 'sourcemap').fix_kind).toBe('autofix');
+    const header = h.app.session.store.listIssues().find((i) => i.details['scanner'] === 'headers');
+    expect(header?.fix_kind).toBe('assisted');
+  });
+
   it('exposure/sourcemap: turns off sourcemap in vite.config.js (restart needed)', async () => {
     const fix = await apply(issue('exposure', 'sourcemap'));
     expect(fix, fix.reason).toMatchObject({ status: 'fixed', files: ['vite.config.js'] });

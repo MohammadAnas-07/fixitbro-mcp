@@ -18,6 +18,7 @@ import { FixItBroError, TargetUnreachableError } from './errors.js';
 import { EventBus } from './events/bus.js';
 import { readProjectFile, type FileWindow } from './files/fileReader.js';
 import { FixEngine, type VerifyResult } from './fixer/engine.js';
+import { fixerFor } from './fixer/fixers/index.js';
 import { suggestFix, type FixSuggestion } from './fixer/suggest.js';
 import { buildIssue, dedupe, type IssueDraft } from './issues/build.js';
 import type { RawEvent } from './issues/raw.js';
@@ -379,7 +380,7 @@ export class Session {
     const now = new Date().toISOString();
     const prev = this.store.findByFingerprint(draft.fingerprint);
     const { evidence, ...fields } = draft;
-    const issue: Issue = {
+    const built: Issue = {
       ...fields,
       id: prev?.id ?? randomUUID(),
       run_id: runId,
@@ -390,10 +391,28 @@ export class Session {
       created_at: prev?.created_at ?? now,
       updated_at: now,
     };
-    const stored = await this.store.putIssue(issue);
+    const stored = await this.store.putIssue({ ...built, fix_kind: this.fixKindOf(built) });
     await this.store.addEvidence(stored.id, evidence);
     this.bus.emit({ type: prev === undefined ? 'issue.found' : 'issue.updated', issue: stored });
     return stored;
+  }
+
+  /**
+   * Scanners mark framework-dependent fixes (source maps, security headers) assisted/manual. When a
+   * deterministic fixer can plan the change in this project, it is an autofix here.
+   */
+  private fixKindOf(issue: Issue): Issue['fix_kind'] {
+    if (issue.fix_kind === 'autofix') return 'autofix';
+    const fixer = fixerFor(issue);
+    if (fixer === null) return issue.fix_kind;
+    try {
+      fixer.plan(issue, this.config.projectRoot);
+      return 'autofix';
+    } catch (error) {
+      // Refused (not clearly safe here): keep the scanner's kind.
+      if (!(error instanceof FixItBroError)) this.logger.debug('fix probe failed', { error });
+      return issue.fix_kind;
+    }
   }
 
   private async setStatus(issue: Issue, status: IssueStatus): Promise<Issue> {
