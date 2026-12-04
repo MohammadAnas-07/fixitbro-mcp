@@ -1,24 +1,23 @@
 import type { Fix, Issue } from '@fixitbro/shared/wire';
 import { lazy, Suspense } from 'react';
 import { fixErrorText, useFixIssue, useUndo } from '../../hooks/useFixes';
-import { fixLine, UNDOABLE } from '../../lib/fixes';
+import { fixActionState, fixLine, fixTone, type FixTone } from '../../lib/fixes';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { Menu, type MenuItem } from '../Menu';
 
 const DiffView = lazy(() => import('../DiffView').then((m) => ({ default: m.DiffView })));
 
-const NEXT_STEP: Record<Issue['fix_kind'], string> = {
-  autofix: '',
-  assisted:
-    'FixItBro does not guess code here. Copy for AI, let your AI tool write the edit, and it submits it through apply_fix (validated, backed up, verified).',
-  manual: 'This needs a person: follow "What to do" above.',
+export const TONE_CLASS: Record<FixTone, string> = {
+  bad: 'text-sev-critical',
+  good: 'text-ok',
+  neutral: 'text-muted',
 };
 
 /** Live status of the newest fix: step while running, reason + Retry when it failed. */
 export function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
-  const failed = fix.status === 'failed' || fix.status === 'rolled_back';
-  const tone = failed ? 'text-sev-critical' : UNDOABLE.has(fix.status) ? 'text-ok' : 'text-muted';
+  const failed = fixTone(fix) === 'bad';
+  const tone = TONE_CLASS[fixTone(fix)];
   return (
     <div data-testid="fix-status" className="flex w-full flex-col gap-1">
       <p className={`inline-flex items-center gap-2 text-sm ${tone}`}>
@@ -59,8 +58,7 @@ export function FixActions({
 }) {
   const flow = useFixIssue(issue.id);
   const undo = useUndo();
-  const canFix = issue.fix_kind === 'autofix' && issue.status !== 'ignored';
-  const running = fix !== null && fix.step !== null;
+  const { canFix, canUndo, nextStep } = fixActionState(issue, fix, busy);
   const undoItem: MenuItem = {
     id: 'undo',
     label: (
@@ -69,7 +67,7 @@ export function FixActions({
         Undo fix
       </>
     ),
-    disabled: fix === null || !UNDOABLE.has(fix.status) || busy,
+    disabled: !canUndo,
     onSelect: () => {
       if (fix !== null) undo.mutate(fix.id);
     },
@@ -105,24 +103,24 @@ export function FixActions({
           variant="primary"
           onClick={flow.preview}
           loading={flow.planning}
-          disabled={!canFix || busy || running}
-          aria-describedby={canFix ? undefined : 'fix-next-step'}
+          disabled={!canFix}
+          aria-describedby={nextStep === null ? undefined : 'fix-next-step'}
         >
           <Icon name="wrench" />
           Fix this issue
         </Button>
         <Button
           onClick={flow.preview}
-          disabled={!canFix || busy || running || flow.planning}
-          aria-describedby={canFix ? undefined : 'fix-next-step'}
+          disabled={!canFix || flow.planning}
+          aria-describedby={nextStep === null ? undefined : 'fix-next-step'}
         >
           Dry run
         </Button>
         <Menu label="More" items={[undoItem, ...menu]} />
       </div>
-      {!canFix && issue.status !== 'ignored' && (
+      {nextStep !== null && (
         <p id="fix-next-step" className="text-xs text-muted">
-          {NEXT_STEP[issue.fix_kind]}
+          {nextStep}
         </p>
       )}
       {error !== null && (

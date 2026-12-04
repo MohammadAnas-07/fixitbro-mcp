@@ -1,4 +1,4 @@
-import type { DashboardState, Fix, FixRun, FixStatus } from '@fixitbro/shared/wire';
+import type { DashboardState, Fix, FixRun, FixStatus, Issue } from '@fixitbro/shared/wire';
 
 export const FIX_STATUS_LABEL: Record<FixStatus, string> = {
   fixing: 'Fixing',
@@ -77,4 +77,66 @@ export function newUndoOffer(
     }
   }
   return null;
+}
+
+export interface FixActionState {
+  /** Fix / Dry run enabled. */
+  canFix: boolean;
+  /** Undo enabled in the menu. */
+  canUndo: boolean;
+  /** Why Fix is not offered (assisted / manual), or null. */
+  nextStep: string | null;
+}
+
+const NEXT_STEP: Record<'assisted' | 'manual', string> = {
+  assisted:
+    'FixItBro does not guess code here. Copy for AI, let your AI tool write the edit, and it submits it through apply_fix (validated, backed up, verified).',
+  manual: 'This needs a person: follow "What to do" above.',
+};
+
+/** What the detail panel offers for one issue, given its newest fix and whether a fix is running. */
+export function fixActionState(
+  issue: Pick<Issue, 'fix_kind' | 'status'>,
+  fix: Fix | null,
+  busy: boolean,
+): FixActionState {
+  const ignored = issue.status === 'ignored';
+  const running = fix !== null && fix.step !== null;
+  return {
+    canFix: issue.fix_kind === 'autofix' && !ignored && !busy && !running,
+    canUndo: fix !== null && UNDOABLE.has(fix.status) && !busy,
+    nextStep: issue.fix_kind === 'autofix' || ignored ? null : NEXT_STEP[issue.fix_kind],
+  };
+}
+
+export interface FixRunGroup {
+  run: FixRun;
+  fixes: Fix[];
+  /** Undo run offered: the run finished and at least one fix is still applied. */
+  canUndo: boolean;
+}
+
+/** History: fixes grouped under their fix_all run, single fixes apart. Both keep newest first. */
+export function groupFixHistory(
+  runs: readonly FixRun[],
+  fixes: readonly Fix[],
+): { runs: FixRunGroup[]; single: Fix[] } {
+  return {
+    runs: runs.map((run) => {
+      const members = fixes.filter((f) => f.run_id === run.id);
+      return {
+        run,
+        fixes: members,
+        canUndo: run.status === 'done' && members.some((f) => UNDOABLE.has(f.status)),
+      };
+    }),
+    single: fixes.filter((f) => f.run_id === null),
+  };
+}
+
+export type FixTone = 'bad' | 'good' | 'neutral';
+
+export function fixTone(fix: Fix): FixTone {
+  if (fix.status === 'failed' || fix.status === 'rolled_back') return 'bad';
+  return UNDOABLE.has(fix.status) ? 'good' : 'neutral';
 }

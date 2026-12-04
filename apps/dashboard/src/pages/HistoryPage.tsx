@@ -3,6 +3,7 @@ import { FixHistory } from '../components/fix/FixHistory';
 import { StateBox } from '../components/States';
 import { useLoadedDashboard } from '../hooks/useDashboard';
 import { fixErrorText, useUndo } from '../hooks/useFixes';
+import { groupFixHistory } from '../lib/fixes';
 import { timeAgo } from '../lib/format';
 
 const RUN_LABEL: Record<RunStatus, string> = {
@@ -21,8 +22,7 @@ export function HistoryPage() {
       <h1 className="text-xl font-semibold">History</h1>
       <h2 className="text-sm font-semibold text-muted">Fixes</h2>
       <FixHistory
-        runs={fixRuns}
-        fixes={fixes}
+        {...groupFixHistory(fixRuns, fixes)}
         titleOf={titleOf}
         busy={fixing}
         pendingId={undo.isPending ? undo.variables : null}

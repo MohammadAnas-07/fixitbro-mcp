@@ -1,9 +1,10 @@
 import type { Fix, FixRun } from '@fixitbro/shared/wire';
-import { FIX_STATUS_LABEL, runLine, UNDOABLE } from '../../lib/fixes';
+import { FIX_STATUS_LABEL, fixTone, runLine, UNDOABLE, type FixRunGroup } from '../../lib/fixes';
 import { timeAgo } from '../../lib/format';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { StateBox } from '../States';
+import { TONE_CLASS } from './FixActions';
 
 const RUN_STATUS: Record<FixRun['status'], string> = {
   running: 'Running',
@@ -24,19 +25,12 @@ function FixRow({
   pending: boolean;
   onUndo: () => void;
 }) {
-  const failed = fix.status === 'failed' || fix.status === 'rolled_back';
   return (
     <li
       className="flex min-h-11 flex-wrap items-center gap-3 px-3 py-2 text-sm"
       data-testid="history-fix"
     >
-      <span
-        className={
-          failed ? 'text-sev-critical' : UNDOABLE.has(fix.status) ? 'text-ok' : 'text-muted'
-        }
-      >
-        {FIX_STATUS_LABEL[fix.status]}
-      </span>
+      <span className={TONE_CLASS[fixTone(fix)]}>{FIX_STATUS_LABEL[fix.status]}</span>
       <span className="min-w-0 flex-1 break-words">
         {title}
         <span className="block font-mono text-xs text-muted">
@@ -58,27 +52,26 @@ function FixRow({
 /** Fix runs (fix_all) and single fixes, newest first, each with Undo while it can be undone. */
 export function FixHistory({
   runs,
-  fixes,
+  single,
   titleOf,
   busy,
   pendingId,
   onUndo,
 }: {
-  runs: readonly FixRun[];
-  fixes: readonly Fix[];
+  runs: readonly FixRunGroup[];
+  single: readonly Fix[];
   titleOf: (issueId: string) => string;
   busy: boolean;
   pendingId: string | null;
   onUndo: (id: string) => void;
 }) {
-  if (fixes.length === 0) {
+  if (runs.length === 0 && single.length === 0) {
     return (
       <StateBox icon="check" title="No fixes yet">
         Fixes and Fix all runs appear here, with Undo.
       </StateBox>
     );
   }
-  const single = fixes.filter((f) => f.run_id === null);
   const row = (fix: Fix) => (
     <FixRow
       key={fix.id}
@@ -93,9 +86,7 @@ export function FixHistory({
   );
   return (
     <div className="flex flex-col gap-3">
-      {runs.map((run) => {
-        const members = fixes.filter((f) => f.run_id === run.id);
-        const undoable = members.some((f) => UNDOABLE.has(f.status));
+      {runs.map(({ run, fixes: members, canUndo }) => {
         return (
           <section
             key={run.id}
@@ -107,7 +98,7 @@ export function FixHistory({
               <span className="text-muted">{RUN_STATUS[run.status]}</span>
               <span className="text-muted">{runLine(run)}</span>
               <span className="text-muted">{timeAgo(run.started_at)}</span>
-              {undoable && run.status === 'done' && (
+              {canUndo && (
                 <Button
                   className="ml-auto"
                   onClick={() => {

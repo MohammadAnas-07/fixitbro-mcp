@@ -1,6 +1,16 @@
 import type { Fix, FixRun } from '@fixitbro/shared/wire';
 import { describe, expect, it } from 'vitest';
-import { activeRun, announceFix, fixLine, latestFix, newUndoOffer, runLine } from './fixes';
+import {
+  activeRun,
+  announceFix,
+  fixActionState,
+  fixLine,
+  fixTone,
+  groupFixHistory,
+  latestFix,
+  newUndoOffer,
+  runLine,
+} from './fixes';
 
 const now = new Date().toISOString();
 const fix = (over: Partial<Fix> = {}): Fix => ({
@@ -69,5 +79,37 @@ describe('fix selectors', () => {
     expect(
       newUndoOffer({ fixes: [member], fix_runs: [r] }, { fixes: [member], fix_runs: [ended] }),
     ).toEqual({ id: r.id, label: 'Fix all changed 1 issues.' });
+  });
+});
+
+describe('fixActionState / groupFixHistory', () => {
+  it('offers Fix only for open autofix issues while nothing runs; explains the rest', () => {
+    const open = { fix_kind: 'autofix' as const, status: 'found' as const };
+    expect(fixActionState(open, null, false)).toEqual({
+      canFix: true,
+      canUndo: false,
+      nextStep: null,
+    });
+    expect(fixActionState(open, null, true).canFix).toBe(false);
+    expect(fixActionState(open, fix(), false).canFix).toBe(false); // its own fix is mid-flight
+    expect(fixActionState(open, fix({ status: 'verified', step: null }), false).canUndo).toBe(true);
+    expect(fixActionState({ fix_kind: 'assisted', status: 'found' }, null, false).nextStep).toMatch(
+      /apply_fix/,
+    );
+    expect(
+      fixActionState({ fix_kind: 'manual', status: 'ignored' }, null, false).nextStep,
+    ).toBeNull();
+  });
+
+  it('groups fixes under their run and offers Undo run only while something is applied', () => {
+    const r = run({ status: 'done' });
+    const applied = fix({ run_id: r.id, status: 'verified', step: null });
+    const single = fix({ status: 'failed', step: null });
+    const grouped = groupFixHistory([r], [applied, single]);
+    expect(grouped.runs).toEqual([{ run: r, fixes: [applied], canUndo: true }]);
+    expect(grouped.single).toEqual([single]);
+    expect(groupFixHistory([r], [{ ...applied, status: 'undone' }]).runs[0]?.canUndo).toBe(false);
+    expect(fixTone(single)).toBe('bad');
+    expect(fixTone(applied)).toBe('good');
   });
 });
