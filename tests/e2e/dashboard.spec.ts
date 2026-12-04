@@ -191,3 +191,18 @@ test('axe: no serious or critical violations on Overview, feed and detail, dark 
     expect(await axe(page, '[data-testid="detail"]')).toEqual([]);
   }
 });
+
+test('loads nothing from other origins: no fonts, CDNs, analytics or telemetry', async ({
+  page,
+}) => {
+  const origin = new URL(dashboardUrl()).origin;
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(r.url()));
+  await open(page);
+  for (const name of ['All issues', 'Security', 'History', 'Settings', 'Overview']) {
+    await page.getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
+    await expect(page.getByTestId('connection')).toHaveText('Live');
+  }
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.filter((u) => !u.startsWith(`${origin}/`) && !u.startsWith('data:'))).toEqual([]);
+});
