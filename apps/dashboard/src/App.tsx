@@ -3,6 +3,9 @@ import { Announcer } from './components/Announcer';
 import { Banners } from './components/Banners';
 import { CommandPalette, type Command } from './components/CommandPalette';
 import { HelpDialog } from './components/HelpDialog';
+import { FixAllDialog } from './components/fix/FixAllDialog';
+import { FixRunProgress } from './components/fix/FixRunProgress';
+import { UndoToast } from './components/fix/UndoToast';
 import { ProgressBar } from './components/ProgressBar';
 import { NAV, Sidebar } from './components/Sidebar';
 import { ErrorState, FullScreenLoader, SkeletonRows, StateBox } from './components/States';
@@ -10,6 +13,13 @@ import { TopBar } from './components/TopBar';
 import { useUi } from './hooks/context';
 import { scanErrorText, useScan } from './hooks/useActions';
 import { useDashboard } from './hooks/useDashboard';
+import {
+  fixErrorText,
+  useFixAll,
+  useFixAnnouncement,
+  useUndo,
+  useUndoToast,
+} from './hooks/useFixes';
 import { useLiveEvents } from './hooks/useLiveEvents';
 import { navigate, useRoute } from './hooks/useRoute';
 import { useShortcuts } from './hooks/useShortcuts';
@@ -17,6 +27,7 @@ import { setTheme } from './hooks/useTheme';
 import { useDelayedFlag } from './hooks/timing';
 import { ApiError } from './lib/api';
 import { SECTION_TYPES, SEVERITIES, type Section } from './lib/filters';
+import { activeRun } from './lib/fixes';
 import { SEVERITY_LABEL } from './lib/format';
 import type { LiveState } from './state/live';
 import { nextIndex } from './state/ui';
@@ -97,6 +108,11 @@ function Shell({ state }: { state: LiveState }) {
   const connection = useLiveEvents(startId.current, attempt);
   const scan = useScan();
   const scanDisabled = state.scanning || scan.pending || scan.wait > 0;
+  const fixAll = useFixAll();
+  const undo = useUndo();
+  const toast = useUndoToast(state);
+  const fixText = useFixAnnouncement(state);
+  const fixAllDisabled = state.fixing || state.scanning;
   const closeDialog = () => {
     dispatch({ type: 'dialog', dialog: null });
   };
@@ -142,6 +158,7 @@ function Shell({ state }: { state: LiveState }) {
 
   const commands: Command[] = [
     { id: 'scan', label: 'Re-scan', run: scan.start, disabled: scanDisabled },
+    { id: 'fix-all', label: 'Fix all', run: fixAll.open, disabled: fixAllDisabled },
     ...NAV.map((n) => ({
       id: `go${n.path}`,
       label: `Go to ${n.label}`,
@@ -193,11 +210,13 @@ function Shell({ state }: { state: LiveState }) {
           state={state}
           connection={connection}
           scan={scan}
+          fixAll={{ open: fixAll.open, loading: fixAll.loading, disabled: fixAllDisabled }}
           onPalette={() => {
             dispatch({ type: 'dialog', dialog: 'palette' });
           }}
         />
         <ProgressBar progress={state.live.progress} />
+        <FixRunProgress run={activeRun(state)} />
         <Banners
           state={state}
           connection={connection}
@@ -207,6 +226,11 @@ function Shell({ state }: { state: LiveState }) {
             setAttempt((a) => a + 1);
           }}
         />
+        {fixAll.error !== null && fixAll.preview === null && (
+          <p role="alert" className="border-b border-line bg-warn-bg px-4 py-2 text-sm">
+            {fixErrorText(fixAll.error)}
+          </p>
+        )}
         {scan.error !== null && (
           <p role="alert" className="border-b border-line bg-warn-bg px-4 py-2 text-sm">
             {scanErrorText(scan.error)}
@@ -216,7 +240,28 @@ function Shell({ state }: { state: LiveState }) {
           <Suspense fallback={<SkeletonRows label="Loading page" />}>{page}</Suspense>
         </main>
       </div>
-      <Announcer state={state} />
+      <Announcer state={state} fixText={fixText} />
+      {fixAll.preview !== null && (
+        <FixAllDialog
+          preview={fixAll.preview}
+          starting={fixAll.starting}
+          error={fixAll.error === null ? null : fixErrorText(fixAll.error)}
+          onConfirm={fixAll.confirm}
+          onClose={fixAll.close}
+        />
+      )}
+      {toast.offer !== null && (
+        <UndoToast
+          offer={toast.offer}
+          pending={undo.isPending}
+          error={undo.error === null ? null : fixErrorText(undo.error)}
+          onUndo={() => {
+            const id = toast.offer?.id;
+            if (id !== undefined) undo.mutate(id, { onSuccess: toast.dismiss });
+          }}
+          onDismiss={toast.dismiss}
+        />
+      )}
       {ui.dialog === 'palette' && <CommandPalette commands={commands} onClose={closeDialog} />}
       {ui.dialog === 'help' && <HelpDialog onClose={closeDialog} />}
     </div>

@@ -12,6 +12,8 @@ import {
   DashboardStateSchema,
   EventSchema,
   countIssues,
+  type FixAllPreview,
+  type FixPlanView,
   redactValue,
   type DashboardState,
   type FixItBroEvent,
@@ -358,7 +360,7 @@ async function fixCallAsync<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-function planJson(plan: Plan) {
+function planJson(plan: Plan): FixPlanView {
   return {
     planId: plan.planId,
     issueId: plan.issueId,
@@ -371,7 +373,7 @@ function planJson(plan: Plan) {
   };
 }
 
-function fixAllJson(report: FixAllReport) {
+function fixAllJson(report: FixAllReport): FixAllPreview {
   const skipped = (list: FixAllReport['manual']) =>
     list.map((s) => ({ issueId: s.issue.id, title: s.issue.title, reason: s.reason }));
   return {

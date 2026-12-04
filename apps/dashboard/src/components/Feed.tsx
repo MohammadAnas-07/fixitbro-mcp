@@ -1,4 +1,5 @@
-import type { Issue } from '@fixitbro/shared/wire';
+import type { Fix, Issue } from '@fixitbro/shared/wire';
+import { fixLine } from '../lib/fixes';
 import { groupBySeverity } from '../lib/filters';
 import { SEVERITY_LABEL, TYPE_LABEL, where } from '../lib/format';
 import { SeverityBadge, StatusBadge } from './Badges';
@@ -11,11 +12,14 @@ export function Feed({
   issues,
   selectedId,
   fresh,
+  fixes,
   onOpen,
 }: {
   issues: readonly Issue[];
   selectedId: string | null;
   fresh: readonly string[];
+  /** Newest fix per issue id; its step shows on the row while it runs. */
+  fixes: ReadonlyMap<string, Fix>;
   onOpen: (id: string) => void;
 }) {
   return (
@@ -31,6 +35,7 @@ export function Feed({
           <ul className="flex flex-col gap-1.5">
             {group.issues.map((issue) => {
               const freshAt = fresh.indexOf(issue.id);
+              const fix = fixes.get(issue.id);
               return (
                 <li
                   key={issue.id}
@@ -63,6 +68,15 @@ export function Feed({
                     <span className="font-mono text-xs text-muted">
                       {where(issue.file, issue.line)}
                     </span>
+                    {fix?.step != null && (
+                      <span
+                        key={fix.step}
+                        className="anim-slide text-xs text-muted"
+                        data-testid="row-fix-step"
+                      >
+                        {fixLine(fix)}
+                      </span>
+                    )}
                   </button>
                 </li>
               );

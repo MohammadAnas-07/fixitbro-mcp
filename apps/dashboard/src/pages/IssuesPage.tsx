@@ -7,6 +7,7 @@ import { StateBox } from '../components/States';
 import { useUi } from '../hooks/context';
 import { useLoadedDashboard } from '../hooks/useDashboard';
 import { applyFilters, hasFilters, type Section } from '../lib/filters';
+import { latestFixes } from '../lib/fixes';
 import { timeAgo } from '../lib/format';
 
 export function IssuesPage({
@@ -89,6 +90,7 @@ export function IssuesPage({
         issues={visible}
         selectedId={ui.selectedId}
         fresh={state.live.fresh}
+        fixes={latestFixes(state)}
         onOpen={(id) => {
           dispatch({ type: 'select', id });
         }}

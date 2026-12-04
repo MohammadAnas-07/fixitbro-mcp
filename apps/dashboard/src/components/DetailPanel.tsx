@@ -1,6 +1,9 @@
 import type { Issue } from '@fixitbro/shared/wire';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useIgnore } from '../hooks/useActions';
+import { useLoadedDashboard } from '../hooks/useDashboard';
+import { latestFix } from '../lib/fixes';
+import { FixActions } from './fix/FixActions';
 import { TYPE_LABEL, where } from '../lib/format';
 import { copyForAi } from '../lib/report';
 import { SeverityBadge, StatusBadge } from './Badges';
@@ -42,10 +45,11 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-/** Right panel (full screen on mobile). Fix and Dry run stay disabled until fixes ship. */
+/** Right panel (full screen on mobile). */
 export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const ignore = useIgnore();
+  const state = useLoadedDashboard();
   const { copied, copy } = useCopy();
   const ignored = issue.status === 'ignored';
   useEffect(() => {
@@ -130,31 +134,34 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
       </Card>
 
       <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-3">
-        <Button variant="primary" disabled aria-describedby="fix-soon">
-          Fix this issue
-        </Button>
-        <Button disabled aria-describedby="fix-soon">
-          Dry run
-        </Button>
-        <Button
-          loading={ignore.isPending}
-          onClick={() => {
-            ignore.mutate({ id: issue.id, ignored: !ignored });
-          }}
-        >
-          {ignored ? 'Stop ignoring' : 'Ignore issue'}
-        </Button>
-        <Button
-          onClick={() => {
-            copy('prompt', copyForAi(issue));
-          }}
-        >
-          <Icon name="copy" />
-          Copy for AI
-        </Button>
-        <p id="fix-soon" className="w-full text-xs text-muted">
-          Coming soon: Fix and Dry run arrive in the next version.
-        </p>
+        <FixActions
+          key={issue.id}
+          issue={issue}
+          fix={latestFix(state, issue.id)}
+          busy={state.fixing}
+          menu={[
+            {
+              id: 'copy',
+              label: (
+                <>
+                  <Icon name="copy" />
+                  Copy for AI
+                </>
+              ),
+              onSelect: () => {
+                copy('prompt', copyForAi(issue));
+              },
+            },
+            {
+              id: 'ignore',
+              label: ignored ? 'Stop ignoring' : 'Ignore issue',
+              disabled: ignore.isPending,
+              onSelect: () => {
+                ignore.mutate({ id: issue.id, ignored: !ignored });
+              },
+            },
+          ]}
+        />
         {ignore.isError && (
           <p role="alert" className="w-full text-xs text-sev-critical">
             Could not update the issue. Try again.
