@@ -58,6 +58,28 @@ describe('redact', () => {
     expect(redact('PORT=4310 LOG_LEVEL=info')).toBe('PORT=4310 LOG_LEVEL=info');
   });
 
+  it('masks URL credentials of any length (a long lowercase passphrase too)', () => {
+    const pass = 'correct-horse-battery-staple-'.repeat(12); // 348 chars, no token shape.
+    const user = 'u'.repeat(300);
+    for (const url of [`https://me:${pass}@localhost/`, `https://${user}:${pass}@localhost/`]) {
+      const out = redact(url);
+      expect(out).not.toContain(pass.slice(10, 60));
+      expect(out).toMatch(/@localhost\/$/);
+    }
+  });
+
+  it('masks the value of an overlong sensitive name (over 100 chars)', () => {
+    const name = `${'x'.repeat(120)}_password`;
+    for (const line of [
+      `${name}=hunter2`,
+      `"${name}": "hunter2"`,
+      `${'y'.repeat(150)}${name}: hunter2`,
+    ]) {
+      expect(redact(line)).not.toContain('hunter2');
+    }
+    expect(redact(`${'x'.repeat(150)}=visible`)).toContain('visible'); // Not a sensitive name.
+  });
+
   it('is stable when run twice', () => {
     const once = redact(cases.map(([, input]) => input).join('\n'));
     expect(redact(once)).toBe(once);

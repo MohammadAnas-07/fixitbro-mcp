@@ -139,9 +139,9 @@ const DomSchema = z.object({
   indexedDb: z.array(z.string()),
   globals: z.array(z.tuple([z.string(), z.string()])),
 });
-export type PageDom = z.infer<typeof DomSchema>;
+type PageDom = z.infer<typeof DomSchema>;
 
-export interface PageCookie {
+interface PageCookie {
   name: string;
   value: string;
 }
@@ -154,6 +154,16 @@ export interface PageSnapshot {
   cookies: PageCookie[];
   /** The main document response, if recorded. */
   document: RecordedResponse | null;
+}
+
+/**
+ * True when the page is served by Vite's dev server (it loaded /@vite/client). A dev server always
+ * serves source maps and project files, so findings about those say nothing about production.
+ */
+export function isViteDevServer(snap: PageSnapshot): boolean {
+  return snap.responses.some(
+    (r) => URL.canParse(r.url) && new URL(r.url).pathname === '/@vite/client',
+  );
 }
 
 /** Reads DOM, storage and globals in one evaluate call, plus everything the recorder saw. */

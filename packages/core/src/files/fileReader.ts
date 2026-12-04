@@ -1,8 +1,15 @@
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { redact } from '@fixitbro/shared';
 import { FixItBroError } from '../errors.js';
-import { isInsideRoot, looksAbsolute, toProjectPath } from './paths.js';
+import {
+  isInsideRoot,
+  normalizeProjectPath,
+  pathSegments,
+  realPath,
+  toProjectPath,
+  unsafePathReason,
+} from './paths.js';
 
 export const MAX_FILE_BYTES = 200 * 1024;
 const BLOCKED_DIRS = new Set(['.git', 'node_modules', '.fixitbro']);
@@ -25,22 +32,23 @@ export interface FileWindow {
 
 /** Blocks secrets, VCS data, dependencies and FixItBro's own store. */
 export function isBlockedPath(projectPath: string): boolean {
-  const parts = projectPath.split('/');
+  const parts = pathSegments(projectPath);
   return parts.some((p) => BLOCKED_DIRS.has(p)) || BLOCKED_NAME.test(basename(projectPath));
 }
 
 /** Resolves a root-relative path to a real file inside root, or throws a FixItBroError. */
 export function resolveProjectFile(root: string, path: string): string {
-  if (path.includes('\0') || path.trim() === '') throw new FixItBroError('Path is invalid.');
-  if (looksAbsolute(path)) throw new FixItBroError('File is outside PROJECT_ROOT.');
-  const abs = resolve(root, path);
+  const unsafe = unsafePathReason(path);
+  if (unsafe !== null) throw new FixItBroError(unsafe);
+  const abs = resolve(root, normalizeProjectPath(path));
   if (!isInsideRoot(root, abs)) throw new FixItBroError('File is outside PROJECT_ROOT.');
   if (isBlockedPath(toProjectPath(root, abs)))
     throw new FixItBroError('File is blocked for reading.');
   if (!existsSync(abs)) throw new FixItBroError('File not found.');
-  const real = realpathSync(abs);
-  if (!isInsideRoot(root, real)) throw new FixItBroError('File is outside PROJECT_ROOT.');
-  if (isBlockedPath(toProjectPath(root, real)))
+  const realRoot = realPath(root);
+  const real = realPath(abs);
+  if (!isInsideRoot(realRoot, real)) throw new FixItBroError('File is outside PROJECT_ROOT.');
+  if (isBlockedPath(toProjectPath(realRoot, real)))
     throw new FixItBroError('File is blocked for reading.');
   const stat = statSync(real);
   if (!stat.isFile()) throw new FixItBroError('File not found.');

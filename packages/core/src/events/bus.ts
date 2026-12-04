@@ -18,6 +18,13 @@ export class EventBus {
     return () => set.delete(wrapped);
   }
 
+  /** Registered handlers across all event types (should stay flat over time). */
+  get listenerCount(): number {
+    let n = 0;
+    for (const set of this.handlers.values()) n += set.size;
+    return n;
+  }
+
   emit(event: FixItBroEvent): void {
     for (const handler of this.handlers.get(event.type) ?? []) {
       try {

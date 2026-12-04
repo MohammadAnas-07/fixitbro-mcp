@@ -14,6 +14,7 @@ import {
   countIssues,
   type FixAllPreview,
   type FixPlanView,
+  redact,
   redactValue,
   type DashboardState,
   type FixItBroEvent,
@@ -272,7 +273,7 @@ export class DashboardServer {
     const id = parseId(rawId);
     const { session } = this.opts;
     const plan = fixCall(() => session.fixes.getPlan(body.planId, id));
-    this.background(() => session.fixes.apply(plan));
+    this.background(() => session.fixes.apply(plan), id);
     sendJson(res, 202, { accepted: true });
   }
 
@@ -284,7 +285,7 @@ export class DashboardServer {
       sendJson(res, 200, redactValue(fixAllJson(await session.fixes.fixAll({ apply: false }))));
       return;
     }
-    this.background(() => session.fixes.fixAll({ apply: true }));
+    this.background(() => session.fixes.fixAll({ apply: true }), null);
     sendJson(res, 202, { accepted: true });
   }
 
@@ -305,13 +306,24 @@ export class DashboardServer {
     sendJson(res, 200, { undone: result.undone.map((f) => f.id) });
   }
 
-  /** Starts a fix operation without waiting; a busy engine answers 409 right away. */
-  private background(fn: () => Promise<unknown>): void {
-    const { fixes } = this.opts.session;
+  /**
+   * Starts a fix operation without waiting; a busy engine answers 409 right away. The 202 has gone
+   * out already, so a rejection is reported to the UI as a fix.failed event.
+   */
+  private background(fn: () => Promise<unknown>, issueId: string | null): void {
+    const { fixes, bus } = this.opts.session;
     if (fixes.fixing) throw new HttpError(409, new FixBusyError().message);
     // exclusive() marks the engine busy synchronously, before its first await.
     fixes.exclusive(fn).catch((error: unknown) => {
       this.opts.logger.warn('dashboard fix failed', { error });
+      const reason =
+        error instanceof FixItBroError ? error.message : 'Unexpected error; see the FixItBro log.';
+      bus.emit({
+        type: 'fix.failed',
+        issue_id: issueId,
+        reason: redact(reason).slice(0, 500),
+        at: new Date().toISOString(),
+      });
     });
   }
 

@@ -40,6 +40,8 @@ Small apps that start on a random localhost port, each with planted bugs and a k
 
 Fake secrets only. Provider-format values are derived at runtime from a hash seed, never committed as literals.
 
+`vite-app` is a real Vite + React dev server (workspace package, so its deps install with `pnpm install`). Tests copy it to the gitignored `.tmp/` and link its `node_modules`. Planted: console TypeError (`greet(undefined)`), `/api/profile` 500, `<img>` without alt (in JSX), no meta description, and a fake key in a `VITE_` variable written to `.env.local` at test time. `packages/mcp-server/src/viteApp.integration.test.ts` asserts all five are found, that Vite-by-design output (source maps, `/package.json`, dev banners, SVG size) is not reported, and what `fix_all` fixes and leaves.
+
 ## 4. Integration flow per fixture
 
 1. Start fixture, point FixItBro at it.
@@ -62,6 +64,11 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 - **Probes:** exposure probes only GET the fixed path list on the target origin, never follow redirects; non-local targets are refused.
 - **Opt-in audit:** the audit runner is never called without `ALLOW_NETWORK_AUDIT=true` and `confirm: true`.
 - **Protected paths:** writes to `.git/`, `node_modules/`, `.fixitbro/` -> rejected.
+- **Windows paths:** junctions, 8.3 short names, ADS (`::$DATA`), trailing dots/spaces, device names, case variants -> rejected (`packages/core/src/files/windowsPaths.test.ts`).
+- **Prompt injection:** planted page, URL and log text is always wrapped untrusted, and an injected "edit .env" is refused (`injection.integration.test.ts`).
+- **ReDoS:** every regex audited (`scripts/regex-audit.mjs`, `redos.test.ts`); pathological redactor inputs < 100 ms.
+- **Network:** spies on Node sockets, spawned programs and scan-browser requests show loopback only (`network.integration.test.ts`); e2e checks the dashboard loads nothing from other origins.
+- **Resilience:** target down -> breaker, hung page -> step timeout, browser crash -> one restart, shutdown kills the dev command tree, 50 scans keep memory flat.
 
 ### 5.1 Fix safety tests
 
@@ -88,4 +95,4 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 - `pnpm test:e2e` needs `pnpm build` first. It starts FixItBro on a copy of broken-app (`tests/e2e/global-setup.ts`), collects console errors and a fix suggestion like an AI client would, then drives the dashboard. axe runs on Overview, feed and detail panel in dark and light (after enter animations finish); serious/critical must be zero.
 - Screenshots: `SCREENSHOTS=1 pnpm test:e2e -g screens` rewrites `docs/screens/*.png`.
 - Lighthouse (manual, chunk 4), live dashboard on broken-app data: desktop performance, accessibility, best practices, SEO all 100; mobile performance 89 (simulated slow 4G), the rest 100. Measured through a local proxy that drops only COOP (Lighthouse cannot trace the COOP process swap) and blocks the never-ending SSE stream (it stalls Lighthouse's network-idle wait).
-- CI runs all of them on every PR. Coverage report goes to `coverage/` and is summarized in `COVERAGE.md` (chunk 6).
+- CI runs all of them on every PR, plus `pnpm knip`, `pnpm audit:prod`, `pnpm scan:secrets:history` and Semgrep (`--metrics=off`). `COVERAGE.md` maps the master checklist to tests.

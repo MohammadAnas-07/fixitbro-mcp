@@ -36,6 +36,11 @@ export const assetsScanner: Scanner = {
   },
 };
 
+function isSvg(src: string, res: PageSnapshot['responses'][number] | undefined): boolean {
+  const type = res?.headers['content-type'] ?? '';
+  return type.startsWith('image/svg') || /\.svg(?:[?#]|$)/i.test(src);
+}
+
 function imageChecks(
   img: PageImage,
   res: PageSnapshot['responses'][number] | undefined,
@@ -96,7 +101,8 @@ function imageChecks(
   }
   const bytes = res?.size ?? null;
   const shown = Math.max(1, img.displayWidth) * Math.max(1, img.displayHeight);
-  const ratio = (img.naturalWidth * img.naturalHeight) / shown;
+  // An SVG scales without loss: its natural size says nothing about wasted bytes.
+  const ratio = isSvg(img.src, res) ? 0 : (img.naturalWidth * img.naturalHeight) / shown;
   if ((bytes !== null && bytes > HUGE_BYTES) || (img.displayWidth > 0 && ratio > OVERSIZE_RATIO)) {
     out.push(
       asset({

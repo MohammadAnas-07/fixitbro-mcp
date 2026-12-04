@@ -13,6 +13,12 @@ interface Entry {
  * that reconnects with Last-Event-ID gets what it missed; if that id is unknown, it gets
  * a `reset` event and refetches /api/state.
  */
+/**
+ * Bytes a client may have queued and unsent. A tab that stopped reading (asleep, frozen) is
+ * dropped; it reconnects with Last-Event-ID and gets a replay or a reset.
+ */
+export const MAX_QUEUED_BYTES = 1024 * 1024;
+
 export class EventStream {
   private readonly buffer: Entry[] = [];
   private readonly clients = new Set<ServerResponse>();
@@ -24,13 +30,17 @@ export class EventStream {
     heartbeatMs: number,
   ) {
     this.timer = setInterval(() => {
-      for (const res of this.clients) res.write(': ping\n\n');
+      for (const res of this.clients) this.send(res, ': ping\n\n');
     }, heartbeatMs);
     this.timer.unref();
   }
 
   get lastId(): number {
     return this.nextId - 1;
+  }
+
+  get clientCount(): number {
+    return this.clients.size;
   }
 
   get full(): boolean {
@@ -44,7 +54,7 @@ export class EventStream {
     const entry = { id: this.nextId++, data: JSON.stringify(parsed.data) };
     this.buffer.push(entry);
     if (this.buffer.length > BUFFER_SIZE) this.buffer.shift();
-    for (const res of this.clients) res.write(frame(entry));
+    for (const res of this.clients) this.send(res, frame(entry));
     return true;
   }
 
@@ -65,6 +75,16 @@ export class EventStream {
     clearInterval(this.timer);
     for (const res of this.clients) res.end();
     this.clients.clear();
+  }
+
+  /** Writes, or drops a client whose unsent queue is over MAX_QUEUED_BYTES (backpressure). */
+  private send(res: ServerResponse, text: string): void {
+    if (res.writableLength > MAX_QUEUED_BYTES) {
+      this.clients.delete(res);
+      res.destroy();
+      return;
+    }
+    res.write(text);
   }
 
   private replay(res: ServerResponse, lastEventId: string | undefined): void {

@@ -80,7 +80,7 @@ describe('ServerLogs with DEV_COMMAND', () => {
       if (texts.some((t) => t.includes('dev command exited'))) return texts;
       await new Promise((r) => setTimeout(r, 50));
     }
-    logs.stop();
+    await logs.stop();
     throw new Error('dev command did not exit');
   }
 
@@ -95,4 +95,39 @@ describe('ServerLogs with DEV_COMMAND', () => {
     const texts = await runToExit(['node', '-e', 'console.log(process.argv[1])', '%PATH% $HOME']);
     expect(texts).toContain('%PATH% $HOME');
   });
+});
+
+describe.skipIf(process.platform === 'win32')('ServerLogs.stop on POSIX', () => {
+  const quiet = createLogger({ level: 'error', write: () => undefined });
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  it('kills a child that ignores SIGTERM even when the wrapper exits on SIGTERM', async () => {
+    // The wrapper prints its child's pid, exits on TERM; the child ignores TERM.
+    const script =
+      'sh -c \'trap "" TERM; while :; do sleep 1; done\' & echo "child $!"; trap "exit 0" TERM; wait';
+    const logs = new ServerLogs(
+      { devCommand: ['sh', '-c', script], logFile: null, cwd: process.cwd() },
+      quiet,
+    );
+    logs.start();
+    let pid = 0;
+    for (let i = 0; i < 100 && pid === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 50));
+      const line = logs.all().find((l) => l.text.startsWith('child '));
+      pid = Number(line?.text.slice(6) ?? 0);
+    }
+    expect(pid).toBeGreaterThan(0);
+    await logs.stop(500);
+    for (let i = 0; i < 20 && alive(pid); i += 1) await new Promise((r) => setTimeout(r, 50));
+    const survived = alive(pid);
+    if (survived) process.kill(pid, 'SIGKILL');
+    expect(survived).toBe(false);
+  }, 15_000);
 });

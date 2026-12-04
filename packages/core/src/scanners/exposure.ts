@@ -1,6 +1,12 @@
 import type { IssueDraft } from '../issues/build.js';
 import { finding, shortUrl, type FindingInput, type ScanContext, type Scanner } from './context.js';
 import type { FetchResult } from './fetcher.js';
+import { isViteDevServer } from './snapshot.js';
+
+/** Checks a dev server always fails by design; run against a production build instead. */
+const DEV_SERVER_ONLY = new Set(['/package.json']);
+const DEV_NOTE =
+  'exposure: Vite dev server detected. It always serves source maps and project files such as package.json, so those checks are skipped; run a scan against a production build (vite build && vite preview) to check them.';
 
 /** The only paths probed (plus `<loaded same-origin script>.map`). GET only, no fuzzing. */
 export const PROBE_PATHS = [
@@ -21,8 +27,9 @@ export const PROBE_PATHS = [
 
 const MAX_MAPS = 20;
 const NOT_FOUND_PROBE = '/__fixitbro_probe_404';
+// Bounded, line-local quantifiers: unbounded `[^\n]*...[^\n)]*:\d+` backtracks quadratically.
 const STACK_TRACE =
-  /\n\s+at [^\n]*\(?(?:file:\/\/|\/|[A-Za-z]:\\)[^\n)]*:\d+:\d+\)?|Traceback \(most recent call last\)|\bat [\w$.<>]+ \((?:\/|[A-Za-z]:\\)[^)]+:\d+:\d+\)/;
+  /\n[ \t]+at [^\n(]{0,200}\(?(?:file:\/\/|\/|[A-Za-z]:\\)[^\n()]{0,300}:\d+:\d+\)?|Traceback \(most recent call last\)|\bat [\w$.<>]{1,200} \((?:\/|[A-Za-z]:\\)[^\n()]{1,300}:\d+:\d+\)/;
 const DIR_LISTING = /<title>\s*(?:Index of|Directory listing|Listing of)\b|<h1>\s*Index of \//i;
 
 type Check = (
@@ -42,7 +49,7 @@ const isFallback = (res: FetchResult, p: Probe) => p.fallback !== null && res.bo
 const envCheck: Check = (res, p) =>
   ok(res) &&
   !isFallback(res, p) &&
-  /^\s*[A-Z_][A-Z0-9_]*\s*=/m.test(res.body) &&
+  /^[ \t]*[A-Z_][A-Z0-9_]*[ \t]*=/m.test(res.body) &&
   !/<html/i.test(res.body)
     ? {
         severity: 'critical',
@@ -126,18 +133,20 @@ export const exposureScanner: Scanner = {
     const results = await Promise.all(
       PROBE_PATHS.map(async (path) => ({ path, res: await ctx.fetch.get(path) })),
     );
+    const dev = isViteDevServer(await ctx.page());
+    if (dev) ctx.notes.push(DEV_NOTE);
     const out: IssueDraft[] = [];
     for (const { path, res } of results) {
       if (res === null) continue;
       const probe = { path, fallback };
-      const hit = CHECKS[path]?.(res, probe) ?? null;
+      const hit = dev && DEV_SERVER_ONLY.has(path) ? null : (CHECKS[path]?.(res, probe) ?? null);
       if (hit !== null) out.push(make(path, res, hit));
       if (isListing(res)) out.push(make(`listing|${path}`, res, listingFinding(path)));
       if (res.status >= 400 && STACK_TRACE.test(res.body)) {
         out.push(make(`stack|${path}`, res, stackFinding(path, res.status)));
       }
     }
-    out.push(...(await sourceMaps(ctx)));
+    if (!dev) out.push(...(await sourceMaps(ctx)));
     return out;
   },
 };

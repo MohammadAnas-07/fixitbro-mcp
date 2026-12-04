@@ -10,6 +10,9 @@ coverage/
 .env.*
 !.env.example
 
+# temp copies of fixtures for tests (inside the repo so they can use its node_modules)
+.tmp/
+
 # local tool data and backups
 .fixitbro/
 backups/

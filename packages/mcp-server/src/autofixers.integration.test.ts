@@ -47,20 +47,26 @@ describe('autofixers on broken-app', () => {
     await h.close();
   });
 
-  const issue = (scanner: string, rule: string): Issue => {
+  // Pick by file too: broken-app has a debugger in app.js and in the built /assets/bundle.js, and
+  // their store order depends on which script response arrives first.
+  const issue = (scanner: string, rule: string, file?: string): Issue => {
     const found = h.app.session.store
       .listIssues()
-      .find((i) => i.details['scanner'] === scanner && i.details['rule'] === rule);
+      .find(
+        (i) =>
+          i.details['scanner'] === scanner &&
+          i.details['rule'] === rule &&
+          (file === undefined || i.file?.replace(/^\//, '') === file.replace(/^\//, '')),
+      );
     if (found === undefined) throw new Error(`no ${scanner}/${rule} issue`);
     return found;
   };
 
-  const apply = async (i: Issue) =>
-    (await h.call('apply_fix', { issueId: i.id, confirm: true })).json as {
-      status: string;
-      reason?: string;
-      files: string[];
-    };
+  const apply = async (i: Issue) => {
+    const res = await h.call('apply_fix', { issueId: i.id, confirm: true });
+    if (res.isError) throw new Error(`apply_fix failed: ${res.text}`);
+    return res.json as { status: string; reason?: string; files: string[] };
+  };
 
   it.each([
     ['seo', 'lang_missing', 'index.html'],
@@ -77,7 +83,7 @@ describe('autofixers on broken-app', () => {
   ])(
     '%s/%s: found -> applied -> re-check clears it',
     async (scanner, rule, path) => {
-      const target = issue(scanner, rule);
+      const target = issue(scanner, rule, scanner === 'prod_risk' ? path : undefined);
       expect(target.fix_kind).toBe('autofix');
       const fix = await apply(target);
       expect(fix, fix.reason).toMatchObject({ status: 'verified', files: [path] });
@@ -85,6 +91,11 @@ describe('autofixers on broken-app', () => {
     },
     60_000,
   );
+
+  it('a debugger in a built bundle is assisted, not autofix (no source file to edit)', () => {
+    const bundle = issue('prod_risk', 'debugger', '/assets/bundle.js');
+    expect(bundle.fix_kind).toBe('assisted');
+  });
 
   // These take effect only after a dev-server restart / build, and the fixture is plain node:http,
   // so the re-check cannot clear them: the fix is written and reported as "fixed", not verified.

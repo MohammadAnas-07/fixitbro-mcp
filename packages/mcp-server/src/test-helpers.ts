@@ -1,14 +1,15 @@
-import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { SessionOptions } from '@fixitbro/core';
 import { createLogger, loadConfig } from '@fixitbro/shared';
 import { createFixItBro, type FixItBro } from './server.js';
 
-export type FixtureName = 'broken-app' | 'clean-app';
+export type FixtureName = 'broken-app' | 'clean-app' | 'vite-app';
 
 const fixtureUrl = (name: FixtureName) =>
   new URL(`../../../tests/fixtures/${name}/`, import.meta.url);
@@ -24,14 +25,16 @@ export interface Harness {
   logLines: string[];
 }
 
-export interface ToolResult {
+interface ToolResult {
   isError: boolean;
   text: string;
-  /** Parsed JSON body, or null when the tool returned an error message. */
+  /** Parsed result (null for errors) with `{ untrusted, text }` wrappers replaced by their text. */
   json: unknown;
+  /** Parsed result as sent (untrusted fields still wrapped). */
+  wire: unknown;
 }
 
-export async function freePort(): Promise<number> {
+async function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const srv = createServer();
     srv.once('error', reject);
@@ -45,11 +48,30 @@ export async function freePort(): Promise<number> {
   });
 }
 
-/** Copies a fixture app to a temp dir and returns its real path. */
+/**
+ * Copies a fixture app to a temp dir and returns its real path. vite-app goes to the repo's
+ * gitignored `.tmp/` (so Vite finds the workspace) and links the fixture's installed node_modules.
+ */
 export function copyFixture(name: FixtureName = 'broken-app'): string {
-  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-fixture-')));
-  cpSync(fixtureUrl(name), dir, { recursive: true });
+  const src = fileURLToPath(fixtureUrl(name));
+  if (name !== 'vite-app') {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-fixture-')));
+    cpSync(src, dir, { recursive: true });
+    return dir;
+  }
+  const tmp = fileURLToPath(new URL('../../../.tmp/', import.meta.url));
+  mkdirSync(tmp, { recursive: true });
+  const dir = realpathSync(mkdtempSync(join(tmp, 'vite-app-')));
+  const skip = new Set(['node_modules', '.vite-cache']);
+  cpSync(src, dir, { recursive: true, filter: (from) => !skip.has(basename(from)) });
+  symlinkSync(join(src, 'node_modules'), join(dir, 'node_modules'), 'junction');
   return dir;
+}
+
+function devCommand(name: FixtureName, port: number, corsPort: number): string {
+  return name === 'vite-app'
+    ? `node node_modules/vite/bin/vite.js --port ${String(port)}`
+    : `node server.js ${String(port)} ${String(corsPort)}`;
 }
 
 /** Starts FixItBro (which spawns the fixture via DEV_COMMAND) and connects an MCP client in memory. */
@@ -64,7 +86,7 @@ export async function startHarness(
   const config = loadConfig({
     TARGET_URL: `http://127.0.0.1:${String(port)}/`,
     PROJECT_ROOT: root,
-    DEV_COMMAND: `node server.js ${String(port)} ${String(corsPort)}`,
+    DEV_COMMAND: devCommand(fixture, port, corsPort),
     LOG_LEVEL: 'error',
     HMR_SETTLE_MS: '0',
     ...env,
@@ -83,9 +105,12 @@ export async function startHarness(
   const call = async (name: string, args: Record<string, unknown> = {}): Promise<ToolResult> => {
     const result = await client.callTool({ name, arguments: args });
     const content = result.content as { type: string; text?: string }[];
-    const text = content.map((c) => c.text ?? '').join('');
+    const raw = content.map((c) => c.text ?? '').join('');
     const isError = result.isError === true;
-    return { isError, text, json: isError ? null : (JSON.parse(text) as unknown) };
+    // Every result, errors included, is JSON; `text` is the error message for errors.
+    const wire = JSON.parse(raw) as unknown;
+    const text = isError ? (wire as { error: string }).error : raw;
+    return { isError, text, wire, json: isError ? null : unwrap(wire) };
   };
 
   const close = async (): Promise<void> => {
@@ -94,4 +119,13 @@ export async function startHarness(
     rmSync(root, { recursive: true, force: true });
   };
   return { client, app, root, port, call, close, logLines };
+}
+
+/** Replaces every `{ untrusted: true, text }` wrapper by its text, so tests read plain values. */
+export function unwrap(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(unwrap);
+  if (value === null || typeof value !== 'object') return value;
+  const obj = value as Record<string, unknown>;
+  if (obj.untrusted === true && typeof obj.text === 'string') return obj.text;
+  return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, unwrap(v)]));
 }

@@ -5,14 +5,16 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['**/dist/**', '**/coverage/**'] },
+  { ignores: ['**/dist/**', '**/coverage/**', '.tmp/**', '**/.vite-cache/**'] },
   js.configs.recommended,
   tseslint.configs.strictTypeChecked,
   {
     languageOptions: {
       globals: globals.node,
       parserOptions: {
-        projectService: { allowDefaultProject: ['vitest.config.ts', 'playwright.config.ts'] },
+        projectService: {
+          allowDefaultProject: ['vitest.config.ts', 'playwright.config.ts', 'scripts/*.d.mts'],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -32,7 +34,12 @@ export default defineConfig(
   },
   {
     // Tool config files must use a default export.
-    files: ['*.config.{js,ts}', 'apps/*/*.config.ts', 'tests/e2e/global-setup.ts'],
+    files: [
+      '*.config.{js,ts}',
+      'apps/*/*.config.ts',
+      'tests/fixtures/*/vite.config.js',
+      'tests/e2e/global-setup.ts',
+    ],
     rules: { 'no-restricted-syntax': 'off' },
   },
   {

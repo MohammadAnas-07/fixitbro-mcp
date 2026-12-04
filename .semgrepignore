@@ -1,0 +1,7 @@
+# Planted bugs for tests, build output, deps and temp fixture copies.
+tests/fixtures/
+.tmp/
+node_modules/
+dist/
+coverage/
+pnpm-lock.yaml

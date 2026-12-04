@@ -11,6 +11,7 @@ import {
   type Run,
 } from '@fixitbro/shared';
 import { BrowserDriver } from './browser/driver.js';
+import { withTimeout } from './timeout.js';
 import { ConsoleCollector } from './collectors/console.js';
 import { NetworkCollector } from './collectors/network.js';
 import { detectServerErrors, ServerLogs, type LogLine } from './collectors/serverLogs.js';
@@ -71,7 +72,14 @@ const FIX_SETTLE_MS = 500;
 export interface SessionOptions {
   /** Runs programs (git reads, audits, VERIFY_COMMAND). Injected by tests. */
   run?: CommandRunner;
+  /** Longest one scanner or the page snapshot may take. Lowered by tests. */
+  stepTimeoutMs?: number;
+  /** Longest one page navigation may take (default 15 s). Lowered by tests. */
+  navTimeoutMs?: number;
 }
+
+/** Default cap for one scan step (one scanner, or loading + snapshotting the page). */
+const STEP_TIMEOUT_MS = 60_000;
 
 /** One debugging session: browser + server logs + store + event bus. */
 export class Session {
@@ -84,6 +92,7 @@ export class Session {
   private readonly network: NetworkCollector;
   private readonly recorder = new PageRecorder();
   private readonly ctx: MapContext;
+  private readonly stepTimeoutMs: number;
   private readonly run: CommandRunner;
   private lock: Promise<unknown> = Promise.resolve();
   /** Runs started and not finished yet (in memory: a crashed process leaves no stale entries). */
@@ -95,6 +104,7 @@ export class Session {
     opts: SessionOptions = {},
   ) {
     this.run = opts.run ?? runCommand;
+    this.stepTimeoutMs = opts.stepTimeoutMs ?? STEP_TIMEOUT_MS;
     this.ctx = { projectRoot: config.projectRoot, targetOrigin: new URL(config.targetUrl).origin };
     this.bus = new EventBus((error) => {
       logger.error('event handler failed', { error });
@@ -117,6 +127,7 @@ export class Session {
         await this.network.attach(cdp);
       },
       logger,
+      opts.navTimeoutMs === undefined ? {} : { navTimeoutMs: opts.navTimeoutMs },
     );
     this.fixes = new FixEngine(
       config.projectRoot,
@@ -159,12 +170,12 @@ export class Session {
   async start(): Promise<void> {
     await this.store.load();
     await this.fixes.recoverInterrupted();
+    await this.store.prune();
     this.logs.start();
   }
 
   async close(): Promise<void> {
-    this.logs.stop();
-    await this.driver.close();
+    await Promise.all([this.logs.stop(), this.driver.close()]);
   }
 
   /** Loads (or keeps) the target page, collects console + network failures, stores them as one run. */
@@ -199,7 +210,7 @@ export class Session {
         // Load the page first: it waits for the dev server, so HTTP probes do not race its startup.
         if (names.some((n) => SCANNERS[n].usesTarget)) await ctx.page();
         drafts = (
-          await runScanners(names, ctx, this.logger, (scanner, done, total) => {
+          await runScanners(names, ctx, this.logger, this.stepTimeoutMs, (scanner, done, total) => {
             this.bus.emit({ type: 'scan.progress', run_id: run.id, scanner, done, total });
           })
         ).drafts;
@@ -238,13 +249,19 @@ export class Session {
     };
   }
 
-  private async loadSnapshot(): Promise<PageSnapshot> {
-    this.recorder.reset();
-    this.console.reset();
-    this.network.reset();
-    await this.driver.load();
-    await new Promise((r) => setTimeout(r, SCAN_SETTLE_MS));
-    return takeSnapshot(this.driver.currentPage(), this.recorder);
+  private loadSnapshot(): Promise<PageSnapshot> {
+    const work = async () => {
+      this.recorder.reset();
+      this.console.reset();
+      this.network.reset();
+      await this.driver.load();
+      await new Promise((r) => setTimeout(r, SCAN_SETTLE_MS));
+      return takeSnapshot(this.driver.currentPage(), this.recorder);
+    };
+    // A page stuck in a loop never answers evaluate(): drop it so the next scan starts fresh.
+    return withTimeout(work(), this.stepTimeoutMs, 'Loading the page', () => {
+      this.driver.discardPage();
+    });
   }
 
   getIssue(id: string): Issue {
@@ -337,7 +354,12 @@ export class Session {
     const names = new Set(targets.map(scannerOf).filter((n) => n !== null));
     if (names.size === 0) return { issues: [], unchecked: new Set() };
     const { issues, failed } = await this.exclusive(async () => {
-      const run = await runScanners([...names], this.scanContext(false), this.logger);
+      const run = await runScanners(
+        [...names],
+        this.scanContext(false),
+        this.logger,
+        this.stepTimeoutMs,
+      );
       return { issues: (await this.recordDrafts(run.drafts)).issues, failed: run.failed };
     });
     const unchecked = new Set(
@@ -402,17 +424,20 @@ export class Session {
    * Scanners mark framework-dependent fixes (source maps, security headers) assisted/manual. When a
    * deterministic fixer can plan the change in this project, it is an autofix here.
    */
+  /**
+   * The label must match what apply_fix will do: probe the fixer. A scanner "autofix" whose plan
+   * is refused here (e.g. the <img> is in JSX, not the HTML entry) becomes "assisted"; a scanner
+   * "assisted"/"manual" whose plan works becomes "autofix".
+   */
   private fixKindOf(issue: Issue): Issue['fix_kind'] {
-    if (issue.fix_kind === 'autofix') return 'autofix';
     const fixer = fixerFor(issue);
     if (fixer === null) return issue.fix_kind;
     try {
       fixer.plan(issue, this.config.projectRoot);
       return 'autofix';
     } catch (error) {
-      // Refused (not clearly safe here): keep the scanner's kind.
       if (!(error instanceof FixItBroError)) this.logger.debug('fix probe failed', { error });
-      return issue.fix_kind;
+      return issue.fix_kind === 'autofix' ? 'assisted' : issue.fix_kind;
     }
   }
 

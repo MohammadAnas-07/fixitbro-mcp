@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   EvidenceSchema,
@@ -16,11 +16,16 @@ import {
   type Run,
 } from '@fixitbro/shared';
 import { z } from 'zod';
+import { renameWithRetry } from '../files/rename.js';
+import { BACKUP_MIN_AGE_MS, enforceRetention, MAX_STORE_BYTES } from './retention.js';
 
 const MAX_RUNS = 20;
 const MAX_ISSUES = 1000;
-const MAX_FIXES = 200;
+/** Fix records kept; older ones are dropped. */
+export const MAX_FIXES = 200;
 const MAX_FIX_RUNS = 50;
+/** Fix states that can still be undone (or are mid-fix): never pruned. */
+const LIVE_FIX: ReadonlySet<Fix['status']> = new Set(['fixing', 'fixed', 'verified']);
 
 const FILES = {
   runs: 'runs.json',
@@ -57,6 +62,40 @@ export class JsonStore {
     );
     this.fixes = new Map((await this.read('fixes', FixSchema)).map((f) => [f.id, f]));
     this.fixRuns = new Map((await this.read('fixRuns', FixRunSchema)).map((r) => [r.id, r]));
+  }
+
+  /**
+   * Retention (docs/database.md section 5), run at startup: issues whose latest run was pruned,
+   * their evidence, and fix records that are older than 7 days, cannot be undone and whose issue
+   * is gone. Then backups and the size cap (retention.ts).
+   */
+  async prune(now = Date.now(), maxBytes = MAX_STORE_BYTES): Promise<void> {
+    // An empty runs file (lost or invalid) must not wipe every issue.
+    const issues = this.runs.size > 0 && dropWhere(this.issues, (i) => !this.runs.has(i.run_id));
+    const evidence = dropWhere(this.evidence, (e) => !this.issues.has(e.issue_id));
+    const latest = new Set([...this.fixRuns.values()].at(-1)?.fix_ids ?? []);
+    const fixes = dropWhere(
+      this.fixes,
+      (f) =>
+        !LIVE_FIX.has(f.status) &&
+        !latest.has(f.id) &&
+        !this.issues.has(f.issue_id) &&
+        now - Date.parse(f.updated_at) > BACKUP_MIN_AGE_MS,
+    );
+    if (issues) await this.persist('issues', [...this.issues.values()]);
+    if (evidence) await this.persist('evidence', [...this.evidence.values()]);
+    if (fixes) await this.persist('fixes', [...this.fixes.values()]);
+    const live = [...this.fixes.values()].filter((f) => LIVE_FIX.has(f.status) || latest.has(f.id));
+    await enforceRetention(
+      this.dir,
+      {
+        known: new Set(this.fixes.keys()),
+        protected: new Set(live.map((f) => f.id)),
+        now,
+        maxBytes,
+      },
+      this.logger,
+    );
   }
 
   getFix(id: string): Fix | undefined {
@@ -145,20 +184,25 @@ export class JsonStore {
     await this.persist('evidence', [...this.evidence.values()]);
   }
 
+  /** The store file, else its `.bak` copy (previous good write), else empty. Never throws on bad data. */
   private async read<T>(kind: Kind, schema: z.ZodType<T>): Promise<T[]> {
     const path = join(this.dir, FILES[kind]);
-    let text: string;
-    try {
-      text = await readFile(path, 'utf8');
-    } catch (error) {
-      if (isNotFound(error)) return [];
-      throw error;
+    const main = await readRecords(path, schema);
+    if (main.ok) return main.data;
+    if (main.exists) {
+      // Keep the bad file for inspection.
+      this.logger.warn('store file invalid, trying the backup copy', { file: FILES[kind] });
+      await rename(path, `${path}.invalid`).catch((error: unknown) => {
+        this.logger.warn('could not move the invalid store file', { file: FILES[kind], error });
+      });
     }
-    const parsed = z.array(schema).safeParse(safeJson(text));
-    if (parsed.success) return parsed.data;
-    // Keep the bad file for inspection and start fresh instead of crashing.
-    this.logger.warn('store file invalid, starting empty', { file: FILES[kind] });
-    await rename(path, `${path}.invalid`);
+    const backup = await readRecords(`${path}.bak`, schema);
+    if (backup.ok) {
+      if (main.exists) this.logger.warn('store restored from backup', { file: FILES[kind] });
+      return backup.data;
+    }
+    if (main.exists || backup.exists)
+      this.logger.warn('store file and backup invalid, starting empty', { file: FILES[kind] });
     return [];
   }
 
@@ -172,15 +216,40 @@ export class JsonStore {
   }
 }
 
+type ReadResult<T> = { ok: true; data: T[] } | { ok: false; exists: boolean };
+
+async function readRecords<T>(path: string, schema: z.ZodType<T>): Promise<ReadResult<T>> {
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    if (isNotFound(error)) return { ok: false, exists: false };
+    throw error;
+  }
+  const parsed = z.array(schema).safeParse(safeJson(text));
+  return parsed.success ? { ok: true, data: parsed.data } : { ok: false, exists: true };
+}
+
+/** Temp file + rename; the previous good file is kept as `.bak` for recovery. */
 async function atomicWrite(path: string, text: string): Promise<void> {
   const tmp = `${path}.${randomUUID()}.tmp`;
   await writeFile(tmp, text, 'utf8');
+  await copyFile(path, `${path}.bak`).catch((error: unknown) => {
+    if (!isNotFound(error)) throw error;
+  });
   try {
-    await rename(tmp, path);
+    await renameWithRetry(tmp, path);
   } catch (error) {
     await rm(tmp, { force: true });
     throw error;
   }
+}
+
+/** Deletes matching entries; true when any was deleted. */
+function dropWhere<V>(map: Map<string, V>, drop: (value: V) => boolean): boolean {
+  const before = map.size;
+  for (const [key, value] of map) if (drop(value)) map.delete(key);
+  return map.size < before;
 }
 
 function trim<V>(map: Map<string, V>, max: number): void {

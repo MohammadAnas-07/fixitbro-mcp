@@ -1,7 +1,7 @@
 import { Button } from './Button';
 import { Dialog } from './Dialog';
 
-export const SHORTCUTS = [
+const SHORTCUTS = [
   ['Ctrl/Cmd + K', 'Open the command palette'],
   ['j / k', 'Next / previous issue'],
   ['Enter', 'Open the focused issue'],

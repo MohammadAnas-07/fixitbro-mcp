@@ -12,4 +12,4 @@ export function fixerFor(issue: Issue): Fixer | null {
   return FIXERS.find((f) => f.matches(issue)) ?? null;
 }
 
-export type { Fixer, PlanDraft, PlannedEdit } from './types.js';
+export type { Fixer, PlannedEdit } from './types.js';

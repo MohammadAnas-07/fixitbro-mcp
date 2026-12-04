@@ -260,13 +260,20 @@ describe('FixEngine', () => {
     expect(() => engine.getPlan(plan.planId, plan.issueId)).toThrow(/expired/);
   });
 
-  it('refuses more than 25 files in one fix', () => {
+  it('limits AI edits to 5 files and 200 changed lines per call', () => {
     const i = add(issue({ type: 'console', details: {} }));
-    const edits = Array.from({ length: 26 }, (_, n) => {
+    const edits = Array.from({ length: 6 }, (_, n) => {
       writeFileSync(join(root, `f${String(n)}.js`), 'a\n');
       return { path: `f${String(n)}.js`, find: 'a', replace: 'b' };
     });
-    expect(() => engine.planEdits(i, edits, 's')).toThrow(/at most 25 files/);
+    expect(() => engine.planEdits(i, edits, 's')).toThrow(/at most 5 files/);
+    expect(() => engine.planEdits(i, edits.slice(0, 5), 's')).not.toThrow();
+
+    writeFileSync(join(root, 'big.js'), 'x\n');
+    const big = [{ path: 'big.js', find: 'x', replace: 'y\n'.repeat(200) }];
+    expect(() => engine.planEdits(i, big, 's')).toThrow(/at most 200 lines/);
+    const ok = [{ path: 'big.js', find: 'x', replace: 'y\n'.repeat(150) }];
+    expect(() => engine.planEdits(i, ok, 's')).not.toThrow();
   });
 
   it('fix_all: dry run writes nothing; apply chains same-file fixes; undo_run restores', async () => {
@@ -299,14 +306,28 @@ describe('FixEngine', () => {
     expect(readFileSync(join(root, 'index.html')).equals(original)).toBe(true);
   });
 
-  it('refuses a path that escapes through a symlink', (ctx) => {
+  it('undo_run refuses when fix records of the run were pruned, and keeps the run undoable', async () => {
+    const original = readFileSync(join(root, 'index.html'));
+    add(langIssue());
+    const done = await engine.exclusive(() => engine.fixAll({ apply: true }));
+    const [applied] = done.fixes;
+    if (applied === undefined) throw new Error('no fix');
+    // Later fixes push the run's record out of the capped store.
+    for (let n = 0; n < 200; n++)
+      await store.putFix({ ...applied, id: randomUUID(), run_id: null, status: 'undone' });
+    expect(store.getFix(applied.id)).toBeUndefined();
+
+    const undo = await engine.exclusive(() => engine.undoRun(done.runId ?? ''));
+    expect(undo.conflict).toMatch(/backups/);
+    expect(store.getFixRun(done.runId ?? '')?.status).toBe('done');
+    expect(readFileSync(join(root, 'index.html')).equals(original)).toBe(false);
+  });
+
+  it('refuses a path that escapes through a junction or symlink', () => {
     const outside = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-out-')));
     writeFileSync(join(outside, 'x.js'), 'a\n');
-    try {
-      symlinkSync(outside, join(root, 'link'), 'junction');
-    } catch {
-      ctx.skip('symlinks need extra privileges here');
-    }
+    // A directory junction needs no admin rights on Windows; on POSIX the type is ignored.
+    symlinkSync(outside, join(root, 'link'), 'junction');
     const i = add(issue({ type: 'console', details: {} }));
     expect(() =>
       engine.planEdits(i, [{ path: 'link/x.js', find: 'a', replace: 'b' }], 's'),

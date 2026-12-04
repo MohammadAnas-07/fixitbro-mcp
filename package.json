@@ -19,9 +19,14 @@
     "mcp:smoke": "pnpm --filter @fixitbro/mcp-server smoke",
     "mcp:inspect": "pnpm build && pnpm --filter @fixitbro/mcp-server inspect",
     "scan:secrets": "node scripts/scan-secrets.mjs",
+    "scan:secrets:history": "node scripts/scan-secrets.mjs --history",
+    "knip": "knip --no-progress",
+    "audit:prod": "pnpm audit --prod --audit-level=high",
+    "semgrep": "semgrep scan --metrics=off --error --config p/javascript --config p/typescript --config p/nodejs --config p/react .",
     "prepare": "simple-git-hooks",
     "test:e2e": "playwright test",
-    "dashboard": "pnpm build && pnpm --filter @fixitbro/mcp-server dashboard"
+    "dashboard": "pnpm build && pnpm --filter @fixitbro/mcp-server dashboard",
+    "clean": "pnpm build && node packages/mcp-server/dist/cli.js clean"
   },
   "simple-git-hooks": {
     "pre-commit": "node scripts/scan-secrets.mjs --staged && pnpm exec lint-staged"
@@ -45,6 +50,7 @@
     "eslint-config-prettier": "10.1.9",
     "globals": "17.15.0",
     "happy-dom": "21.0.4",
+    "knip": "6.48.0",
     "lint-staged": "17.6.3",
     "playwright": "1.65.2",
     "prettier": "3.10.1",

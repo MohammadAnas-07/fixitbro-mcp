@@ -393,6 +393,23 @@ describe('DashboardServer', () => {
       await held;
     });
 
+    it('reports a fix that fails in the background as a fix.failed event', async () => {
+      const issue = await langIssue();
+      const { plan } = JSON.parse((await post(`/api/issues/${issue.id}/dry-run`, {})).body) as {
+        plan: { planId: string };
+      };
+      // The file changes after the preview: apply refuses the stale plan after the 202.
+      writeFileSync(join(root, 'index.html'), '<!doctype html>\n<html>\n<body></body>\n</html>\n');
+      const failed: unknown[] = [];
+      session.bus.on('fix.failed', (e) => failed.push(e));
+      expect((await post(`/api/issues/${issue.id}/fix`, { planId: plan.planId })).status).toBe(202);
+      await vi.waitFor(() => {
+        expect(failed).toEqual([
+          expect.objectContaining({ issue_id: issue.id, reason: 'File changed, re-plan.' }),
+        ]);
+      });
+    });
+
     it('fix-all without confirm lists the files that will change', async () => {
       await langIssue();
       const res = await post('/api/fix-all', { confirm: false });

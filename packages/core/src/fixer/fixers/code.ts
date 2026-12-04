@@ -84,7 +84,7 @@ interface ConfigHit {
 }
 
 /** The single build-config line that turns production source maps on, or null. */
-export function sourceMapSetting(root: string): ConfigHit | null {
+function sourceMapSetting(root: string): ConfigHit | null {
   const hits: ConfigHit[] = [];
   for (const rule of SOURCE_MAP_RULES) {
     for (const path of configFiles(root, rule.files)) {
@@ -118,7 +118,7 @@ const sourceMapFixer: Fixer = {
 };
 
 /** Header rules FixItBro can set with a fixed, safe value. CSP and HSTS stay assisted. */
-export const SIMPLE_HEADERS: Record<string, [string, string]> = {
+const SIMPLE_HEADERS: Record<string, [string, string]> = {
   nosniff: ['X-Content-Type-Options', 'nosniff'],
   framing: ['X-Frame-Options', 'SAMEORIGIN'],
   referrer: ['Referrer-Policy', 'strict-origin-when-cross-origin'],
@@ -141,7 +141,7 @@ const APP_LINE = {
 } as const;
 
 /** The single Express or Fastify app in the project's source files, or null. */
-export function serverApp(root: string): ServerApp | null {
+function serverApp(root: string): ServerApp | null {
   const pkgPath = join(root, 'package.json');
   if (!existsSync(pkgPath)) return null;
   const pkg = readFileSync(pkgPath, 'utf8');

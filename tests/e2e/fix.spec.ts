@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
@@ -80,6 +80,31 @@ test('single fix: diff first, apply, live status, undo from the menu', async ({ 
   await page.getByRole('menuitem', { name: 'Undo fix' }).click();
   await expect(detail.getByTestId('fix-status')).toHaveText(/Undone/);
   expect(snapshot(e2e.root)).toEqual(start);
+});
+
+test('a fix that fails after the preview shows a failed-fix notice in the feed', async ({
+  page,
+}) => {
+  await open(page, '/issues');
+  await page
+    .locator('[data-issue-row]', { hasText: /Missing <title>|title/i })
+    .first()
+    .click();
+  const detail = page.getByTestId('detail');
+  await detail.getByRole('button', { name: 'Fix this issue' }).click();
+  const plan = detail.getByTestId('fix-plan');
+  await expect(plan.getByTestId('diff')).toBeVisible();
+  const index = join(e2e.root, 'index.html');
+  const original = readFileSync(index);
+  writeFileSync(index, Buffer.concat([original, Buffer.from('<!-- edited -->')])); // Plan is now stale.
+  try {
+    await plan.getByRole('button', { name: 'Apply fix' }).click();
+    const notice = page.getByTestId('fix-failed');
+    await expect(notice).toContainText(/Fix failed.*File changed, re-plan/);
+    expect(await axe(page, '[data-testid="fix-failed"]')).toEqual([]);
+  } finally {
+    writeFileSync(index, original);
+  }
 });
 
 test('Fix all, keyboard only: confirm dialog, live progress, undo toast restores every byte', async ({

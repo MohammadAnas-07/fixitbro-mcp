@@ -7,7 +7,7 @@ import type { LiveState } from '../state/live';
 import { useApi } from './context';
 
 /** How long the Undo toast stays. */
-export const UNDO_TOAST_MS = 10_000;
+const UNDO_TOAST_MS = 10_000;
 
 /**
  * Dry run (plan + diff, no write), then apply that stored plan. Retry = plan again.

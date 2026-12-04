@@ -1,6 +1,7 @@
 import type { Issue } from '@fixitbro/shared';
 import {
   SEVERITY_RANK,
+  type FixSuggestion,
   type LogLine,
   type NetworkCause,
   type ScanGroup,
@@ -8,6 +9,7 @@ import {
   type Session,
 } from '@fixitbro/core';
 import { z } from 'zod';
+import { untrusted, untrustedOrNull } from './untrusted.js';
 
 export const MAX_ITEMS = 50;
 const DEFAULT_WAIT_MS = 1000;
@@ -25,6 +27,8 @@ export interface ToolDef<S extends z.ZodObject = z.ZodObject> {
 export interface ToolContext {
   /** Starts the dashboard on first use (or reuses it) and returns its URL with the token. */
   dashboardUrl: () => Promise<string>;
+  /** Per MCP session. */
+  state: { confirmedApply: boolean };
 }
 
 const collectInput = z.strictObject({
@@ -103,7 +107,7 @@ export const TOOLS: ToolDef[] = [
       const errors = await session.collectServer();
       return {
         source: session.logs.source,
-        lines: session.logs.tail(input.lines).map(formatLine),
+        lines: session.logs.tail(input.lines).map((l) => untrusted(formatLine(l), 1000)),
         errors: cap(errors.map(serverItem)),
       };
     },
@@ -119,20 +123,20 @@ export const TOOLS: ToolDef[] = [
         return {
           mapped: false,
           id: issue.id,
-          error: issue.title,
+          error: untrusted(issue.title),
           reason:
             'This issue has no source file in PROJECT_ROOT (network call, bundled or external code).',
-          fix: suggestion,
+          fix: suggestionOut(suggestion),
         };
       }
       return {
         mapped: true,
         id: issue.id,
-        file: window.file,
+        file: untrusted(window.file),
         line: window.line,
-        error: issue.title,
-        code: window.code,
-        fix: suggestion,
+        error: untrusted(issue.title),
+        code: untrusted(window.code, 20_000),
+        fix: suggestionOut(suggestion),
       };
     },
   }),
@@ -149,7 +153,7 @@ export const TOOLS: ToolDef[] = [
         checked: cap(
           result.checked.map(({ issue, fixed }) => ({
             id: issue.id,
-            title: issue.title,
+            title: untrusted(issue.title),
             result: fixed ? 'fixed' : 'still broken',
           })),
         ),
@@ -157,8 +161,8 @@ export const TOOLS: ToolDef[] = [
           result.newIssues.map((i) => ({
             id: i.id,
             type: i.type,
-            title: i.title,
-            file: i.file,
+            title: untrusted(i.title),
+            file: untrustedOrNull(i.file),
             line: i.line,
           })),
         ),
@@ -203,7 +207,7 @@ export const TOOLS: ToolDef[] = [
         by_severity: countBy(report.issues, (i) => i.severity, 'severity'),
         by_category: countBy(report.issues, (i) => i.type, 'category'),
         top: bySeverity(report.issues).slice(0, 10).map(scanItem),
-        ...(report.notes.length === 0 ? {} : { notes: report.notes }),
+        ...(report.notes.length === 0 ? {} : { notes: report.notes.map((n) => untrusted(n)) }),
         next: 'Call scan_security, scan_seo or scan_assets for the full list of one area.',
       };
     },
@@ -248,9 +252,9 @@ function scanItem(i: Issue) {
     id: i.id,
     severity: i.severity,
     category: i.type,
-    title: i.title,
-    ...(i.file === null ? {} : { file: i.file, line: i.line }),
-    evidence: i.evidence_redacted,
+    title: untrusted(i.title),
+    ...(i.file === null ? {} : { file: untrusted(i.file), line: i.line }),
+    evidence: untrustedOrNull(i.evidence_redacted),
     fix_kind: i.fix_kind,
     fix_hint: i.fix_hint,
     prod_risk: i.prod_risk,
@@ -263,7 +267,7 @@ function scanResult(report: ScanReport) {
     run_id: report.run.id,
     total: report.issues.length,
     issues: cap(bySeverity(report.issues).map(scanItem)),
-    ...(report.notes.length === 0 ? {} : { notes: report.notes }),
+    ...(report.notes.length === 0 ? {} : { notes: report.notes.map((n) => untrusted(n)) }),
   };
 }
 
@@ -273,9 +277,9 @@ function consoleItem(i: Issue) {
     kind: i.details.kind ?? null,
     severity: i.severity,
     status: i.status,
-    message: i.title,
+    message: untrusted(i.title),
     count: i.count,
-    file: i.file,
+    file: untrustedOrNull(i.file),
     line: i.line,
     column: i.details.column ?? null,
   };
@@ -286,9 +290,9 @@ function serverItem(i: Issue) {
     id: i.id,
     kind: i.details.kind ?? null,
     severity: i.severity,
-    message: i.title,
+    message: untrusted(i.title),
     count: i.count,
-    file: i.file,
+    file: untrustedOrNull(i.file),
     line: i.line,
   };
 }
@@ -314,7 +318,7 @@ function groupByPath(issues: readonly Issue[]) {
     groups.set(path, [...(groups.get(path) ?? []), i]);
   }
   return [...groups].map(([path, list]) => ({
-    path,
+    path: untrusted(path, 500),
     hint: HINTS[(list[0]?.details.cause ?? 'failed') as NetworkCause],
     calls: list.map((i) => ({
       id: i.id,
@@ -328,6 +332,14 @@ function groupByPath(issues: readonly Issue[]) {
   }));
 }
 
+function suggestionOut(s: FixSuggestion) {
+  return {
+    cause: untrusted(s.cause),
+    diff: untrustedOrNull(s.diff, 8000),
+    confidence: s.confidence,
+  };
+}
+
 function formatLine(l: LogLine): string {
   const time = l.at === null ? '' : `${l.at.slice(11, 23)} `;
   return `${time}[${l.stream}] ${l.text}`;
@@ -337,5 +349,7 @@ function withOffTarget<T extends object>(
   session: Session,
   body: T,
 ): T | (T & { off_target: string[] }) {
-  return session.offTarget.length === 0 ? body : { ...body, off_target: [...session.offTarget] };
+  return session.offTarget.length === 0
+    ? body
+    : { ...body, off_target: session.offTarget.map((u) => untrusted(u, 500)) };
 }

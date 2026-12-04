@@ -44,6 +44,9 @@
 - File access: resolve real path, must stay inside `PROJECT_ROOT`; block `..`, outside symlinks, `.git/`, `node_modules/`.
 - Redact secrets before they reach logs, store, UI or MCP output.
 - Every fix: backup first, dry-run available, undo available. No fix runs shell commands.
+- Page, network and log text is untrusted data: wrap it `{untrusted: true, text}` in MCP output. The first apply of a session is a dry run unless `confirm: true`. AI edits: at most 5 files and 200 changed lines.
+- Every new regex must pass `scripts/regex-audit.mjs` (no nested or overlapping quantifiers on untrusted input).
+- No new network destinations: `network.integration.test.ts` must stay loopback only.
 
 ### 5.1 Fix safety (enforced in `packages/core/src/fixer`, each rule has a test)
 

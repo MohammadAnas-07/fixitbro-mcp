@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLogger } from '@fixitbro/shared';
@@ -36,5 +36,93 @@ describe('JsonStore', () => {
     const store = new JsonStore(dir, createLogger({ level: 'error' }));
     await store.load();
     expect(store.getIssue(legacy.id)).toMatchObject({ title: 'TypeError', fix_kind: 'manual' });
+  });
+
+  const fresh = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fixitbro-store-'));
+    dirs.push(dir);
+    return dir;
+  };
+  const issue = (title: string) => {
+    const now = new Date().toISOString();
+    return {
+      id: randomUUID(),
+      run_id: randomUUID(),
+      fingerprint: randomUUID(),
+      type: 'console' as const,
+      severity: 'high' as const,
+      title,
+      file: null,
+      line: null,
+      evidence_redacted: '',
+      status: 'found' as const,
+      count: 1,
+      details: {},
+      fix_kind: 'manual' as const,
+      fix_hint: 'hint',
+      prod_risk: 'risk',
+      created_at: now,
+      updated_at: now,
+    };
+  };
+
+  it.each([
+    ['truncated JSON', '[{"id":'],
+    ['empty file', ''],
+    ['not an array', '{"a":1}'],
+    ['wrong records', '[{"id":"x"}]'],
+    ['binary garbage', String.fromCharCode(0, 255, 254, 1)],
+  ])('recovers from a corrupt store file (%s) using the backup copy', async (_name, bad) => {
+    const dir = fresh();
+    const store = new JsonStore(dir, createLogger({ level: 'error' }));
+    await store.load();
+    const a = issue('first');
+    await store.putIssue(a);
+    await store.putIssue(issue('second')); // issues.json.bak now holds `first`.
+    writeFileSync(join(dir, 'issues.json'), bad);
+
+    const again = new JsonStore(dir, createLogger({ level: 'error' }));
+    await again.load();
+    expect(again.getIssue(a.id)?.title).toBe('first');
+    expect(existsSync(join(dir, 'issues.json.invalid'))).toBe(true);
+  });
+
+  it('starts clean when the file and its backup are both corrupt', async () => {
+    const dir = fresh();
+    writeFileSync(join(dir, 'issues.json'), '[{');
+    writeFileSync(join(dir, 'issues.json.bak'), 'nope');
+    writeFileSync(join(dir, 'fixes.json'), '{"__proto__":{"polluted":true}}');
+    const store = new JsonStore(dir, createLogger({ level: 'error' }));
+    await store.load();
+    expect(store.listIssues()).toEqual([]);
+    expect(store.listFixes()).toEqual([]);
+    await store.putIssue(issue('after'));
+    expect(JSON.parse(readFileSync(join(dir, 'issues.json'), 'utf8'))).toHaveLength(1);
+  });
+
+  it('is not prototype-polluted by __proto__, constructor or prototype keys', async () => {
+    const dir = fresh();
+    // Object-valued dangerous keys in a stored record: rejected by the schema, store starts clean.
+    const evil = JSON.stringify(issue('evil')).replace(
+      '"details":{}',
+      '"__proto__":{"polluted":"yes"},"details":{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}}}',
+    );
+    writeFileSync(join(dir, 'issues.json'), `[${evil}]`);
+    const store = new JsonStore(dir, createLogger({ level: 'error' }));
+    await store.load();
+    // String-valued dangerous keys are plain data, never prototypes.
+    const details = JSON.parse('{"__proto__":"x","constructor":"y","prototype":"z"}') as Record<
+      string,
+      string
+    >;
+    const saved = await store.putIssue({ ...issue('second'), details });
+    const reloaded = new JsonStore(dir, createLogger({ level: 'error' }));
+    await reloaded.load();
+    expect(Object.prototype).not.toHaveProperty('polluted');
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    const back = reloaded.getIssue(saved.id);
+    expect(back === undefined ? null : Object.getPrototypeOf(back.details)).toBe(Object.prototype);
+    // `__proto__` is dropped by the schema; the others stay plain own data.
+    expect(back?.details).toEqual({ constructor: 'y', prototype: 'z' });
   });
 });

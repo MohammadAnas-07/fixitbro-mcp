@@ -32,6 +32,10 @@ const ExceptionThrown = z.looseObject({
 });
 
 const MAX_EVENTS = 500;
+/** Page text is attacker-sized: cap it before any regex, redactor or store sees it. */
+const MAX_MESSAGE = 4000;
+const MAX_STACK = 16_000;
+const MAX_FRAMES = 50;
 
 /**
  * Console errors, uncaught exceptions and unhandled rejections via CDP Runtime.
@@ -86,7 +90,13 @@ export class ConsoleCollector {
   }
 
   private push(event: RawConsoleEvent): void {
-    if (this.events.length < MAX_EVENTS) this.events.push(event);
+    if (this.events.length >= MAX_EVENTS) return;
+    this.events.push({
+      ...event,
+      message: event.message.slice(0, MAX_MESSAGE),
+      stack: event.stack?.slice(0, MAX_STACK) ?? null,
+      frames: event.frames.slice(0, MAX_FRAMES),
+    });
   }
 }
 

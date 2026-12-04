@@ -109,7 +109,12 @@ FixItBro is one local Node process. It drives a Chromium browser against a local
 
 - Every boundary (MCP input, HTTP input, CDP events, config, store reads) is validated with zod.
 - Errors are typed (`TargetUnreachable`, `BrowserMissing`, `PathOutsideRoot`, ...) and returned to MCP as clear messages, never stack traces with secrets.
-- Browser crash or target down: driver retries with backoff, bus emits `target.offline`, dashboard shows offline state.
+- Target down: a circuit breaker opens after 3 failures and answers "Target unavailable" at once, retrying after 5 s up to 60 s (`browser/breaker.ts`); the dashboard shows the offline state.
+- Every scan step (page load, each scanner) has a timeout (default 60 s); a hung page is discarded.
+- Browser crash: tab or browser restarted once. Attach mode: a lost Chrome is reported, never silently relaunched.
+- Shutdown (signal, stdin end): waits for the `DEV_COMMAND` process tree (`taskkill /T` on Windows, SIGTERM then SIGKILL elsewhere).
+- Store: `.bak` copy on every write; a corrupt file is moved to `.invalid` and the `.bak` loaded. Renames retry briefly on Windows lock errors. Retention and a 50 MB cap run at startup (`docs/database.md` §5).
+- SSE: a client with over 1 MB unsent is dropped and reconnects with Last-Event-ID.
 
 ## 8. Concurrency
 

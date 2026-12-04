@@ -35,7 +35,7 @@ export const ruleOf = (issue: Issue): string | null => {
   return typeof rule === 'string' ? rule : null;
 };
 
-export const scannerOf = (issue: Issue): string | null => {
+const scannerOf = (issue: Issue): string | null => {
   const scanner = issue.details['scanner'];
   return typeof scanner === 'string' ? scanner : null;
 };

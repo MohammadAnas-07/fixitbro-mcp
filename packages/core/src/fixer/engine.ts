@@ -15,7 +15,7 @@ import {
 import { FixBusyError, FixItBroError, FixRefusedError } from '../errors.js';
 import type { EventBus } from '../events/bus.js';
 import { SEVERITY_RANK } from '../scanners/context.js';
-import type { JsonStore } from '../store/jsonStore.js';
+import { MAX_FIXES, type JsonStore } from '../store/jsonStore.js';
 import { applyEdits, unifiedDiff, type TextEdit } from './edits.js';
 import { atomicWriteFile, backupFile, readBackup } from './files.js';
 import { fixerFor, type PlannedEdit } from './fixers/index.js';
@@ -28,6 +28,13 @@ import {
   ROTATE_FIRST,
   sha256,
 } from './safety.js';
+
+/** apply_fix with AI-written edits: at most this many files and changed lines per call. */
+const MAX_AI_FILES = 5;
+const MAX_AI_CHANGED_LINES = 200;
+
+/** Plans kept at once (each holds file text); older ones expire early. */
+const MAX_PLANS = 100;
 
 export const PLAN_TTL_MS = 15 * 60_000;
 
@@ -208,25 +215,41 @@ export class FixEngine {
 
   private store_(p: Omit<Plan, 'planId' | 'diff' | 'files' | 'expiresAt'>): Plan {
     const files = groupByFile(p.edits);
+    const maxFiles = p.source === 'ai' ? MAX_AI_FILES : MAX_FIX_FILES;
     if (files.size === 0) throw new FixRefusedError('No edits.');
-    if (files.size > MAX_FIX_FILES)
-      throw new FixRefusedError(`A fix may change at most ${String(MAX_FIX_FILES)} files.`);
+    if (files.size > maxFiles)
+      throw new FixRefusedError(`A fix may change at most ${String(maxFiles)} files.`);
     const diffs: string[] = [];
     for (const [path, edits] of files) {
       const file = readEditable(this.root, path);
       refuseStale(file.hash, edits);
       diffs.push(unifiedDiff(path, file.text ?? '', applyEdits(file.text, edits)));
     }
+    const diff = diffs.join('');
+    if (p.source === 'ai' && changedLines(diff) > MAX_AI_CHANGED_LINES)
+      throw new FixRefusedError(
+        `AI edits may change at most ${String(MAX_AI_CHANGED_LINES)} lines per call; split the fix.`,
+      );
     this.dropExpired();
     const plan: Plan = {
       ...p,
       planId: randomUUID(),
-      diff: redact(diffs.join('')),
+      diff: redact(diff),
       files: [...files.keys()],
       expiresAt: this.now() + PLAN_TTL_MS,
     };
     this.plans.set(plan.planId, plan);
+    // Oldest first: past the cap, the oldest plan must be re-planned.
+    for (const id of this.plans.keys()) {
+      if (this.plans.size <= MAX_PLANS) break;
+      this.plans.delete(id);
+    }
     return plan;
+  }
+
+  /** Stored plans (bounded). For tests and health checks. */
+  get planCount(): number {
+    return this.plans.size;
   }
 
   private dropExpired(): void {
@@ -375,6 +398,15 @@ export class FixEngine {
   async undoRun(runId: string): Promise<{ undone: Fix[]; conflict: string | null }> {
     const run = this.store.getFixRun(runId);
     if (run === undefined) throw new FixItBroError('Fix run not found.');
+    const missing = run.fix_ids.filter((id) => this.store.getFix(id) === undefined);
+    if (missing.length > 0) {
+      // Records were pruned from the store; undoing the rest and marking the run undone would leave
+      // those edits behind silently.
+      return {
+        undone: [],
+        conflict: `${String(missing.length)} fix record(s) of this run were pruned. Nothing was changed; undo single fixes or restore from .fixitbro/backups (see docs/recovery.md).`,
+      };
+    }
     const undone: Fix[] = [];
     for (const id of [...run.fix_ids].reverse()) {
       const fix = this.store.getFix(id);
@@ -414,25 +446,35 @@ export class FixEngine {
     report.runId = run.id;
     await this.hooks.baseline();
     const files = new Set<string>();
-    for (const issue of candidates) {
-      const plan = this.tryPreview(issue, report)[0];
-      if (plan !== undefined) {
-        if (new Set([...files, ...plan.files]).size > MAX_FIX_FILES) {
-          report.needsAi.push({
-            issue,
-            reason: `Skipped: run limit of ${String(MAX_FIX_FILES)} files.`,
-          });
-        } else {
-          const fix = await this.apply(plan, run.id);
-          report.fixes.push(fix);
-          if (APPLIED.has(fix.status)) for (const f of plan.files) files.add(f);
-          run = { ...run, fix_ids: [...run.fix_ids, fix.id] };
+    try {
+      for (const issue of candidates) {
+        const plan = this.tryPreview(issue, report)[0];
+        if (plan !== undefined) {
+          if (run.fix_ids.length >= MAX_FIXES) {
+            // The store keeps MAX_FIXES records; more would make the run impossible to undo.
+            report.needsAi.push({
+              issue,
+              reason: `Skipped: run limit of ${String(MAX_FIXES)} fixes.`,
+            });
+          } else if (new Set([...files, ...plan.files]).size > MAX_FIX_FILES) {
+            report.needsAi.push({
+              issue,
+              reason: `Skipped: run limit of ${String(MAX_FIX_FILES)} files.`,
+            });
+          } else {
+            const fix = await this.apply(plan, run.id);
+            report.fixes.push(fix);
+            if (APPLIED.has(fix.status)) for (const f of plan.files) files.add(f);
+            run = { ...run, fix_ids: [...run.fix_ids, fix.id] };
+          }
         }
+        run = await this.putRun({ ...run, done: run.done + 1 });
       }
-      run = await this.putRun({ ...run, done: run.done + 1 });
+    } finally {
+      // A thrown error (e.g. the store) must not leave the run "running" forever.
+      report.filesChanged = [...files];
+      await this.putRun({ ...run, status: 'done', finished_at: iso(this.now()) });
     }
-    report.filesChanged = [...files];
-    await this.putRun({ ...run, status: 'done', finished_at: iso(this.now()) });
     return report;
   }
 
@@ -493,6 +535,13 @@ function refuseSecret(issue: Issue): void {
 
 function refuseStale(hash: string, edits: readonly PlannedEdit[]): void {
   if (edits.some((e) => e.baseHash !== hash)) throw new FixRefusedError('File changed, re-plan.');
+}
+
+/** Added plus removed lines of a unified diff (headers excluded). */
+function changedLines(diff: string): number {
+  return diff
+    .split('\n')
+    .filter((l) => /^[+-]/.test(l) && !l.startsWith('+++') && !l.startsWith('---')).length;
 }
 
 function groupByFile(edits: readonly PlannedEdit[]): Map<string, PlannedEdit[]> {
