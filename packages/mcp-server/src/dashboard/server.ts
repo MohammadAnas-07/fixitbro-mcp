@@ -1,7 +1,13 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { FixItBroError, type Session } from '@fixitbro/core';
+import {
+  FixBusyError,
+  FixItBroError,
+  type FixAllReport,
+  type Plan,
+  type Session,
+} from '@fixitbro/core';
 import {
   DashboardStateSchema,
   EventSchema,
@@ -41,6 +47,13 @@ const EVENT_TYPES = EventSchema.options.map((o) => o.shape.type.value);
 const ScanBody = z.strictObject({});
 const IgnoreBody = z.strictObject({ ignored: z.boolean() });
 const IssueId = z.uuid();
+const DryRunBody = z.strictObject({});
+// The dashboard can only apply plans the engine made; it never sends raw edits.
+const FixBody = z.strictObject({ planId: z.uuid() });
+const FixAllBody = z.strictObject({ confirm: z.boolean() });
+const UndoBody = z.strictObject({});
+/** Fix endpoints: at most this many requests per window. */
+const FIX_RATE = { max: 20, windowMs: 10_000 };
 
 class HttpError extends Error {
   constructor(
@@ -62,6 +75,7 @@ export class DashboardServer {
   private readonly unsubscribe: (() => void)[];
   private scanning: boolean;
   private lastScanAt = 0;
+  private fixRequests: number[] = [];
   private server: Server | null = null;
   port = 0;
 
@@ -164,6 +178,15 @@ export class DashboardServer {
     if (route === 'POST /api/scan') return this.scan(req, res);
     const ignore = /^POST \/api\/issues\/([^/]+)\/ignore$/.exec(route);
     if (ignore?.[1] !== undefined) return this.ignore(req, res, ignore[1]);
+    const fix =
+      /^POST \/api\/(?:issues\/([^/]+)\/(fix|dry-run)|fixes\/([^/]+)\/undo|fix-all)$/.exec(route);
+    if (fix !== null) {
+      this.limitFixRate();
+      if (fix[2] === 'dry-run') return this.dryRun(req, res, fix[1] ?? '');
+      if (fix[2] === 'fix') return this.fix(req, res, fix[1] ?? '');
+      if (fix[3] !== undefined) return this.undo(req, res, fix[3]);
+      return this.fixAll(req, res);
+    }
     throw new HttpError(404, 'Not found');
   }
 
@@ -224,6 +247,72 @@ export class DashboardServer {
     sendJson(res, 202, { accepted: true });
   }
 
+  private limitFixRate(): void {
+    const now = Date.now();
+    this.fixRequests = this.fixRequests.filter((t) => now - t < FIX_RATE.windowMs);
+    if (this.fixRequests.length >= FIX_RATE.max) throw new HttpError(429, 'Too many requests');
+    this.fixRequests.push(now);
+  }
+
+  private async dryRun(req: IncomingMessage, res: ServerResponse, rawId: string): Promise<void> {
+    parseBody(DryRunBody, await readJson(req));
+    const id = parseId(rawId);
+    const plan = fixCall(() => {
+      const { session } = this.opts;
+      return session.fixes.preview(session.getIssue(id));
+    });
+    sendJson(res, 200, { plan: redactValue(planJson(plan)) });
+  }
+
+  /** Applies a stored plan in the background; progress arrives as fix.updated events. */
+  private async fix(req: IncomingMessage, res: ServerResponse, rawId: string): Promise<void> {
+    const body = parseBody(FixBody, await readJson(req));
+    const id = parseId(rawId);
+    const { session } = this.opts;
+    const plan = fixCall(() => session.fixes.getPlan(body.planId, id));
+    this.background(() => session.fixes.apply(plan));
+    sendJson(res, 202, { accepted: true });
+  }
+
+  /** confirm false: dry run (the plan list for the confirm dialog). true: applies in the background. */
+  private async fixAll(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = parseBody(FixAllBody, await readJson(req));
+    const { session } = this.opts;
+    if (!body.confirm) {
+      sendJson(res, 200, redactValue(fixAllJson(await session.fixes.fixAll({ apply: false }))));
+      return;
+    }
+    this.background(() => session.fixes.fixAll({ apply: true }));
+    sendJson(res, 202, { accepted: true });
+  }
+
+  /** Undoes one fix, or a whole fix_all run when the id is a run id. */
+  private async undo(req: IncomingMessage, res: ServerResponse, rawId: string): Promise<void> {
+    parseBody(UndoBody, await readJson(req));
+    const id = parseId(rawId);
+    const { fixes, store } = this.opts.session;
+    if (fixes.fixing) throw new HttpError(409, new FixBusyError().message);
+    const isRun = store.getFixRun(id) !== undefined;
+    if (!isRun && store.getFix(id) === undefined) throw new HttpError(404, 'Not found');
+    const result = await fixCallAsync(() =>
+      fixes.exclusive(async () =>
+        isRun ? fixes.undoRun(id) : { undone: [await fixes.undoFix(id)], conflict: null },
+      ),
+    );
+    if (result.conflict !== null) throw new HttpError(409, result.conflict);
+    sendJson(res, 200, { undone: result.undone.map((f) => f.id) });
+  }
+
+  /** Starts a fix operation without waiting; a busy engine answers 409 right away. */
+  private background(fn: () => Promise<unknown>): void {
+    const { fixes } = this.opts.session;
+    if (fixes.fixing) throw new HttpError(409, new FixBusyError().message);
+    // exclusive() marks the engine busy synchronously, before its first await.
+    fixes.exclusive(fn).catch((error: unknown) => {
+      this.opts.logger.warn('dashboard fix failed', { error });
+    });
+  }
+
   private async ignore(req: IncomingMessage, res: ServerResponse, rawId: string): Promise<void> {
     const body = parseBody(IgnoreBody, await readJson(req));
     const id = IssueId.safeParse(rawId);
@@ -236,6 +325,61 @@ export class DashboardServer {
       throw error;
     }
   }
+}
+
+function parseId(raw: string): string {
+  const id = IssueId.safeParse(raw);
+  if (!id.success) throw new HttpError(400, 'Bad request');
+  return id.data;
+}
+
+/** FixItBro errors carry safe, user-facing messages (refusals, stale plans, missing issues). */
+function toHttp(error: unknown): unknown {
+  if (error instanceof FixBusyError) return new HttpError(409, error.message);
+  if (error instanceof FixItBroError) {
+    return new HttpError(/not found/i.test(error.message) ? 404 : 409, error.message);
+  }
+  return error;
+}
+
+function fixCall<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (error) {
+    throw toHttp(error);
+  }
+}
+
+async function fixCallAsync<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (error) {
+    throw toHttp(error);
+  }
+}
+
+function planJson(plan: Plan) {
+  return {
+    planId: plan.planId,
+    issueId: plan.issueId,
+    summary: plan.summary,
+    risk: plan.risk,
+    needs_review: plan.needsReview,
+    needs_restart: plan.needsRestart,
+    files: plan.files,
+    diff: plan.diff,
+  };
+}
+
+function fixAllJson(report: FixAllReport) {
+  const skipped = (list: FixAllReport['manual']) =>
+    list.map((s) => ({ issueId: s.issue.id, title: s.issue.title, reason: s.reason }));
+  return {
+    plans: report.plans.map(planJson),
+    files: report.filesChanged,
+    manual: skipped(report.manual),
+    needs_ai: skipped(report.needsAi),
+  };
 }
 
 function bind(server: Server, port: number): Promise<void> {

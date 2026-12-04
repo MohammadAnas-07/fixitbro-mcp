@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http';
 import { connect, createServer, type AddressInfo } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
@@ -126,7 +126,8 @@ describe('DashboardServer', () => {
 
   beforeEach(async () => {
     root = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-dash-')));
-    staticDir = join(root, 'static');
+    // Outside the project root, so it is not mistaken for the app's HTML entry.
+    staticDir = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-static-')));
     mkdirSync(join(staticDir, 'assets'), { recursive: true });
     writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>FixItBro</title>');
     writeFileSync(join(staticDir, 'assets', 'app.js'), 'console.log(1);');
@@ -165,6 +166,7 @@ describe('DashboardServer', () => {
     await dash.close();
     await session.close();
     rmSync(root, { recursive: true, force: true });
+    rmSync(staticDir, { recursive: true, force: true });
   });
 
   const fakeRun = () => ({
@@ -337,6 +339,82 @@ describe('DashboardServer', () => {
     release();
     await pending;
     spy.mockRestore();
+  });
+
+  describe('fix endpoints', () => {
+    const langIssue = async (): Promise<Issue> => {
+      writeFileSync(join(root, 'index.html'), '<!doctype html>\n<html>\n<head></head>\n</html>\n');
+      const base = await fakeIssue();
+      return session.store.putIssue({
+        ...base,
+        type: 'seo',
+        severity: 'low',
+        title: 'Missing lang on <html>',
+        file: null,
+        line: null,
+        fix_kind: 'autofix',
+        details: { scanner: 'seo', rule: 'lang_missing' },
+      });
+    };
+    const post = (path: string, body: unknown, extra: Parameters<typeof send>[1] = {}) =>
+      send(path, { method: 'POST', body: JSON.stringify(body), ...extra });
+
+    it('dry run returns the diff and writes nothing', async () => {
+      const issue = await langIssue();
+      const res = await post(`/api/issues/${issue.id}/dry-run`, {});
+      expect(res.status).toBe(200);
+      const { plan } = JSON.parse(res.body) as { plan: { diff: string; files: string[] } };
+      expect(plan.files).toEqual(['index.html']);
+      expect(plan.diff).toContain('+<html lang="en">');
+      expect(readFileSync(join(root, 'index.html'), 'utf8')).toContain('<html>\n');
+    });
+
+    it('applies only stored plans: raw edits are rejected, unknown plans are refused', async () => {
+      const issue = await langIssue();
+      const raw = await post(`/api/issues/${issue.id}/fix`, {
+        edits: [{ path: 'index.html', find: '<html>', replace: '<html lang="x">' }],
+      });
+      expect(raw.status).toBe(400);
+      const unknown = await post(`/api/issues/${issue.id}/fix`, { planId: crypto.randomUUID() });
+      expect(unknown.status).toBe(404);
+      expect(readFileSync(join(root, 'index.html'), 'utf8')).toContain('<html>\n');
+    });
+
+    it('answers 409 while another fix runs (mutex)', async () => {
+      let release = (): void => undefined;
+      const held = session.fixes.exclusive(() => new Promise<void>((r) => (release = r)));
+      expect((await post('/api/fix-all', { confirm: true })).status).toBe(409);
+      const issue = await langIssue();
+      const { plan } = JSON.parse((await post(`/api/issues/${issue.id}/dry-run`, {})).body) as {
+        plan: { planId: string };
+      };
+      expect((await post(`/api/issues/${issue.id}/fix`, { planId: plan.planId })).status).toBe(409);
+      release();
+      await held;
+    });
+
+    it('fix-all without confirm lists the files that will change', async () => {
+      await langIssue();
+      const res = await post('/api/fix-all', { confirm: false });
+      expect(res.status).toBe(200);
+      expect(JSON.parse(res.body)).toMatchObject({ files: ['index.html'] });
+    });
+
+    it('undo: unknown id 404; token, Origin and rate limit apply', async () => {
+      expect((await post(`/api/fixes/${crypto.randomUUID()}/undo`, {})).status).toBe(404);
+      const id = crypto.randomUUID();
+      expect((await post(`/api/fixes/${id}/undo`, {}, { auth: false })).status).toBe(401);
+      const evil = await post(
+        `/api/fixes/${id}/undo`,
+        {},
+        { headers: { origin: 'http://evil.test' } },
+      );
+      expect(evil.status).toBe(403);
+      const statuses: number[] = [];
+      for (let i = 0; i < 25; i += 1)
+        statuses.push((await post('/api/fix-all', { confirm: false })).status);
+      expect(statuses).toContain(429);
+    });
   });
 
   it('caps the body size and rejects bad input', async () => {
