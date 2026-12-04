@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { renameWithRetry } from '../files/rename.js';
 
 /**
  * Writes via a temp file in the same folder + rename, so a crash never leaves a half-written file.
@@ -17,7 +18,7 @@ export async function atomicWriteFile(abs: string, data: Buffer | string): Promi
   );
   try {
     await writeFile(tmp, data, mode === undefined ? {} : { mode });
-    await rename(tmp, abs);
+    await renameWithRetry(tmp, abs);
   } catch (error) {
     await rm(tmp, { force: true });
     throw error;

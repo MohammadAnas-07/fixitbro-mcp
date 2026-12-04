@@ -16,6 +16,7 @@ import {
   type Run,
 } from '@fixitbro/shared';
 import { z } from 'zod';
+import { renameWithRetry } from '../files/rename.js';
 import { BACKUP_MIN_AGE_MS, enforceRetention, MAX_STORE_BYTES } from './retention.js';
 
 const MAX_RUNS = 20;
@@ -237,7 +238,7 @@ async function atomicWrite(path: string, text: string): Promise<void> {
     if (!isNotFound(error)) throw error;
   });
   try {
-    await rename(tmp, path);
+    await renameWithRetry(tmp, path);
   } catch (error) {
     await rm(tmp, { force: true });
     throw error;
