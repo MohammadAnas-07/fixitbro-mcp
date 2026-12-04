@@ -178,6 +178,30 @@ describe('FixEngine', () => {
     expect(plan('a.js', 'nope')).toThrow(/matches 0 times/);
   });
 
+  it('refuses files that are not UTF-8, and oversized files', () => {
+    const i = add(issue({ type: 'console', details: {} }));
+    writeFileSync(join(root, 'latin1.js'), Buffer.from([0x61, 0xe9, 0x0a]));
+    writeFileSync(join(root, 'big.js'), 'a'.repeat(201 * 1024));
+    const plan = (path: string) => () =>
+      engine.planEdits(i, [{ path, find: 'a', replace: 'b' }], 's');
+    expect(plan('latin1.js')).toThrow(/not UTF-8/);
+    expect(plan('big.js')).toThrow(/over 200 KB/);
+  });
+
+  it('redacts secrets in plan diffs and stored fix records', async () => {
+    const i = add(issue({ type: 'console', details: {} }));
+    writeFileSync(join(root, 'cfg.js'), 'const x = 1;\n');
+    const leak = 'api_key=FAKE_API_KEY_EXAMPLE_123456';
+    const plan = engine.planEdits(
+      i,
+      [{ path: 'cfg.js', find: 'const x = 1;', replace: `const x = '${leak}';` }],
+      's',
+    );
+    expect(plan.diff).not.toContain('FAKE_API_KEY_EXAMPLE_123456');
+    const fix = await engine.exclusive(() => engine.apply(plan));
+    expect(JSON.stringify(store.getFix(fix.id))).not.toContain('FAKE_API_KEY_EXAMPLE_123456');
+  });
+
   it('rolls back a fix whose verification fails, byte-identical', async () => {
     const i = add(issue({ type: 'console', details: {} }));
     writeFileSync(join(root, 'app.js'), 'const a = 1;\r\nrun(a);\r\n');

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { runCommand } from '@fixitbro/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -107,4 +107,60 @@ describe('fix tools end to end (broken-app copy)', () => {
     expect(res.json).toBeNull();
     expect(res.text).toMatch(/Rotate the key first/);
   }, 60_000);
+});
+
+describe('AI patch through apply_fix with a real VERIFY_COMMAND', () => {
+  let h: Harness;
+  beforeAll(async () => {
+    h = await startHarness('broken-app', { VERIFY_COMMAND: 'node check.mjs' });
+    // A project check that the fix itself does not trip in the browser: fails on a marker.
+    writeFileSync(
+      join(h.root, 'check.mjs'),
+      [
+        "import { readFileSync } from 'node:fs';",
+        "if (readFileSync('app.js', 'utf8').includes('BAD_MARKER')) process.exit(1);",
+        '',
+      ].join('\n'),
+    );
+  }, 60_000);
+  afterAll(async () => {
+    await h.close();
+  });
+
+  it('rolls back an edit that fails VERIFY_COMMAND byte-identical, then verifies a good one', async () => {
+    const found = (await h.call('get_console_errors', {})).json as {
+      issues: { id: string; message: string }[] | { items: { id: string; message: string }[] };
+    };
+    const list = Array.isArray(found.issues) ? found.issues : found.issues.items;
+    const typeError = list.find((i) => i.message.includes("reading 'name'"));
+    expect(typeError).toBeDefined();
+    const original = readFileSync(join(h.root, 'app.js'));
+
+    const bad = (
+      await h.call('apply_fix', {
+        issueId: typeError?.id,
+        edits: [
+          {
+            path: 'app.js',
+            find: 'user.profile.name',
+            replace: 'user.profile?.name /* BAD_MARKER */',
+          },
+        ],
+        confirm: true,
+      })
+    ).json as { status: string; reason: string | null };
+    expect(bad.status).toBe('rolled_back');
+    expect(bad.reason).toContain('VERIFY_COMMAND (node check.mjs) failed with exit code 1');
+    expect(readFileSync(join(h.root, 'app.js')).equals(original)).toBe(true);
+
+    const good = (
+      await h.call('apply_fix', {
+        issueId: typeError?.id,
+        edits: [{ path: 'app.js', find: 'user.profile.name', replace: 'user.profile?.name' }],
+        confirm: true,
+      })
+    ).json as { status: string; reason: string | null };
+    expect(good, good.reason ?? '').toMatchObject({ status: 'verified' });
+    expect(readFileSync(join(h.root, 'app.js'), 'utf8')).toContain('user.profile?.name');
+  }, 90_000);
 });
