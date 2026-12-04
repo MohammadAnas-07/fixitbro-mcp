@@ -31,7 +31,11 @@ afterAll(async () => {
 
 describe('vite-app: planted bugs on a real Vite + React dev server', () => {
   it('finds the console TypeError and the failing fetch', async () => {
-    const consoleRes = await h.call('get_console_errors', { reload: true });
+    // The TypeError fires after the /api/profile round trip; on a busy machine (cold Vite deps,
+    // parallel test files) that can land after the first wait window, so keep collecting.
+    let consoleRes = await h.call('get_console_errors', { reload: true });
+    for (let i = 0; i < 10 && !/TypeError[^"]*name/.test(consoleRes.text); i += 1)
+      consoleRes = await h.call('get_console_errors', {});
     expect(consoleRes.isError, consoleRes.text).toBe(false);
     expect(consoleRes.text).toMatch(/TypeError[^"]*name/);
     const network = await h.call('get_network_errors', {});
