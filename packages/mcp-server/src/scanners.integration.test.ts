@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startHarness, type Harness } from './test-helpers.js';
+import { startHarness, unwrap, type Harness } from './test-helpers.js';
 
 // Real Chromium against the fixture apps (spawned through DEV_COMMAND).
 
@@ -190,7 +190,7 @@ describe('scanners against the broken fixture app', () => {
   });
 
   it('keeps titles, hints, prod risk and notes readable (no masking by the output redactor)', () => {
-    const parsed = outputs.map((o) => JSON.parse(o) as Partial<ScanOut & FullOut>);
+    const parsed = outputs.map((o) => unwrap(JSON.parse(o)) as Partial<ScanOut & FullOut>);
     const all = parsed.flatMap((out) =>
       out.issues === undefined ? (out.top ?? []) : items(out as ScanOut),
     );

@@ -29,6 +29,10 @@ import {
   sha256,
 } from './safety.js';
 
+/** apply_fix with AI-written edits: at most this many files and changed lines per call. */
+export const MAX_AI_FILES = 5;
+export const MAX_AI_CHANGED_LINES = 200;
+
 export const PLAN_TTL_MS = 15 * 60_000;
 
 export interface Plan {
@@ -208,20 +212,26 @@ export class FixEngine {
 
   private store_(p: Omit<Plan, 'planId' | 'diff' | 'files' | 'expiresAt'>): Plan {
     const files = groupByFile(p.edits);
+    const maxFiles = p.source === 'ai' ? MAX_AI_FILES : MAX_FIX_FILES;
     if (files.size === 0) throw new FixRefusedError('No edits.');
-    if (files.size > MAX_FIX_FILES)
-      throw new FixRefusedError(`A fix may change at most ${String(MAX_FIX_FILES)} files.`);
+    if (files.size > maxFiles)
+      throw new FixRefusedError(`A fix may change at most ${String(maxFiles)} files.`);
     const diffs: string[] = [];
     for (const [path, edits] of files) {
       const file = readEditable(this.root, path);
       refuseStale(file.hash, edits);
       diffs.push(unifiedDiff(path, file.text ?? '', applyEdits(file.text, edits)));
     }
+    const diff = diffs.join('');
+    if (p.source === 'ai' && changedLines(diff) > MAX_AI_CHANGED_LINES)
+      throw new FixRefusedError(
+        `AI edits may change at most ${String(MAX_AI_CHANGED_LINES)} lines per call; split the fix.`,
+      );
     this.dropExpired();
     const plan: Plan = {
       ...p,
       planId: randomUUID(),
-      diff: redact(diffs.join('')),
+      diff: redact(diff),
       files: [...files.keys()],
       expiresAt: this.now() + PLAN_TTL_MS,
     };
@@ -512,6 +522,13 @@ function refuseSecret(issue: Issue): void {
 
 function refuseStale(hash: string, edits: readonly PlannedEdit[]): void {
   if (edits.some((e) => e.baseHash !== hash)) throw new FixRefusedError('File changed, re-plan.');
+}
+
+/** Added plus removed lines of a unified diff (headers excluded). */
+function changedLines(diff: string): number {
+  return diff
+    .split('\n')
+    .filter((l) => /^[+-]/.test(l) && !l.startsWith('+++') && !l.startsWith('---')).length;
 }
 
 function groupByFile(edits: readonly PlannedEdit[]): Map<string, PlannedEdit[]> {

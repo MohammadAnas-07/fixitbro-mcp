@@ -260,13 +260,20 @@ describe('FixEngine', () => {
     expect(() => engine.getPlan(plan.planId, plan.issueId)).toThrow(/expired/);
   });
 
-  it('refuses more than 25 files in one fix', () => {
+  it('limits AI edits to 5 files and 200 changed lines per call', () => {
     const i = add(issue({ type: 'console', details: {} }));
-    const edits = Array.from({ length: 26 }, (_, n) => {
+    const edits = Array.from({ length: 6 }, (_, n) => {
       writeFileSync(join(root, `f${String(n)}.js`), 'a\n');
       return { path: `f${String(n)}.js`, find: 'a', replace: 'b' };
     });
-    expect(() => engine.planEdits(i, edits, 's')).toThrow(/at most 25 files/);
+    expect(() => engine.planEdits(i, edits, 's')).toThrow(/at most 5 files/);
+    expect(() => engine.planEdits(i, edits.slice(0, 5), 's')).not.toThrow();
+
+    writeFileSync(join(root, 'big.js'), 'x\n');
+    const big = [{ path: 'big.js', find: 'x', replace: 'y\n'.repeat(200) }];
+    expect(() => engine.planEdits(i, big, 's')).toThrow(/at most 200 lines/);
+    const ok = [{ path: 'big.js', find: 'x', replace: 'y\n'.repeat(150) }];
+    expect(() => engine.planEdits(i, ok, 's')).not.toThrow();
   });
 
   it('fix_all: dry run writes nothing; apply chains same-file fixes; undo_run restores', async () => {

@@ -27,8 +27,10 @@ export interface Harness {
 export interface ToolResult {
   isError: boolean;
   text: string;
-  /** Parsed JSON body, or null when the tool returned an error message. */
+  /** Parsed result (null for errors) with `{ untrusted, text }` wrappers replaced by their text. */
   json: unknown;
+  /** Parsed result as sent (untrusted fields still wrapped). */
+  wire: unknown;
 }
 
 export async function freePort(): Promise<number> {
@@ -83,9 +85,12 @@ export async function startHarness(
   const call = async (name: string, args: Record<string, unknown> = {}): Promise<ToolResult> => {
     const result = await client.callTool({ name, arguments: args });
     const content = result.content as { type: string; text?: string }[];
-    const text = content.map((c) => c.text ?? '').join('');
+    const raw = content.map((c) => c.text ?? '').join('');
     const isError = result.isError === true;
-    return { isError, text, json: isError ? null : (JSON.parse(text) as unknown) };
+    // Every result, errors included, is JSON; `text` is the error message for errors.
+    const wire = JSON.parse(raw) as unknown;
+    const text = isError ? (wire as { error: string }).error : raw;
+    return { isError, text, wire, json: isError ? null : unwrap(wire) };
   };
 
   const close = async (): Promise<void> => {
@@ -94,4 +99,13 @@ export async function startHarness(
     rmSync(root, { recursive: true, force: true });
   };
   return { client, app, root, port, call, close, logLines };
+}
+
+/** Replaces every `{ untrusted: true, text }` wrapper by its text, so tests read plain values. */
+export function unwrap(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(unwrap);
+  if (value === null || typeof value !== 'object') return value;
+  const obj = value as Record<string, unknown>;
+  if (obj.untrusted === true && typeof obj.text === 'string') return obj.text;
+  return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, unwrap(v)]));
 }

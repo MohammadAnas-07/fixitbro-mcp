@@ -11,6 +11,7 @@ import { removeDashboardInfo, writeDashboardInfo } from './dashboard/handoff.js'
 import { DashboardServer } from './dashboard/server.js';
 import { FIX_TOOLS } from './fixTools.js';
 import { TOOLS, type ToolContext } from './tools.js';
+import { cleanText, UNTRUSTED_NOTE, untrusted } from './untrusted.js';
 
 export const SERVER_VERSION = '0.0.0';
 /** Hard cap on one tool response, in characters. */
@@ -54,7 +55,10 @@ export function createFixItBro(
       });
     return dashboard;
   };
-  const ctx: ToolContext = { dashboardUrl: async () => (await startDashboard()).url };
+  const ctx: ToolContext = {
+    dashboardUrl: async () => (await startDashboard()).url,
+    state: { confirmedApply: false },
+  };
   const toolEvent = (tool: string, status: 'started' | 'ok' | 'failed') => {
     session.bus.emit({ type: 'tool.called', tool, status, at: new Date().toISOString() });
   };
@@ -62,7 +66,7 @@ export function createFixItBro(
   server.server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: all.map((t) => ({
       name: t.name,
-      description: t.description,
+      description: t.description + UNTRUSTED_NOTE,
       inputSchema: toInputSchema(t.input),
     })),
   }));
@@ -128,10 +132,14 @@ function render(result: unknown, redactOutput: boolean): string {
   return JSON.stringify({
     truncated: true,
     note: 'Output too large; narrow the request.',
-    preview: text.slice(0, MAX_OUTPUT_CHARS - 200),
+    preview: untrusted(text, MAX_OUTPUT_CHARS - 200),
   });
 }
 
+/** Errors are JSON too; the message may echo input (a path), so hidden characters are stripped. */
 function fail(message: string): CallToolResult {
-  return { isError: true, content: [{ type: 'text', text: message }] };
+  return {
+    isError: true,
+    content: [{ type: 'text', text: JSON.stringify({ error: cleanText(redact(message), 500) }) }],
+  };
 }
