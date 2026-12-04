@@ -1,6 +1,7 @@
 import { spawnSync, type ChildProcess } from 'node:child_process';
 import spawn from 'cross-spawn';
 import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { redact, type Logger } from '@fixitbro/shared';
 import type { RawServerError, ServerErrorKind } from '../issues/raw.js';
 import { parseStack } from '../issues/stack.js';
@@ -93,12 +94,19 @@ export class ServerLogs {
         r();
       }),
     );
-    this.kill('SIGTERM');
-    const timer = setTimeout(() => {
-      this.kill('SIGKILL');
-    }, graceMs);
+    if (process.platform === 'win32') {
+      this.kill(); // taskkill /T /F: the whole tree at once.
+      await exited;
+      return;
+    }
+    // POSIX: the group, not only its leader. A wrapper can exit on SIGTERM while a child ignores
+    // it, so wait for the whole group (by the pid captured here) and then SIGKILL what is left.
+    const group = child.pid;
+    signalGroup(group, 'SIGTERM', this.logger);
+    const deadline = Date.now() + graceMs;
+    while (groupAlive(group) && Date.now() < deadline) await sleep(50);
+    if (groupAlive(group)) signalGroup(group, 'SIGKILL', this.logger);
     await exited;
-    clearTimeout(timer);
   }
 
   /** Last `n` lines. */
@@ -200,6 +208,25 @@ const DETECTORS: [ServerErrorKind, RegExp][] = [
 const STACK_LINE = /^\s+at /;
 
 /** Finds error lines (with their following stack frames) in server output. */
+/** True while any process of the POSIX process group still exists. */
+function groupAlive(pgid: number): boolean {
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (error) {
+    return error instanceof Error && 'code' in error && error.code === 'EPERM';
+  }
+}
+
+function signalGroup(pgid: number, signal: NodeJS.Signals, logger: Logger): void {
+  try {
+    process.kill(-pgid, signal);
+  } catch (error) {
+    if (!(error instanceof Error && 'code' in error && error.code === 'ESRCH'))
+      logger.warn('could not stop dev command', { error });
+  }
+}
+
 export function detectServerErrors(lines: readonly LogLine[]): RawServerError[] {
   const found: RawServerError[] = [];
   let current: RawServerError | null = null;
