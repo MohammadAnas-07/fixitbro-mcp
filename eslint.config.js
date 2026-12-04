@@ -12,7 +12,9 @@ export default defineConfig(
     languageOptions: {
       globals: globals.node,
       parserOptions: {
-        projectService: { allowDefaultProject: ['vitest.config.ts', 'playwright.config.ts'] },
+        projectService: {
+          allowDefaultProject: ['vitest.config.ts', 'playwright.config.ts', 'scripts/*.d.mts'],
+        },
         tsconfigRootDir: import.meta.dirname,
       },
     },

@@ -21,8 +21,9 @@ export const PROBE_PATHS = [
 
 const MAX_MAPS = 20;
 const NOT_FOUND_PROBE = '/__fixitbro_probe_404';
+// Bounded, line-local quantifiers: unbounded `[^\n]*...[^\n)]*:\d+` backtracks quadratically.
 const STACK_TRACE =
-  /\n\s+at [^\n]*\(?(?:file:\/\/|\/|[A-Za-z]:\\)[^\n)]*:\d+:\d+\)?|Traceback \(most recent call last\)|\bat [\w$.<>]+ \((?:\/|[A-Za-z]:\\)[^)]+:\d+:\d+\)/;
+  /\n[ \t]+at [^\n(]{0,200}\(?(?:file:\/\/|\/|[A-Za-z]:\\)[^\n()]{0,300}:\d+:\d+\)?|Traceback \(most recent call last\)|\bat [\w$.<>]{1,200} \((?:\/|[A-Za-z]:\\)[^\n()]{1,300}:\d+:\d+\)/;
 const DIR_LISTING = /<title>\s*(?:Index of|Directory listing|Listing of)\b|<h1>\s*Index of \//i;
 
 type Check = (
@@ -42,7 +43,7 @@ const isFallback = (res: FetchResult, p: Probe) => p.fallback !== null && res.bo
 const envCheck: Check = (res, p) =>
   ok(res) &&
   !isFallback(res, p) &&
-  /^\s*[A-Z_][A-Z0-9_]*\s*=/m.test(res.body) &&
+  /^[ \t]*[A-Z_][A-Z0-9_]*[ \t]*=/m.test(res.body) &&
   !/<html/i.test(res.body)
     ? {
         severity: 'critical',

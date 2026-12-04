@@ -128,7 +128,7 @@ const GENERIC_ASSIGNMENT =
   /["']?([A-Za-z_$][\w$.-]{0,60})["']?\s*[:=]\s*["'`]([^"'`\s]{16,200})["'`]/g;
 
 const PLACEHOLDER =
-  /fake|example|sample|dummy|placeholder|changeme|change_me|your[_-]|xxxx|\*\*\*\*|redacted|<[^>]+>|\$\{|process\.env|import\.meta|^test$|todo/i;
+  /fake|example|sample|dummy|placeholder|changeme|change_me|your[_-]|xxxx|\*\*\*\*|redacted|<[^<>]+>|\$\{|process\.env|import\.meta|^test$|todo/i;
 
 export function isPlaceholder(value: string): boolean {
   return PLACEHOLDER.test(value) || /^(.)\1+$/.test(value);

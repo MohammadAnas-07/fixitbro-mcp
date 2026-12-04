@@ -10,13 +10,16 @@ export function mask(secret: string): string {
   return `${secret.slice(0, KEEP)}${MASK}${secret.slice(-KEEP)}`;
 }
 
-const SENSITIVE_NAME =
-  '[A-Za-z0-9_.-]*(?:passw(?:or)?d|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|credential|session|cookie)[A-Za-z0-9_.-]*';
+const SENSITIVE_WORD =
+  'passw(?:or)?d|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|credential|session|cookie';
+const SENSITIVE_NAME = `[A-Za-z0-9_.-]*(?:${SENSITIVE_WORD})[A-Za-z0-9_.-]*`;
 
 interface Rule {
   pattern: RegExp;
   /** Index of the capture group holding the secret; 0 = whole match. */
   group: number;
+  /** Extra check on a match (kept out of the regex so it stays linear). */
+  accept?: (groups: readonly unknown[], match: string) => boolean;
 }
 
 // Order matters: specific formats first, generic shapes last.
@@ -39,18 +42,26 @@ const RULES: Rule[] = [
   // Cookie / Set-Cookie header values
   { pattern: /\b(?:Set-)?Cookie\s*:\s*([^\r\n]+)/gi, group: 1 },
   // Credentials in URLs: scheme://user:password@host
-  { pattern: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:([^\s@/]+)@/gi, group: 1 },
-  // name=value / "name": "value" / .env lines with a sensitive name
   {
-    pattern: new RegExp(`\\b${SENSITIVE_NAME}["']?\\s*[:=]\\s*["']?([^\\s"'&,;}]+)`, 'gi'),
+    pattern: /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@]{1,256}:([^\s@/]{1,256})@/gi,
+    group: 1,
+  },
+  // name=value / "name": "value" / .env lines with a sensitive name. Only whole name runs are
+  // tried (lookbehind), with a bounded keyword lookahead, so the scan stays linear.
+  {
+    pattern: new RegExp(
+      `(?<![A-Za-z0-9_.-])(?=[A-Za-z0-9_.-]{0,100}?(?:${SENSITIVE_WORD}))[A-Za-z0-9_.-]{1,100}(?![A-Za-z0-9_.-])["']?\\s*[:=]\\s*["']?([^\\s"'&,;}]+)`,
+      'gi',
+    ),
     group: 1,
   },
   // Long hex (32+)
   { pattern: /\b[a-f0-9]{32,}\b/gi, group: 0 },
   // Long base64/base64url-like (40+, upper + lower + digit). '/' is left out so file paths survive.
   {
-    pattern: /(?=[\w+-]*[A-Z])(?=[\w+-]*[a-z])(?=[\w+-]*\d)[\w+-]{40,}={0,2}/g,
+    pattern: /(?<![\w+-])[\w+-]{40,}={0,2}/g,
     group: 0,
+    accept: (_groups, match) => /[A-Z]/.test(match) && /[a-z]/.test(match) && /\d/.test(match),
   },
 ];
 
@@ -59,12 +70,13 @@ const ALREADY_SAFE = /\*\*\*\*|^\[REDACTED\]$|^(?:Bearer|Basic)$/i;
 
 export function redact(text: string): string {
   return RULES.reduce(
-    (acc, { pattern, group }) =>
+    (acc, { pattern, group, accept }) =>
       acc.replace(pattern, (match: string, ...groups: unknown[]) => {
         const secret = group === 0 ? match : groups[group - 1];
         if (typeof secret !== 'string' || ALREADY_SAFE.test(secret)) {
           return match;
         }
+        if (accept !== undefined && !accept(groups, match)) return match;
         return match.replace(secret, mask(secret));
       }),
     text,

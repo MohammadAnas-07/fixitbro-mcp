@@ -45,18 +45,23 @@ const escapeAttr = (v: string): string =>
 function setAttr(tag: string, name: string, value: string): string {
   const existing = new RegExp(`(\\s${name}\\s*=\\s*)(["'])(.*?)\\2`, 'i');
   if (existing.test(tag)) return tag.replace(existing, `$1"${escapeAttr(value)}"`);
-  const end = /(\s*)(\/?>)$/.exec(tag);
-  if (end === null) throw new FixRefusedError('Malformed tag; needs an AI patch.');
-  const space = end[1] !== '' ? end[1] : end[2] === '/>' ? ' ' : '';
-  return `${tag.slice(0, end.index)} ${name}="${escapeAttr(value)}"${space ?? ''}${end[2] ?? '>'}`;
+  // Split off the closing `>` / `/>` and the whitespace before it without a regex (`\s*...$`
+  // backtracks quadratically on long whitespace runs).
+  const close = tag.endsWith('/>') ? '/>' : tag.endsWith('>') ? '>' : null;
+  if (close === null) throw new FixRefusedError('Malformed tag; needs an AI patch.');
+  const body = tag.slice(0, -close.length);
+  const trimmed = body.trimEnd();
+  const ws = body.slice(trimmed.length);
+  const space = ws !== '' ? ws : close === '/>' ? ' ' : '';
+  return `${trimmed} ${name}="${escapeAttr(value)}"${space}${close}`;
 }
 
 /** Head insertion after <meta charset> (or right after <head>), matching the indentation. */
 function insertInHead(text: string, lines: readonly string[]): TextEdit {
-  const head = single(tags(text, /<head\b[^>]*>/gi), '<head>');
+  const head = single(tags(text, /<head\b[^<>]*>/gi), '<head>');
   const close = text.search(/<\/head>/i);
   if (close < head.end) throw new FixRefusedError('No </head>; needs an AI patch.');
-  const charset = /<meta\s+charset[^>]*>/i.exec(text.slice(head.end, close));
+  const charset = /<meta\s+charset[^<>]*>/i.exec(text.slice(head.end, close));
   const anchorEnd = charset === null ? head.end : head.end + charset.index + charset[0].length;
   const lineStart = text.lastIndexOf('\n', anchorEnd - 1) + 1;
   const baseIndent = /^[ \t]*/.exec(text.slice(lineStart))?.[0] ?? '';
@@ -117,7 +122,7 @@ const titleFixer: Fixer = {
   matches: matchRule('seo', 'title_missing'),
   plan: (_issue, root) => ({
     edits: entryPlan(root, (text) => {
-      const empty = tags(text, /<title\b[^>]*>\s*<\/title>/gi);
+      const empty = tags(text, /<title\b[^<>]*>\s*<\/title>/gi);
       if (empty[0] !== undefined) {
         const t = single(empty, 'empty <title>');
         return [spliceEdit(text, t.start, t.end, `<title>${TITLE_PLACEHOLDER}</title>`)];
@@ -136,7 +141,7 @@ const langFixer: Fixer = {
   matches: matchRule('seo', 'lang_missing'),
   plan: (_issue, root) => ({
     edits: entryPlan(root, (text) => {
-      const html = single(tags(text, /<html\b[^>]*>/gi), '<html> tag');
+      const html = single(tags(text, /<html\b[^<>]*>/gi), '<html> tag');
       return [spliceEdit(text, html.start, html.end, setAttr(html.text, 'lang', 'en'))];
     }),
     summary: 'Add lang="en" to <html> (change it if the page is not in English).',
@@ -151,7 +156,7 @@ function imageTag(text: string, issue: Issue): Tag {
   if (route === '') throw new FixRefusedError('Issue has no image path.');
   const norm = (src: string): string => src.split(/[?#]/)[0]?.replace(/^\.?\/+/, '') ?? '';
   return single(
-    tags(text, /<img\b[^>]*>/gi).filter((t) => norm(attr(t.text, 'src') ?? '') === route),
+    tags(text, /<img\b[^<>]*>/gi).filter((t) => norm(attr(t.text, 'src') ?? '') === route),
     `<img> for /${route} in the HTML entry`,
   );
 }

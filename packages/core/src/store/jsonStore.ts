@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   EvidenceSchema,
@@ -146,20 +146,25 @@ export class JsonStore {
     await this.persist('evidence', [...this.evidence.values()]);
   }
 
+  /** The store file, else its `.bak` copy (previous good write), else empty. Never throws on bad data. */
   private async read<T>(kind: Kind, schema: z.ZodType<T>): Promise<T[]> {
     const path = join(this.dir, FILES[kind]);
-    let text: string;
-    try {
-      text = await readFile(path, 'utf8');
-    } catch (error) {
-      if (isNotFound(error)) return [];
-      throw error;
+    const main = await readRecords(path, schema);
+    if (main.ok) return main.data;
+    if (main.exists) {
+      // Keep the bad file for inspection.
+      this.logger.warn('store file invalid, trying the backup copy', { file: FILES[kind] });
+      await rename(path, `${path}.invalid`).catch((error: unknown) => {
+        this.logger.warn('could not move the invalid store file', { file: FILES[kind], error });
+      });
     }
-    const parsed = z.array(schema).safeParse(safeJson(text));
-    if (parsed.success) return parsed.data;
-    // Keep the bad file for inspection and start fresh instead of crashing.
-    this.logger.warn('store file invalid, starting empty', { file: FILES[kind] });
-    await rename(path, `${path}.invalid`);
+    const backup = await readRecords(`${path}.bak`, schema);
+    if (backup.ok) {
+      if (main.exists) this.logger.warn('store restored from backup', { file: FILES[kind] });
+      return backup.data;
+    }
+    if (main.exists || backup.exists)
+      this.logger.warn('store file and backup invalid, starting empty', { file: FILES[kind] });
     return [];
   }
 
@@ -173,9 +178,27 @@ export class JsonStore {
   }
 }
 
+type ReadResult<T> = { ok: true; data: T[] } | { ok: false; exists: boolean };
+
+async function readRecords<T>(path: string, schema: z.ZodType<T>): Promise<ReadResult<T>> {
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    if (isNotFound(error)) return { ok: false, exists: false };
+    throw error;
+  }
+  const parsed = z.array(schema).safeParse(safeJson(text));
+  return parsed.success ? { ok: true, data: parsed.data } : { ok: false, exists: true };
+}
+
+/** Temp file + rename; the previous good file is kept as `.bak` for recovery. */
 async function atomicWrite(path: string, text: string): Promise<void> {
   const tmp = `${path}.${randomUUID()}.tmp`;
   await writeFile(tmp, text, 'utf8');
+  await copyFile(path, `${path}.bak`).catch((error: unknown) => {
+    if (!isNotFound(error)) throw error;
+  });
   try {
     await rename(tmp, path);
   } catch (error) {

@@ -286,7 +286,7 @@ async function robotsAndSitemap(ctx: ScanContext): Promise<IssueDraft[]> {
         prodRisk: 'Crawlers get no guidance and cannot find the sitemap.',
       }),
     );
-  } else if (/user-agent:\s*\*[^]*?^\s*disallow:\s*\/\s*$/im.test(robots.body)) {
+  } else if (disallowsAll(robots.body)) {
     out.push(
       seo({
         severity: 'high',
@@ -298,7 +298,7 @@ async function robotsAndSitemap(ctx: ScanContext): Promise<IssueDraft[]> {
       }),
     );
   }
-  const named = robotsOk ? /^\s*sitemap:\s*(\S+)/im.exec(robots.body)?.[1] : undefined;
+  const named = robotsOk ? /^[ \t]*sitemap:[ \t]*(\S+)/im.exec(robots.body)?.[1] : undefined;
   const sitemapPath =
     named !== undefined && URL.canParse(named) && new URL(named).origin === ctx.fetch.origin
       ? new URL(named).pathname
@@ -401,4 +401,15 @@ export async function faviconCheck(ctx: ScanContext, snap: PageSnapshot): Promis
         'Tabs, bookmarks and search results show a blank icon; browsers log a 404 on every visit.',
     }),
   ];
+}
+
+/** A `Disallow: /` line after `User-agent: *`. Line by line: a regex spanning lines backtracks. */
+function disallowsAll(robots: string): boolean {
+  let anyAgent = false;
+  for (const raw of robots.split('\n')) {
+    const line = raw.trim().toLowerCase();
+    if (/^user-agent:[ \t]*\*$/.test(line)) anyAgent = true;
+    else if (anyAgent && /^disallow:[ \t]*\/$/.test(line)) return true;
+  }
+  return false;
 }
