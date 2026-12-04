@@ -132,7 +132,7 @@ export const TOOLS: ToolDef[] = [
       return {
         mapped: true,
         id: issue.id,
-        file: window.file,
+        file: untrusted(window.file),
         line: window.line,
         error: untrusted(issue.title),
         code: untrusted(window.code, 20_000),
@@ -162,7 +162,7 @@ export const TOOLS: ToolDef[] = [
             id: i.id,
             type: i.type,
             title: untrusted(i.title),
-            file: i.file,
+            file: untrustedOrNull(i.file),
             line: i.line,
           })),
         ),
@@ -253,7 +253,7 @@ function scanItem(i: Issue) {
     severity: i.severity,
     category: i.type,
     title: untrusted(i.title),
-    ...(i.file === null ? {} : { file: i.file, line: i.line }),
+    ...(i.file === null ? {} : { file: untrusted(i.file), line: i.line }),
     evidence: untrustedOrNull(i.evidence_redacted),
     fix_kind: i.fix_kind,
     fix_hint: i.fix_hint,
@@ -279,7 +279,7 @@ function consoleItem(i: Issue) {
     status: i.status,
     message: untrusted(i.title),
     count: i.count,
-    file: i.file,
+    file: untrustedOrNull(i.file),
     line: i.line,
     column: i.details.column ?? null,
   };
@@ -292,7 +292,7 @@ function serverItem(i: Issue) {
     severity: i.severity,
     message: untrusted(i.title),
     count: i.count,
-    file: i.file,
+    file: untrustedOrNull(i.file),
     line: i.line,
   };
 }
