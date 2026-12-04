@@ -2,11 +2,13 @@
 // Secret scan for this repo.
 //   node scripts/scan-secrets.mjs           scan all tracked files (CI)
 //   node scripts/scan-secrets.mjs --staged  scan staged content only (pre-commit)
+//   node scripts/scan-secrets.mjs --history every line ever added in any commit (CI)
 // Uses gitleaks when it is on PATH, otherwise the built-in rules below.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 
 const staged = process.argv.includes('--staged');
+const history = process.argv.includes('--history');
 
 const RULES = [
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
@@ -50,13 +52,46 @@ function scanFile(file, content) {
     .toString('utf8')
     .split('\n')
     .forEach((line, i) => {
-      for (const [name, pattern] of RULES) {
-        const match = pattern.exec(line);
-        // Judge the value, not the key name: `fake_password = "real"` must still be caught.
-        if (match && !ALLOW.test(match[1] ?? match[0])) findings.push(`${file}:${i + 1}  ${name}`);
-      }
+      findings.push(...scanLine(`${file}:${i + 1}`, line));
     });
   return findings;
+}
+
+/** Every added line of every commit on every ref, as [`<commit>:<file>:<line>`, text]. */
+function historyLines() {
+  const out = git([
+    'log',
+    '--all',
+    '-p',
+    '-U0',
+    '--no-color',
+    '--no-ext-diff',
+    '--format=commit %H',
+  ]);
+  const lines = [];
+  let commit = '';
+  let file = '';
+  let lineNo = 0;
+  for (const line of out.split('\n')) {
+    if (line.startsWith('commit ')) commit = line.slice(7, 19);
+    else if (line.startsWith('+++ ')) file = line.slice(6);
+    else if (line.startsWith('@@')) lineNo = Number(/\+(\d+)/.exec(line)?.[1] ?? 0);
+    else if (line.startsWith('+') && file !== 'pnpm-lock.yaml') {
+      lines.push([`${commit}:${file}:${String(lineNo)}`, line.slice(1)]);
+      lineNo += 1;
+    }
+  }
+  return lines;
+}
+
+/** Judges the value, not the key name: `fake_password = "real"` must still be caught. */
+function scanLine(where, line) {
+  const found = [];
+  for (const [name, pattern] of RULES) {
+    const match = pattern.exec(line);
+    if (match && !ALLOW.test(match[1] ?? match[0])) found.push(`${where}  ${name}`);
+  }
+  return found;
 }
 
 function hasGitleaks() {
@@ -66,17 +101,22 @@ function hasGitleaks() {
 function runGitleaks() {
   const args = staged
     ? ['git', '--pre-commit', '--staged', '--redact', '--no-banner']
-    : ['dir', '.', '--redact', '--no-banner'];
+    : history
+      ? ['git', '.', '--log-opts=--all', '--redact', '--no-banner']
+      : ['dir', '.', '--redact', '--no-banner'];
   return spawnSync('gitleaks', args, { stdio: 'inherit' }).status ?? 1;
 }
 
 function runBuiltIn() {
-  const findings = listFiles().flatMap((file) => {
-    const content = readContent(file);
-    return content === null ? [] : scanFile(file, content);
-  });
+  const findings = history
+    ? historyLines().flatMap(([where, line]) => scanLine(where, line))
+    : listFiles().flatMap((file) => {
+        const content = readContent(file);
+        return content === null ? [] : scanFile(file, content);
+      });
+  const scope = staged ? 'staged files' : history ? 'all commits on all refs' : 'tracked files';
   if (findings.length === 0) {
-    console.error(`secret scan: no secrets found (${staged ? 'staged files' : 'tracked files'})`);
+    console.error(`secret scan: no secrets found (${scope})`);
     return 0;
   }
   console.error('secret scan: possible secrets found (values hidden):');
