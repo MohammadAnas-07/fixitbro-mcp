@@ -119,7 +119,10 @@ export function IssuesPage({
               const issue = id === null ? undefined : state.issues.find((i) => i.id === id);
               return issue === undefined ? ' (fix all)' : `: ${issue.title}`;
             })()}
-            . {state.live.fixFailure.reason} Nothing was changed.
+            . {state.live.fixFailure.reason}{' '}
+            {state.live.fixFailure.issue_id === null
+              ? 'Fixes applied before the error stay; undo the run from History if needed.'
+              : 'Nothing was changed.'}
           </div>
         )}
         {body}

@@ -27,6 +27,7 @@ FixItBro: MCP server for localhost debugging. Collects console errors, failed ne
 - Short imperative titles with prefix: `docs:`, `feat(core):`, `fix(mcp):`, `chore:`.
 - No AI mention, co-author or attribution lines in commits, PR titles or PR descriptions.
 - PR: short title, 3-5 line plain description.
+- Do not merge until CI, Codex and CodeRabbit have all finished and every comment is read. If a review is still running, wait (check every 2 minutes, up to 15 minutes). Merge with a merge commit.
 
 ## Coding (full list: docs/rules.md)
 

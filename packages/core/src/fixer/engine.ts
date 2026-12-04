@@ -423,31 +423,35 @@ export class FixEngine {
     report.runId = run.id;
     await this.hooks.baseline();
     const files = new Set<string>();
-    for (const issue of candidates) {
-      const plan = this.tryPreview(issue, report)[0];
-      if (plan !== undefined) {
-        if (run.fix_ids.length >= MAX_FIXES) {
-          // The store keeps MAX_FIXES records; more would make the run impossible to undo.
-          report.needsAi.push({
-            issue,
-            reason: `Skipped: run limit of ${String(MAX_FIXES)} fixes.`,
-          });
-        } else if (new Set([...files, ...plan.files]).size > MAX_FIX_FILES) {
-          report.needsAi.push({
-            issue,
-            reason: `Skipped: run limit of ${String(MAX_FIX_FILES)} files.`,
-          });
-        } else {
-          const fix = await this.apply(plan, run.id);
-          report.fixes.push(fix);
-          if (APPLIED.has(fix.status)) for (const f of plan.files) files.add(f);
-          run = { ...run, fix_ids: [...run.fix_ids, fix.id] };
+    try {
+      for (const issue of candidates) {
+        const plan = this.tryPreview(issue, report)[0];
+        if (plan !== undefined) {
+          if (run.fix_ids.length >= MAX_FIXES) {
+            // The store keeps MAX_FIXES records; more would make the run impossible to undo.
+            report.needsAi.push({
+              issue,
+              reason: `Skipped: run limit of ${String(MAX_FIXES)} fixes.`,
+            });
+          } else if (new Set([...files, ...plan.files]).size > MAX_FIX_FILES) {
+            report.needsAi.push({
+              issue,
+              reason: `Skipped: run limit of ${String(MAX_FIX_FILES)} files.`,
+            });
+          } else {
+            const fix = await this.apply(plan, run.id);
+            report.fixes.push(fix);
+            if (APPLIED.has(fix.status)) for (const f of plan.files) files.add(f);
+            run = { ...run, fix_ids: [...run.fix_ids, fix.id] };
+          }
         }
+        run = await this.putRun({ ...run, done: run.done + 1 });
       }
-      run = await this.putRun({ ...run, done: run.done + 1 });
+    } finally {
+      // A thrown error (e.g. the store) must not leave the run "running" forever.
+      report.filesChanged = [...files];
+      await this.putRun({ ...run, status: 'done', finished_at: iso(this.now()) });
     }
-    report.filesChanged = [...files];
-    await this.putRun({ ...run, status: 'done', finished_at: iso(this.now()) });
     return report;
   }
 
