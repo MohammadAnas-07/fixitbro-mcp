@@ -200,4 +200,15 @@ describe('isLocalCdpUrl', () => {
     expect(isLocalCdpUrl('http://localhost:9222')).toBe(true);
     expect(isLocalCdpUrl('ws://evil.com:9222')).toBe(false);
   });
+
+  it('is not prototype-polluted by __proto__, constructor or prototype keys in env', () => {
+    const env = JSON.parse(
+      `{"__proto__":{"polluted":"yes"},"constructor":{"prototype":{"polluted":"yes"}},"prototype":"x","TARGET_URL":"http://localhost:3000","PROJECT_ROOT":${JSON.stringify(root)}}`,
+    ) as NodeJS.ProcessEnv;
+    const config = loadConfig(env);
+    expect(config.targetUrl).toBe('http://localhost:3000');
+    expect(Object.prototype).not.toHaveProperty('polluted');
+    expect(Object.getPrototypeOf(config)).toBe(Object.prototype);
+    expect((config as unknown as Record<string, unknown>).polluted).toBeUndefined();
+  });
 });

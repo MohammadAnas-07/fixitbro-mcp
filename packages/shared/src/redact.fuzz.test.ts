@@ -118,3 +118,20 @@ describe('redactor fuzz', () => {
     expect(performance.now() - t0).toBeLessThan(2000);
   });
 });
+
+describe('redactor pathological input', () => {
+  it.each([
+    ['token + spaces', `token${' '.repeat(50_000)}`],
+    ['dotted run', 'a.'.repeat(25_000)],
+    ['dash run then =', `${'x-'.repeat(25_000)}=`],
+    ['name run then =', `${'api_key_'.repeat(6000)}=`],
+    ['url-like run', `${'a+'.repeat(20_000)}://`],
+    ['colons', `x://${'a:'.repeat(20_000)}`],
+    ['PEM start only', `-----BEGIN RSA ${['PRIVATE', 'KEY'].join(' ')}-----${'A'.repeat(50_000)}`],
+  ])('%s runs under 100 ms', (_name, text) => {
+    redact(text.slice(0, 1000)); // warm-up
+    const t0 = performance.now();
+    redact(text);
+    expect(performance.now() - t0).toBeLessThan(100);
+  });
+});
