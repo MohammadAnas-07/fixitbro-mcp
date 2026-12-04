@@ -41,9 +41,10 @@ const RULES: Rule[] = [
   },
   // Cookie / Set-Cookie header values
   { pattern: /\b(?:Set-)?Cookie\s*:\s*([^\r\n]+)/gi, group: 1 },
-  // Credentials in URLs: scheme://user:password@host
+  // Credentials in URLs: scheme://user:password@host, any length. Each match can start only right
+  // after a "://", and user and password are single runs ending at ':' and '@', so it stays linear.
   {
-    pattern: /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@]{1,256}:([^\s@/]{1,256})@/gi,
+    pattern: /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@]+:([^\s@/]+)@/gi,
     group: 1,
   },
   // name=value / "name": "value" / .env lines with a sensitive name. Only whole name runs are
