@@ -1,11 +1,15 @@
 import { redact } from '@fixitbro/shared';
 import type { IssueDraft } from '../issues/build.js';
 import { finding, isVendorUrl, shortUrl, type ScanContext, type Scanner } from './context.js';
+import { isViteDevServer } from './snapshot.js';
 
 const DEV_BANNER =
   /\b(?:development mode|dev(?:elopment)? build|NODE_ENV\s*[:=]\s*["']?development|this is a development (?:server|build)|not for production)\b/i;
 const FRAMEWORK_DEV_WARNING =
   /^(?:Download the React DevTools|Warning: |\[Vue warn\]|You are running Vue in development mode|You are running a development build of React|\[HMR\]|\[vite\] connect)/;
+/** Lines a dev server prints by design; only a finding when a production page prints them. */
+const DEV_MODE_BANNER =
+  /^(?:Download the React DevTools|You are running Vue in development mode|You are running a development build of React|\[HMR\]|\[vite\] connect)/;
 const DATA_LOG =
   /[{[]\s*"?[\w$]+"?\s*:|\b(?:email|user(?:name|_?id)?|password|token|phone|address)\b\s*[:=]/i;
 const DEBUGGER = /(?:^|[;{}\s])debugger\s*;/m;
@@ -37,7 +41,10 @@ export const prodRiskScanner: Scanner = {
         }),
       );
     }
-    const devWarnings = snap.console.filter((c) => FRAMEWORK_DEV_WARNING.test(c.text));
+    const dev = isViteDevServer(snap);
+    const devWarnings = snap.console.filter(
+      (c) => FRAMEWORK_DEV_WARNING.test(c.text) && !(dev && DEV_MODE_BANNER.test(c.text)),
+    );
     if (devWarnings.length > 0) {
       out.push(
         finding('prod_risk', {
