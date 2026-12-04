@@ -6,6 +6,7 @@ import { FixRefusedError } from '../errors.js';
 import { MAX_FILE_BYTES } from '../files/fileReader.js';
 import {
   isInsideRoot,
+  normalizeProjectPath,
   pathSegments,
   realPath,
   toProjectPath,
@@ -55,7 +56,7 @@ export interface WritableFile {
 export function resolveWritable(root: string, path: string): WritableFile {
   const unsafe = unsafePathReason(path);
   if (unsafe !== null) throw new FixRefusedError(unsafe);
-  const abs = resolve(root, path);
+  const abs = resolve(root, normalizeProjectPath(path));
   if (!isInsideRoot(root, abs)) throw new FixRefusedError('File is outside PROJECT_ROOT.');
   refuseProtected(toProjectPath(root, abs));
   const exists = existsSync(abs);

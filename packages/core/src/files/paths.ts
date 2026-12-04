@@ -46,6 +46,14 @@ export function unsafePathReason(path: string): string | null {
   return null;
 }
 
+/**
+ * Forward slashes only. A Windows AI client sends `src\app.js`; on POSIX that would be one literal
+ * file name. Call after unsafePathReason and before resolve.
+ */
+export function normalizeProjectPath(path: string): string {
+  return path.replaceAll('\\', '/');
+}
+
 /** Root-relative path segments, lower-cased: Windows and macOS match names case-insensitively. */
 export function pathSegments(projectPath: string): string[] {
   return projectPath.toLowerCase().split(/[\\/]/);

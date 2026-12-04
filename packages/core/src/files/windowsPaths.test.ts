@@ -7,6 +7,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -109,8 +110,18 @@ describe('Windows and path hardening', () => {
     expect(resolveWritable(lower, 'src/app.js').path).toBe('src/app.js');
   });
 
-  it('maps a real 8.3 short root to the same long form (GitHub runners use RUNNER~1)', () => {
-    // The root itself may be a short name; the file realpath must still compare inside it.
-    expect(resolveWritable(root, 'src/app.js').exists).toBe(true);
+  it('accepts a root given as an 8.3 short path (GitHub Windows runners use RUNNER~1)', () => {
+    if (process.platform !== 'win32') return;
+    const out = spawnSync('cmd', ['/d', '/s', '/c', `"for %I in ("${root}") do @echo %~sI"`], {
+      encoding: 'utf8',
+      windowsHide: true,
+      windowsVerbatimArguments: true,
+    });
+    const short = out.stdout.trim();
+    // 8.3 names can be disabled per volume; then there is nothing to compare.
+    if (short === '' || short.toLowerCase() === root.toLowerCase()) return;
+    expect(short).toMatch(/~\d/);
+    expect(resolveWritable(short, 'src/app.js').path).toBe('src/app.js');
+    expect(resolveProjectFile(short, 'src/app.js')).toBe(join(root, 'src', 'app.js'));
   });
 });

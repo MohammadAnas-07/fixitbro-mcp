@@ -2,7 +2,14 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { redact } from '@fixitbro/shared';
 import { FixItBroError } from '../errors.js';
-import { isInsideRoot, pathSegments, realPath, toProjectPath, unsafePathReason } from './paths.js';
+import {
+  isInsideRoot,
+  normalizeProjectPath,
+  pathSegments,
+  realPath,
+  toProjectPath,
+  unsafePathReason,
+} from './paths.js';
 
 export const MAX_FILE_BYTES = 200 * 1024;
 const BLOCKED_DIRS = new Set(['.git', 'node_modules', '.fixitbro']);
@@ -33,7 +40,7 @@ export function isBlockedPath(projectPath: string): boolean {
 export function resolveProjectFile(root: string, path: string): string {
   const unsafe = unsafePathReason(path);
   if (unsafe !== null) throw new FixItBroError(unsafe);
-  const abs = resolve(root, path);
+  const abs = resolve(root, normalizeProjectPath(path));
   if (!isInsideRoot(root, abs)) throw new FixItBroError('File is outside PROJECT_ROOT.');
   if (isBlockedPath(toProjectPath(root, abs)))
     throw new FixItBroError('File is blocked for reading.');
