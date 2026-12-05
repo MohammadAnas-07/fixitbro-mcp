@@ -45,13 +45,13 @@ html {
 @keyframes enter {
   from {
     opacity: 0;
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 }
 @keyframes slide {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-6px);
   }
 }
 @keyframes panel {
@@ -63,7 +63,7 @@ html {
 @keyframes pop {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.95);
   }
 }
 @keyframes shake {

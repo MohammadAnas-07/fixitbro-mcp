@@ -41,7 +41,7 @@ export function Sidebar({
                   e.preventDefault();
                   navigate(item.path);
                 }}
-                className={`flex min-h-11 items-center justify-between gap-2 rounded-pill px-3 text-sm transition-colors duration-(--duration-fast) ease-move ${current ? 'bg-raised font-medium text-fg' : 'text-muted hover:bg-raised hover:text-fg'}`}
+                className={`flex min-h-11 items-center justify-between gap-2 rounded-pill px-3 text-sm ${current ? 'bg-raised font-medium text-fg' : 'text-muted hover:bg-raised hover:text-fg'}`}
               >
                 {item.label}
                 {count !== undefined && count > 0 && (
