@@ -9,7 +9,7 @@ function Cell({ line, side }: { line: DiffLine | null; side: 'old' | 'new' }) {
   return (
     <>
       <td className="w-10 select-none pr-3 pl-2 text-right text-muted">{no}</td>
-      <td className={`whitespace-pre-wrap break-all pr-2 ${TONE[line.kind]}`}>
+      <td className={`whitespace-pre pr-2 ${TONE[line.kind]}`}>
         <span aria-hidden="true">{MARK[line.kind]} </span>
         <span className="sr-only">
           {line.kind === 'add' ? 'Added: ' : line.kind === 'del' ? 'Removed: ' : ''}
@@ -20,15 +20,22 @@ function Cell({ line, side }: { line: DiffLine | null; side: 'old' | 'new' }) {
   );
 }
 
-/** Lazy-loaded. Side-by-side on desktop, unified on mobile. Never edits anything. */
+/**
+ * Lazy-loaded. Side-by-side only when its container is wide, unified otherwise. Lines never wrap:
+ * the block scrolls sideways. Never edits anything.
+ */
 export function DiffView({ diff }: { diff: string }) {
   const lines = parseDiff(diff);
   return (
     <div
-      className="overflow-x-auto rounded-card border border-line bg-bg py-1 font-mono text-xs leading-5"
+      // Focusable so keyboard users can scroll a long line into view.
+      tabIndex={0}
+      role="region"
+      aria-label="Suggested change"
+      className="@container overflow-x-auto rounded-card border border-line bg-bg py-1 font-mono text-xs leading-5"
       data-testid="diff"
     >
-      <table className="hidden w-full border-collapse md:table">
+      <table className="hidden w-full border-collapse @2xl:table">
         <caption className="sr-only">Suggested change, before and after</caption>
         <tbody>
           {toSideBySide(lines).map((row, i) => (
@@ -39,7 +46,7 @@ export function DiffView({ diff }: { diff: string }) {
           ))}
         </tbody>
       </table>
-      <table className="w-full border-collapse md:hidden">
+      <table className="w-full border-collapse @2xl:hidden">
         <caption className="sr-only">Suggested change</caption>
         <tbody>
           {lines.map((line, i) => (
