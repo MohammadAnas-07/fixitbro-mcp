@@ -56,7 +56,7 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 - [x] All UI states and loaders from `design.md`
 - [x] Command palette, keyboard nav, aria-live, themes, reduced motion
 - [x] `get_dashboard_url` tool
-- [x] Re-scan and Ignore from the UI; Fix / Dry run shown disabled until chunk 5
+- [x] Re-scan and Ignore from the UI; Fix and Dry run live since chunk 5 (auto-fixable issues only)
 - [x] e2e + axe on broken-app, screenshots in `docs/screens/`
 
 ## Chunk 5: fixer, fix_all, check_if_fixed, undo
