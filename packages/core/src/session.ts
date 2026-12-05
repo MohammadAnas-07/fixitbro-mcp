@@ -127,7 +127,14 @@ export class Session {
         await this.network.attach(cdp);
       },
       logger,
-      opts.navTimeoutMs === undefined ? {} : { navTimeoutMs: opts.navTimeoutMs },
+      {
+        ...(opts.navTimeoutMs === undefined ? {} : { navTimeoutMs: opts.navTimeoutMs }),
+        // Refused loads while the dev server starts are not app failures: drop them.
+        onRetry: () => {
+          this.console.reset();
+          this.network.reset();
+        },
+      },
     );
     this.fixes = new FixEngine(
       config.projectRoot,

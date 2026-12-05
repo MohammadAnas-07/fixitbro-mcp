@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -129,4 +130,35 @@ describe('Session start after a crash', () => {
     await second.close();
     rmSync(root, { recursive: true, force: true });
   });
+});
+
+describe('Session: dev server still starting', () => {
+  it('does not report the refused loads of the startup retry as network issues', async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-late-')));
+    const port = await closedPort();
+    const session = new Session(
+      loadConfig({
+        TARGET_URL: `http://127.0.0.1:${String(port)}/`,
+        PROJECT_ROOT: root,
+        LOG_LEVEL: 'error',
+      }),
+      createLogger({ level: 'error', write: () => undefined }),
+    );
+    await session.start();
+    // The dev server starts listening 1.5 s after the first page load is attempted.
+    const server = createHttpServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<!doctype html><title>late</title><p>up</p>');
+    });
+    const timer = setTimeout(() => server.listen(port, '127.0.0.1'), 1500);
+    try {
+      const issues = await session.collectBrowser({ reload: true, waitMs: 300 });
+      expect(issues.filter((i) => i.type === 'network')).toEqual([]);
+    } finally {
+      clearTimeout(timer);
+      await session.close();
+      await new Promise((r) => server.close(r));
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

@@ -38,6 +38,7 @@ export class BrowserDriver {
   private readonly targetOrigin: string;
   private readonly breaker: TargetBreaker;
   private readonly navTimeoutMs: number;
+  private readonly onRetry: () => void;
   /** Non-local pages the tab navigated to. Recorded only, never scanned as the target. */
   readonly offTarget: string[] = [];
 
@@ -45,12 +46,18 @@ export class BrowserDriver {
     private readonly config: DriverConfig,
     private readonly onSession: (cdp: CDPSession, page: Page) => Promise<void>,
     private readonly logger: Logger,
-    opts: { breaker?: TargetBreaker; navTimeoutMs?: number } = {},
+    opts: {
+      breaker?: TargetBreaker;
+      navTimeoutMs?: number;
+      /** Called before a load is retried because the dev server is still starting. */
+      onRetry?: () => void;
+    } = {},
   ) {
     this.targetOrigin = new URL(config.targetUrl).origin;
     this.breaker =
       opts.breaker ?? new TargetBreaker({ threshold: 3, baseMs: 5_000, maxMs: 60_000 });
     this.navTimeoutMs = opts.navTimeoutMs ?? NAV_TIMEOUT;
+    this.onRetry = opts.onRetry ?? (() => undefined);
   }
 
   /** PID of the browser FixItBro launched (null in attach mode or before launch). For tests. */
@@ -248,6 +255,7 @@ export class BrowserDriver {
           );
         }
         await new Promise((r) => setTimeout(r, 300));
+        this.onRetry();
       }
     }
   }
