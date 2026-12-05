@@ -1,88 +1,188 @@
 /*
- * Theme tokens: the one place for colors, fonts, spacing, radii, shadows and motion.
- * Components use these through Tailwind utilities (bg-panel, shadow-overlay, ...) or var(--...);
- * they never hard-code style values.
+ * Theme tokens: the one place for colors, fonts, type sizes, spacing, radii and motion.
+ * Components use these through Tailwind utilities (bg-panel, font-display, rounded-pill, ...)
+ * or var(--...); they never hard-code style values. tokens.test.ts checks contrast for every
+ * text and outline pair in both themes; style-lint.test.ts rejects raw values in components.
  */
 
 /* Dark is the default; .light on <html> (set pre-paint by /theme.js) switches instantly. */
 :root {
   color-scheme: dark;
-  --bg: #0e1116;
-  --panel: #161a22;
-  --raised: #1f2530;
-  --line: #3a4352;
-  --fg: #e8ebf1;
-  --muted: #a8b0be;
-  --accent: #2f5fe0;
-  --accent-hover: #2550c4;
-  --on-accent: #ffffff;
-  --ok: #56d364;
-  --sev-critical: #ff8080;
-  --sev-high: #ffa657;
-  --sev-medium: #e3b341;
-  --sev-low: #79c0ff;
-  --warn-bg: #3a2a12;
-  --diff-add: #12361f;
-  --diff-del: #43161b;
+  /* Surfaces: page, then two raised steps toward the divider color. No shadows. */
+  --bg: #201f1a;
+  --panel: #2a2822;
+  --raised: #34322a;
+  /* Hairline dividers (decorative) and the outline every control uses (>= 3:1). */
+  --line: #413f32;
+  --line-strong: #615e50;
+  --line-control: #8a877a;
+  --fg: #fafafa;
+  --muted: #a09f98;
+  /* Icons and decoration only, never text. */
+  --icon: #7a7970;
+  /* The one filled primary action per screen. */
+  --accent: #ebab66;
+  --accent-hover: #f0bc82;
+  --on-accent: #201f1a;
+  /* Accent used as text or a selected border. */
+  --accent-text: #ebab66;
+  --focus: #ebab66;
+  --ok: #a8c08a;
+  --ok-bg: #2a3122;
+  --sev-critical: #f08c7c;
+  --sev-critical-bg: #3a2622;
+  --sev-high: #e3a06a;
+  --sev-high-bg: #382a1f;
+  --sev-medium: #d6c27a;
+  --sev-medium-bg: #33301f;
+  --sev-low: #9db8d6;
+  --sev-low-bg: #262c33;
+  --info-bg: #262c33;
+  --warn-bg: #382a1f;
+  --diff-add: #2a3122;
+  --diff-del: #3a2622;
+  --scrim: rgb(13 12 10 / 0.6);
 }
 :root.light {
   color-scheme: light;
-  --bg: #f6f7f9;
-  --panel: #ffffff;
-  --raised: #eceff3;
-  --line: #8b94a3;
-  --fg: #14171c;
-  --muted: #4f5866;
-  --accent: #2f5fe0;
-  --accent-hover: #2550c4;
-  --on-accent: #ffffff;
-  --ok: #1a7f37;
-  --sev-critical: #b42318;
-  --sev-high: #a34a06;
-  --sev-medium: #7d5800;
-  --sev-low: #1f5fbf;
-  --warn-bg: #fff4dd;
-  --diff-add: #dcf5e3;
-  --diff-del: #fde2e2;
+  --bg: #f5f5f5;
+  --panel: #fafafa;
+  --raised: #e1dcd7;
+  --line: #d6d1cb;
+  --line-strong: #b9b4ad;
+  --line-control: #6e6d65;
+  --fg: #201f1a;
+  --muted: #5c5b54;
+  --icon: #7a7970;
+  --accent: #201f1a;
+  --accent-hover: #3a3830;
+  --on-accent: #fafafa;
+  --accent-text: #201f1a;
+  --focus: #201f1a;
+  --ok: #4a6630;
+  --ok-bg: #e3e9d5;
+  --sev-critical: #a33a2a;
+  --sev-critical-bg: #f6e1dc;
+  --sev-high: #8e4a14;
+  --sev-high-bg: #f5e4d3;
+  --sev-medium: #6e5a0e;
+  --sev-medium-bg: #f1ebcf;
+  --sev-low: #3d5e8a;
+  --sev-low-bg: #d3e0f5;
+  --info-bg: #d3e0f5;
+  --warn-bg: #f1ebcf;
+  --diff-add: #e3e9d5;
+  --diff-del: #f6e1dc;
+  --scrim: rgb(32 31 26 / 0.4);
 }
 
+/*
+ * Tailwind theme mapped to the tokens above. The default palette, radii, shadows and type scale
+ * are reset, so an off-system class (bg-blue-500, rounded-2xl, shadow-lg) generates nothing.
+ */
 @theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
   --color-bg: var(--bg);
   --color-panel: var(--panel);
   --color-raised: var(--raised);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-control: var(--line-control);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
+  --color-icon: var(--icon);
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
+  --color-focus: var(--focus);
   --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
   --color-sev-critical: var(--sev-critical);
+  --color-sev-critical-bg: var(--sev-critical-bg);
   --color-sev-high: var(--sev-high);
+  --color-sev-high-bg: var(--sev-high-bg);
   --color-sev-medium: var(--sev-medium);
+  --color-sev-medium-bg: var(--sev-medium-bg);
   --color-sev-low: var(--sev-low);
+  --color-sev-low-bg: var(--sev-low-bg);
+  --color-info-bg: var(--info-bg);
   --color-warn-bg: var(--warn-bg);
   --color-diff-add: var(--diff-add);
   --color-diff-del: var(--diff-del);
-}
-
-/* Non-color tokens, the same in both themes. */
-:root {
-  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-size-root: clamp(15px, 0.9rem + 0.15vw, 16px);
-  --space-2: 8px;
-  --space-3: 12px;
-  --radius-control: 8px;
-  --focus-width: 2px;
-  --focus-offset: 2px;
-  --duration-progress: 200ms;
+  --color-scrim: var(--scrim);
 }
 
 @theme {
-  /* Floating layers: menus, toasts. */
-  --shadow-overlay: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-  /* Sizes used by fix UI. */
+  /* Type: Geist for UI and body, Geist Mono for code, evidence and labels, Instrument Serif for display. */
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-display: 'Instrument Serif', Georgia, serif;
+
+  /* Sizes at a 16px root. 12px is the floor. */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.5rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  /* Display serif: page titles and the health score number. */
+  --text-title: 2.25rem;
+  --text-title--line-height: 2.5rem;
+  --text-score: 4.5rem;
+  --text-score--line-height: 1;
+
+  --tracking-label: 0.1em;
+
+  /* Shape: pills for buttons, chips, filters and badges; 8px for cards, inputs, panels, diff. */
+  --radius-*: initial;
+  --radius-pill: 9999px;
+  --radius-card: 8px;
+
+  /* No drop shadows: layers are separated by borders and surface steps. */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+
+  /* Motion easings: move, enter, exit. Durations are below. */
+  --ease-*: initial;
+  --ease-move: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Fixed sizes used by fix UI. */
   --spacing-menu: 11rem;
   --spacing-file-list: 10rem;
   --spacing-spinner-sm: 0.875rem;
+}
+
+/* Non-color tokens used directly as var(--...). */
+:root {
+  --font-size-root: 16px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --radius-control: 9999px;
+  --focus-width: 2px;
+  --focus-offset: 2px;
+  --duration-fast: 150ms;
+  --duration-panel: 250ms;
+}
+
+/* Small uppercase section label: mono, 12px, 0.1em tracking. */
+@utility label-mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--muted);
 }
