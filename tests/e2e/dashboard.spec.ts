@@ -67,6 +67,19 @@ test('runs a scan; issues stream in and are announced', async ({ page }) => {
   await expect(page.getByText(/Wait \d+ s/)).toBeVisible();
 });
 
+test('overview risk list: severity in a fixed column, every title starts on one line', async ({
+  page,
+}) => {
+  await open(page);
+  const titles = page.locator('[data-risk-title]');
+  await expect(titles.first()).toBeVisible();
+  const lefts = await titles.evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().left)),
+  );
+  expect(lefts.length).toBeGreaterThan(1);
+  expect(new Set(lefts).size).toBe(1);
+});
+
 test('detail panel: location, redacted evidence, diff; assisted issues explain the AI patch', async ({
   page,
 }) => {

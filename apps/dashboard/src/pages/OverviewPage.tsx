@@ -90,9 +90,13 @@ export function OverviewPage() {
                     }}
                     className="press flex min-h-11 w-full items-center gap-3 rounded-card px-4 py-3 text-left hover:bg-raised"
                   >
-                    <SeverityBadge severity={issue.severity} />
+                    <span className="w-sev-badge shrink-0">
+                      <SeverityBadge severity={issue.severity} />
+                    </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="text-sm break-words">{issue.title}</span>
+                      <span className="text-sm break-words" data-risk-title>
+                        {issue.title}
+                      </span>
                       {loc !== null && (
                         <span className="font-mono text-xs break-all text-muted">{loc}</span>
                       )}

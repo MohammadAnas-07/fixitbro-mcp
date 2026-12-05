@@ -170,6 +170,8 @@
   --spacing-spinner-sm: 0.875rem;
   --spacing-dialog-top: 12vh;
   --spacing-bottom-nav: 4rem;
+  /* Fits the widest severity badge ("Critical"), so text after a badge column lines up. */
+  --spacing-sev-badge: 5.5rem;
 
   /* Layout grids. */
   --grid-template-columns-feed-detail: minmax(0, 1fr) minmax(20rem, 27.5rem);
