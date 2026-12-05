@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { createLogger, type Issue, type IssueStatus } from '@fixitbro/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FixBusyError, FixRefusedError } from '../errors.js';
@@ -242,6 +242,30 @@ describe('FixEngine', () => {
     const changed = read('index.html');
     await expect(engine.exclusive(() => engine.undoFix(again.id))).rejects.toThrow(/Undo conflict/);
     expect(read('index.html')).toBe(changed);
+  });
+
+  it('undo never trusts a stored backup_path or a backup that does not match the original', async () => {
+    // A cloned repo can ship .fixitbro/fixes.json: point a "verified" fix at a folder outside the root.
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-outside-')));
+    writeFileSync(join(outside, 'index.html'), 'TOP-SECRET-OUTSIDE-ROOT');
+    try {
+      const fix = await engine.exclusive(() => engine.apply(engine.preview(add(langIssue()))));
+      const fixed = read('index.html');
+      const planted = { ...fix, backup_path: relative(root, outside).split(sep).join('/') };
+      await store.putFix(planted);
+      await engine.exclusive(() => engine.undoFix(fix.id));
+      expect(read('index.html')).toBe(HTML); // The real backup, not the planted folder.
+
+      // A backup whose bytes are not the recorded original is refused; nothing is written.
+      const again = await engine.exclusive(() => engine.apply(engine.preview(add(langIssue()))));
+      writeFileSync(join(root, '.fixitbro', 'backups', again.id, 'index.html'), 'TAMPERED');
+      await expect(engine.exclusive(() => engine.undoFix(again.id))).rejects.toThrow(
+        /backup does not match/i,
+      );
+      expect(read('index.html')).toBe(fixed);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   it('creates a missing .gitignore and undo deletes it again', async () => {

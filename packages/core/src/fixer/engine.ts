@@ -290,7 +290,7 @@ export class FixEngine {
   }
 
   private async backup(fix: Fix, writes: readonly Write[]): Promise<void> {
-    const dir = join(this.root, fix.backup_path);
+    const dir = this.backupDir(fix);
     ensureIgnored(join(this.root, '.fixitbro'));
     for (const w of writes) if (w.before !== null) await backupFile(dir, w.path, w.before);
   }
@@ -360,19 +360,36 @@ export class FixEngine {
   /** Restores every file whose hash still equals the post-fix hash; returns the others. */
   private async restoreFiles(fix: Fix): Promise<string[]> {
     const conflicts: string[] = [];
+    const restores: { abs: string; original: Buffer | null }[] = [];
+    // Read and check every backup first, so a bad one refuses the undo before anything is written.
     for (const f of [...fix.files].reverse()) {
       const abs = resolveWritable(this.root, f.path).abs;
       if (f.after === null || hashOf(abs) !== f.after) {
         if (f.after !== null) conflicts.push(f.path);
         continue;
       }
-      const original =
-        f.before === ABSENT_HASH
-          ? null
-          : await readBackup(join(this.root, fix.backup_path), f.path);
-      await restore(abs, original);
+      const original = f.before === ABSENT_HASH ? null : await this.readOriginal(fix, f);
+      restores.push({ abs, original });
     }
+    for (const r of restores) await restore(r.abs, r.original);
     return conflicts;
+  }
+
+  /**
+   * The original bytes of one file. The folder comes from the fix id, never from the stored
+   * backup_path (a cloned repo can ship .fixitbro/fixes.json), and must hash to `before`.
+   */
+  private async readOriginal(fix: Fix, f: Fix['files'][number]): Promise<Buffer> {
+    const original = await readBackup(this.backupDir(fix), f.path);
+    if (sha256(original) !== f.before)
+      throw new FixRefusedError(
+        `Undo refused: the backup does not match the original of ${f.path}.`,
+      );
+    return original;
+  }
+
+  private backupDir(fix: Fix): string {
+    return join(this.root, '.fixitbro', 'backups', fix.id);
   }
 
   /** Restores the originals only if every file still matches the post-fix hash. */
