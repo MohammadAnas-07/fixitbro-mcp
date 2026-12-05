@@ -92,6 +92,11 @@ test('detail panel: location, redacted evidence, diff; assisted issues explain t
   // The changed characters are marked and on screen: the diff wraps instead of scrolling sideways.
   await expect(diff.locator('mark').filter({ visible: true }).first()).toHaveText('?');
   expect(await diff.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // Line numbers stay a narrow gutter; the code gets the rest of the width.
+  const gutter = await diff.evaluate(
+    (el) => [...el.querySelectorAll('td')].find((td) => td.offsetParent !== null)?.offsetWidth,
+  );
+  expect(gutter).toBeLessThan(64);
   // Evidence wraps at word boundaries, never mid-word.
   expect(
     await detail.getByTestId('evidence').evaluate((el) => {

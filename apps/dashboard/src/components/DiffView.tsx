@@ -19,6 +19,18 @@ function Text({ kind, shown }: { kind: DiffLine['kind']; shown: Visible }) {
   );
 }
 
+/** Fixed table layout takes column widths from here: a narrow line-number gutter, code gets the rest. */
+function Columns({ sides }: { sides: 1 | 2 }) {
+  return (
+    <colgroup>
+      {Array.from({ length: sides }, (_, i) => [
+        <col key={`no-${String(i)}`} className="w-10" />,
+        <col key={`text-${String(i)}`} />,
+      ])}
+    </colgroup>
+  );
+}
+
 function Cell({ line, side }: { line: DiffLine | null; side: 'old' | 'new' }) {
   if (line === null) return <td colSpan={2} className="bg-raised" />;
   const no = side === 'old' ? line.oldNo : line.newNo;
@@ -59,6 +71,7 @@ export function DiffView({ diff, label }: { diff: string; label: string }) {
     >
       <table className="hidden w-full table-fixed border-collapse @2xl:table">
         <caption className="sr-only">Suggested change, before and after</caption>
+        <Columns sides={2} />
         <tbody>
           {toSideBySide(lines).map((row, i) => (
             <tr key={i}>
@@ -70,6 +83,7 @@ export function DiffView({ diff, label }: { diff: string; label: string }) {
       </table>
       <table className="w-full table-fixed border-collapse @2xl:hidden">
         <caption className="sr-only">Suggested change</caption>
+        <Columns sides={1} />
         <tbody>
           {lines.map((line, i) => (
             <tr key={i}>
