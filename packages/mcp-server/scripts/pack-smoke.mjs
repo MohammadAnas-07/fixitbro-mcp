@@ -31,9 +31,9 @@ function check(ok, message) {
 }
 
 try {
-  const [packed] = JSON.parse(
-    npm(['pack', '--json', '--ignore-scripts', '--pack-destination', work], repo),
-  );
+  // Lifecycle output (e.g. the git-hooks installer) can precede the JSON on stdout.
+  const packOut = npm(['pack', '--json', '--ignore-scripts', '--pack-destination', work], repo);
+  const [packed] = JSON.parse(packOut.slice(packOut.search(/^\[/m)));
   const files = packed.files.map((f) => f.path);
   check(
     files.includes('dist/fixitbro.js') && files.includes('dist/ui/index.html'),
