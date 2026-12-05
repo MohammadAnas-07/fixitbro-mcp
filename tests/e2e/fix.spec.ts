@@ -152,3 +152,69 @@ test('History lists the run and its fixes with status', async ({ page }) => {
   await expect(page.getByTestId('history-fix').first()).toBeVisible();
   expect(await axe(page, 'main')).toEqual([]);
 });
+
+test('keyboard-only walk-through: scan, open issue, fix, undo, history', async ({ page }) => {
+  const start = snapshot(e2e.root);
+  await open(page, '/issues');
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const command = async (text: string): Promise<void> => {
+    await page.keyboard.press('Control+k');
+    await expect(palette).toBeVisible();
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+    await expect(palette).toHaveCount(0);
+  };
+
+  // 1. Scan.
+  await command('Re-scan');
+  await expect(page.getByLabel('Scan progress')).toHaveCount(0, { timeout: 90_000 });
+  const rows = page.locator('[data-issue-row]');
+  await expect(rows.first()).toBeVisible();
+
+  // 2. Open an issue that has an automatic fix: j to the row, Enter.
+  const target = rows.filter({ hasText: /Missing <title>|title/i }).first();
+  const index = await target.evaluate((el) =>
+    [...document.querySelectorAll('[data-issue-row]')].indexOf(el),
+  );
+  for (let i = 0; i <= index; i += 1) await page.keyboard.press('j');
+  await expect(target).toBeFocused();
+  await page.keyboard.press('Enter');
+  const detail = page.getByTestId('detail');
+  await expect(page.locator('#detail-title')).toBeFocused();
+
+  // 3. Fix: Tab to "Fix this issue", Enter; Tab to "Apply fix", Enter.
+  const tabTo = async (name: string | RegExp, maxTabs = 25): Promise<void> => {
+    const button = detail.getByRole('button', { name });
+    for (
+      let i = 0;
+      i < maxTabs && !(await button.evaluate((el) => el === document.activeElement));
+      i += 1
+    )
+      await page.keyboard.press('Tab');
+    await expect(button).toBeFocused();
+    await page.keyboard.press('Enter');
+  };
+  await tabTo('Fix this issue');
+  await expect(detail.getByTestId('fix-plan')).toBeFocused();
+  await expect(detail.getByTestId('fix-plan').getByTestId('diff')).toBeVisible();
+  await tabTo('Apply fix', 3); // Next to the plan, not a wrap around the page.
+  await expect(detail.getByTestId('fix-status')).toHaveText(/Verified/, { timeout: 45_000 });
+  expect(snapshot(e2e.root)).not.toEqual(start);
+
+  // 4. Undo: Tab to "More", Enter, arrow to "Undo fix", Enter.
+  await tabTo('More');
+  const undo = page.getByRole('menuitem', { name: 'Undo fix' });
+  for (let i = 0; i < 5 && !(await undo.evaluate((el) => el === document.activeElement)); i += 1)
+    await page.keyboard.press('ArrowDown');
+  await expect(undo).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(detail.getByTestId('fix-status')).toHaveText(/Undone/);
+  expect(snapshot(e2e.root)).toEqual(start);
+
+  // 5. History: Escape closes the panel, palette goes to History.
+  await page.keyboard.press('Escape');
+  await command('Go to History');
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await expect(page.getByTestId('history-fix').first()).toContainText(/Undone/);
+  expect(await axe(page, 'main')).toEqual([]);
+});
