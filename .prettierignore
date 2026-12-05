@@ -2,3 +2,4 @@ pnpm-lock.yaml
 **/dist/
 coverage/
 .tmp/
+docs/design-reference.md

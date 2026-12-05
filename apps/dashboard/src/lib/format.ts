@@ -1,3 +1,5 @@
+import type { Issue } from '@fixitbro/shared/wire';
+
 export function timeAgo(iso: string | null | undefined, now = Date.now()): string {
   if (iso == null) return 'never';
   const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
@@ -9,9 +11,18 @@ export function timeAgo(iso: string | null | undefined, now = Date.now()): strin
   return `${String(Math.round(h / 24))} d ago`;
 }
 
-export function where(file: string | null, line: number | null): string {
-  if (file === null) return 'No source file';
-  return line === null ? file : `${file}:${String(line)}`;
+/**
+ * Where an issue lives: file:line, else the request path or storage location the scanner
+ * recorded (network, exposure, browser secrets). Null when there is nothing worth a line.
+ */
+export function where(issue: Pick<Issue, 'file' | 'line' | 'details'>): string | null {
+  const { file, line, details } = issue;
+  if (file !== null) return line === null ? file : `${file}:${String(line)}`;
+  for (const key of ['path', 'location'] as const) {
+    const v = details[key];
+    if (typeof v === 'string' && v !== '') return v;
+  }
+  return null;
 }
 
 export const SEVERITY_LABEL = {

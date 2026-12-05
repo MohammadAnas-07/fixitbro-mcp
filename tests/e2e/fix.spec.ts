@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './theme.js';
 import { startApp, type E2eApp } from './app.js';
 
 // Own FixItBro + project copy: these tests write files, so the shared instance stays untouched.

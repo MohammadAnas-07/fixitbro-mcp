@@ -22,6 +22,7 @@ const PATHS = {
     'M14.7 6.3a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.7-7.7a4 4 0 0 0-5-5l2.3 2.3-.7 2.1-2.1.7z',
   undo: 'M9 14 4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3',
   more: 'M5 12h.01 M12 12h.01 M19 12h.01',
+  chevron: 'M9 6l6 6-6 6',
 } as const;
 
 export type IconName = keyof typeof PATHS;

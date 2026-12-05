@@ -2,7 +2,7 @@
 
 Every ID from `docs/MASTER_CHECKLIST.md` (reference only, not edited) mapped to FixItBro. FixItBro is a local, single-user MCP server plus a 127.0.0.1 dashboard: no accounts, no passwords, no payments, no database server, no uploads, no hosting. Many web-SaaS items therefore do not apply; the reason is given each time. Nothing was added only to turn a row green.
 
-Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `packages/shared/src/`, `D/` = `apps/dashboard/src/`, `E2E/` = `tests/e2e/`. "RV" = re-verify after redesign.
+Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `packages/shared/src/`, `D/` = `apps/dashboard/src/`, `E2E/` = `tests/e2e/`. "RV" = re-verify after redesign; every RV row was re-verified in chunk 8 (e2e in both themes, axe, `docs/screens/redesign/`) and is marked "re-verified chunk 8".
 
 ## NEEDS MY DECISION
 
@@ -97,8 +97,8 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 - D5 NOT APPLICABLE: no cookies, trackers or forms collecting data.
 - D6 DONE: data table in `docs/PRIVACY.md` and `docs/database.md`; delete with `pnpm clean` (`S/clean.test.ts`); retention `C/store/retention.test.ts`.
 - D7 DONE: FixItBro sends no data to third parties; the page's own external requests are listed as info `third_party` issues and can be blocked with `BLOCK_EXTERNAL=true` (`C/scanners/pageScanners.test.ts` "third-party requests", `C/browser/driver.test.ts` "BLOCK_EXTERNAL"); proof `S/network.integration.test.ts`, `E2E/dashboard.spec.ts` "loads nothing from other origins".
-- D8 DONE (re-verify after redesign): axe on Overview, feed, detail in both themes (`E2E/dashboard.spec.ts` "axe: …").
-- D9 DONE (re-verify after redesign): labelled inputs, visible focus, keyboard-only tests (`E2E/dashboard.spec.ts` "keyboard only", `E2E/fix.spec.ts` "Fix all, keyboard only").
+- D8 DONE (re-verified chunk 8): axe on Overview, feed, detail in both themes (`E2E/dashboard.spec.ts` "axe: …"), zero serious/critical; token contrast checked by `D/theme/tokens.test.ts`.
+- D9 DONE (re-verified chunk 8): labelled inputs, visible focus, keyboard-only tests (`E2E/dashboard.spec.ts` "keyboard only", `E2E/fix.spec.ts` "Fix all, keyboard only").
 - D10 DONE: no testimonials, ratings or unproven claims in docs or UI.
 - D11 DONE: `docs/LICENSES.md` (all permissive); icons are inline SVG in `D/components/Icon.tsx`, system fonts only. Countries: worldwide, no data collected.
 
@@ -108,7 +108,7 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 - E1 2 NOT APPLICABLE: one local process; a load balancer is overkill.
 - E1 3 NOT APPLICABLE: no database; in-memory maps keyed by id/fingerprint.
 - E1 4 NOT APPLICABLE for FixItBro (no images); the scanner reports large/legacy images in user apps.
-- E1 5 DONE (re-verify after redesign): `D/components/States.tsx` SkeletonRows, delayed 200 ms (`D/hooks/timing.test.tsx`).
+- E1 5 DONE (re-verified chunk 8): `D/components/States.tsx` SkeletonRows, delayed 200 ms (`D/hooks/timing.test.tsx`).
 - E1 6 DONE: per-run fetch cache; snapshot reused across scanners in one run.
 - E1 7 NOT APPLICABLE: no database.
 - E1 8 DONE: search debounce (`D/hooks/timing.ts` useDebounced, `D/components/FiltersBar.tsx`).
@@ -127,13 +127,13 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 
 ## E2. Speed checks
 
-- E2.1 DONE (re-verify after redesign): ignore/un-ignore and theme update at once (`E2E/dashboard.spec.ts` "ignore hides an issue").
+- E2.1 DONE (re-verified chunk 8): ignore/un-ignore and theme update at once (`E2E/dashboard.spec.ts` "ignore hides an issue").
 - E2.2 NOT APPLICABLE: loopback only; bodies are capped.
 - E2.3 DONE (closest fit): store writes are serialized, one file write per change set; no per-row I/O loops.
 - E2.4 DONE: circuit breaker, timeouts, backoff for the target (`C/browser/breaker.test.ts`, `S/resilience.integration.test.ts`).
 - E2.5 NOT APPLICABLE: the dashboard is a static SPA build.
 
-## F. Loaders (all: re-verify after redesign)
+## F. Loaders (all: re-verified chunk 8)
 
 - F1 DONE: spinner in buttons and small areas (`D/components/Button.tsx`, `D/components/States.tsx`).
 - F2 DONE: SkeletonRows for page load, detail panel and fix actions.
@@ -144,15 +144,15 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 - F7 NOT APPLICABLE: desktop tool, no pull-to-refresh lists.
 - F8 NOT APPLICABLE: lists are capped, not infinite.
 
-## G. SaaS patterns (UI rows: re-verify after redesign)
+## G. SaaS patterns (UI rows: re-verified chunk 8)
 
 - G1 DONE: optimistic ignore (see E2.1). G2 DONE: see F2. G3 DONE: command palette Ctrl/Cmd+K (`E2E/dashboard.spec.ts` "command palette"). G4 DONE: persistent sidebar (`D/components/Sidebar.tsx`). G5 DONE: see L table.
 - G6 NOT APPLICABLE: no editable documents; the one setting saves at once. G7 DONE: see E1 8. G8 DONE (closest fit): scan and fix rate limits and busy buttons; no scroll handlers to throttle.
 - G9 NOT APPLICABLE: no forms beyond search and palette (palette input validates and shakes). G10 DONE (closest fit): "Fix all" acts on every safe issue; no row multi-select. G11 NOT APPLICABLE: issues are a feed, not a data table. G12 DONE: filters by kind, severity, status, search, Clear all (`E2E/dashboard.spec.ts` "search, no results and Clear all").
 - G13 DONE: shortcuts with `?` help dialog. G14 NOT APPLICABLE: no plans. G15 NOT APPLICABLE: no onboarding data; first-run empty state explains the first scan. G16 NOT APPLICABLE: no referrals.
-- G17 DONE: custom 404 (`E2E/dashboard.spec.ts` "404 page links back to Overview"). G18 DONE (re-verify after redesign): mobile bottom nav (`D/components/Sidebar.tsx`), screens e2e. G19 DONE: diff first, confirm dialog for Fix all, undo toast (`E2E/fix.spec.ts`). G20 DONE: ErrorState with retry, failed-fix notice (`E2E/fix.spec.ts` "a fix that fails after the preview…").
+- G17 DONE: custom 404 (`E2E/dashboard.spec.ts` "404 page links back to Overview"). G18 DONE (re-verified chunk 8): mobile bottom nav (`D/components/Sidebar.tsx`), `docs/screens/redesign/mobile-*.png`. G19 DONE: diff first, confirm dialog for Fix all, undo toast (`E2E/fix.spec.ts`). G20 DONE: ErrorState with retry, failed-fix notice (`E2E/fix.spec.ts` "a fix that fails after the preview…").
 
-## H. UI details (all: re-verify after redesign)
+## H. UI details (all: re-verified chunk 8)
 
 - H1 DONE: StateBox empty states with next action (IssuesPage, HistoryPage, FixHistory).
 - H2 DONE: see F2.
@@ -162,19 +162,19 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 - H6 DONE: UndoToast after fix (`D/components/fix/UndoToast.tsx`).
 - H7 DONE: ErrorState retry; banners keep data visible.
 - H8 DONE: sidebar always visible (full-height on desktop, fixed bottom bar on mobile).
-- H9 DONE: `clamp()` root font size (`D/theme/tokens.css`).
-- H10 DONE: one primary action per screen (Re-scan / Fix all).
+- H9 CHANGED in chunk 8: root font size is now a fixed 16px (`D/theme/tokens.css`) so the 12px minimum text size holds; sizes are rem-based and follow the browser zoom/font setting. Fluid `clamp()` type is no longer used.
+- H10 DONE (changed chunk 8): one filled primary per screen: Fix all, or Fix this while the detail panel is open (Fix all becomes an outline button then; `D/App.tsx` `detailOpen`). Re-scan is an outline button.
 - H11 DONE: specific labels ("Retry scan", "Refresh results", "Reconnect now").
 - H12 NOT APPLICABLE: no forms (see G9).
 - H13 DONE: `prefers-reduced-motion` in `D/index.css`.
 
-## I1. Animation tricks (all: re-verify after redesign)
+## I1. Animation tricks (all: re-verified chunk 8)
 
 - 1 DONE: `anim-enter` scale 0.97. 2 DONE: `.press` scale 0.97. 3 DONE: `anim-shake` on invalid palette input. 4 DONE: detail panel slides from the right, toasts/feed from above. 5 NOT APPLICABLE: no height-animated sections. 6 DONE: transform/opacity only. 7 DONE: instant theme switch ("theme switches instantly…"). 8 NOT APPLICABLE: native `title` tooltips only. 9 NOT APPLICABLE: no drag. 10 NOT APPLICABLE: no drag.
 
-## I2. Motion principles (all: re-verify after redesign)
+## I2. Motion principles (all: re-verified chunk 8)
 
-- 1 NOT APPLICABLE: no stagger (live rows arrive one by one already). 2 DONE: menus 160 ms. 3 NOT APPLICABLE: no exit animations. 4 DONE: popovers start at 0.95. 5 NOT APPLICABLE: no playful elements. 6 NOT APPLICABLE: no playful elements. 7 NOT APPLICABLE: no playful elements. 8 NOT APPLICABLE: nothing travels between points. 9 DONE: ease-out enters. 10 DONE: no bounce anywhere.
+- 1 DONE (corrected chunk 8; the earlier "no stagger" was wrong): new feed rows stagger 35 ms, capped at 8 rows (`D/components/Feed.tsx`). 2 DONE: menus and popovers 150 ms, panels 250 ms (`--duration-fast`, `--duration-panel`). 3 NOT APPLICABLE: no exit animations. 4 DONE: popovers start at 0.95. 5 NOT APPLICABLE: no playful elements. 6 NOT APPLICABLE: no playful elements. 7 NOT APPLICABLE: no playful elements. 8 NOT APPLICABLE: nothing travels between points. 9 DONE: enters use `cubic-bezier(0,0,0.2,1)`, moves `cubic-bezier(0.4,0,0.2,1)`. 10 DONE: no bounce anywhere.
 
 ## J. Password screen
 
@@ -184,7 +184,7 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 
 - K1 DONE: apps/packages split (`docs/architecture.md`). K2 DONE: logic in `C/`, hooks/lib in `D/`. K3 DONE: knip clean. K4 DONE: one convention, ESLint enforced. K5 DONE: no empty catch / floating promises (ESLint strict). K6 DONE: zod config loader, fail fast (`SH/config.ts`). K7 DONE: `D/components/` Button, Dialog, Menu, States. K8 DONE: React Query + small UI store. K9 DONE: README, `docs/architecture.md`, CLAUDE.md. K10 NOT APPLICABLE: FixItBro calls no model API; the AI is the MCP client, with safety in A10.
 
-## L. States (all: re-verify after redesign)
+## L. States (all: re-verified chunk 8)
 
 - Initial, loading, progress, skeleton: DONE (see F). Pull to refresh, infinite scroll: NOT APPLICABLE.
 - Empty, first use, no results: DONE. Offline: DONE (target offline banner, live stream paused). No notifications: NOT APPLICABLE.
@@ -194,13 +194,13 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 - Hover, pressed, focus, disabled (with reason), selected: DONE. Editing, read-only: NOT APPLICABLE (nothing editable but one setting).
 - Partial data, stale, syncing, rate limit with countdown: DONE (`D/components/Banners.tsx`, `D/hooks/useActions.ts`).
 
-## M. Design laws (all: re-verify after redesign)
+## M. Design laws (all: re-verified chunk 8)
 
 - 1–20 DONE where listed in the table below; 15 Parkinson NOT APPLICABLE beyond short flows.
 
 ## Tables
 
-### Screen → loader type (F) (re-verify after redesign)
+### Screen → loader type (F) (re-verified chunk 8)
 
 | Screen         | Loaders                                          |
 | -------------- | ------------------------------------------------ |
@@ -213,7 +213,7 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 | History        | F2 skeleton                                      |
 | Settings, 404  | none (instant)                                   |
 
-### Screen → states handled (L) (re-verify after redesign)
+### Screen → states handled (L) (re-verified chunk 8)
 
 | Screen    | States                                                                                               |
 | --------- | ---------------------------------------------------------------------------------------------------- |
@@ -226,23 +226,23 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 | Settings  | read-only info, one toggle                                                                           |
 | 404       | not found                                                                                            |
 
-### Design law → where used (M) (re-verify after redesign)
+### Design law → where used (M) (re-verified chunk 8)
 
 | #   | Law                     | Where                                          |
 | --- | ----------------------- | ---------------------------------------------- |
 | 1   | Aesthetic-usability     | tokens, dark/light themes                      |
-| 2   | Proximity               | detail cards group location/evidence/fix       |
-| 3   | Von Restorff            | single accent primary button                   |
+| 2   | Proximity               | detail sections group location/evidence/fix    |
+| 3   | Von Restorff            | one filled button: Fix all or Fix this         |
 | 4   | Zeigarnik               | scan and fix-all progress                      |
 | 5   | Tesler                  | fix_all does the work; diff shown, not asked   |
-| 6   | Prägnanz                | simple cards, one icon set                     |
+| 6   | Prägnanz                | pills and 8px blocks only, one icon set        |
 | 7   | Serial position         | Overview first, Settings last in sidebar       |
 | 8   | Progressive disclosure  | detail panel opens only for the selected issue |
-| 9   | Common region           | cards and banners                              |
+| 9   | Common region           | bordered blocks, stats band, banners           |
 | 10  | Fitts                   | 44 px min row/button height (`min-h-11`)       |
 | 11  | Similarity              | severity badges                                |
 | 12  | Recognition over recall | command palette, `?` help                      |
-| 13  | Pareto                  | Re-scan and Fix all always visible             |
+| 13  | Pareto                  | Critical/High first; Fix all always visible    |
 | 14  | Occam                   | one action per screen                          |
 | 15  | Parkinson               | N/A beyond short flows                         |
 | 16  | Uniform connectedness   | grouped filter bar                             |

@@ -10,7 +10,7 @@ export function ProgressBar({ progress }: { progress: LiveInfo['progress'] }) {
       ? 'Starting scan…'
       : `Checking ${scanner ?? 'app'}… ${String(done)} of ${String(total)}`;
   return (
-    <div className="border-b border-line bg-panel">
+    <div className="border-b border-line bg-bg">
       <div
         role="progressbar"
         aria-label="Scan progress"
@@ -21,11 +21,11 @@ export function ProgressBar({ progress }: { progress: LiveInfo['progress'] }) {
         className="h-1 overflow-hidden bg-raised"
       >
         <div
-          className="h-full origin-left bg-accent transition-transform duration-200"
+          className="h-full origin-left bg-accent transition-transform duration-(--duration-panel) ease-move"
           style={{ transform: `scaleX(${String(ratio)})` }}
         />
       </div>
-      <p className="px-4 py-1 text-xs text-muted">{step}</p>
+      <p className="px-4 py-1 font-mono text-xs text-muted">{step}</p>
     </div>
   );
 }

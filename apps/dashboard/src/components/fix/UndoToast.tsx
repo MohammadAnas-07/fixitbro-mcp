@@ -20,7 +20,7 @@ export function UndoToast({
     <div
       role="status"
       data-testid="undo-toast"
-      className="anim-slide fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-3 rounded-lg border border-line bg-panel p-3 shadow-overlay"
+      className="anim-slide fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-3 rounded-card border border-line-strong bg-raised p-3"
     >
       <p className="flex-1 text-sm">{error ?? offer.label}</p>
       <Button onClick={onUndo} loading={pending}>

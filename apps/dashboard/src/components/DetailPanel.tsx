@@ -38,8 +38,8 @@ function useCopy() {
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-line bg-bg p-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">{title}</h3>
+    <section className="flex flex-col gap-2 border-t border-line pt-4">
+      <h3 className="label-mono">{title}</h3>
       {children}
     </section>
   );
@@ -60,14 +60,14 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
     <aside
       aria-labelledby="detail-title"
       data-testid="detail"
-      className="anim-panel flex flex-col gap-3 overflow-y-auto border-line bg-panel p-4 max-md:fixed max-md:inset-0 max-md:z-40 md:border-l"
+      className="anim-panel flex flex-col gap-4 overflow-y-auto border-line bg-panel p-6 max-md:fixed max-md:inset-0 max-md:z-40 md:border-l"
     >
       <div className="flex items-start gap-2">
         <h2
           id="detail-title"
           ref={heading}
           tabIndex={-1}
-          className="flex-1 text-base font-semibold break-words outline-none"
+          className="flex-1 text-lg font-medium break-words outline-none"
         >
           {issue.title}
         </h2>
@@ -78,12 +78,16 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
       <div className="flex flex-wrap items-center gap-3">
         <SeverityBadge severity={issue.severity} />
         <StatusBadge status={issue.status} />
-        <span className="text-xs text-muted">{TYPE_LABEL[issue.type]}</span>
-        {issue.count > 1 && <span className="text-xs text-muted">Seen {issue.count} times</span>}
+        <span className="font-mono text-xs text-muted">{TYPE_LABEL[issue.type]}</span>
+        {issue.count > 1 && (
+          <span className="font-mono text-xs text-muted">Seen {issue.count} times</span>
+        )}
       </div>
-      <p className="font-mono text-xs" data-testid="location">
-        {where(issue.file, issue.line)}
-      </p>
+      {where(issue) !== null && (
+        <p className="font-mono text-sm break-all" data-testid="location">
+          {where(issue)}
+        </p>
+      )}
 
       <Card title="Evidence (redacted)">
         {issue.evidence_redacted === '' ? (
@@ -91,7 +95,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
         ) : (
           <>
             <pre
-              className="max-h-48 overflow-auto rounded bg-raised p-2 font-mono text-xs whitespace-pre-wrap break-all"
+              className="max-h-48 overflow-auto rounded-card border border-line bg-bg p-3 font-mono text-xs whitespace-pre-wrap break-words"
               data-testid="evidence"
             >
               {issue.evidence_redacted}
@@ -125,33 +129,26 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           <>
             <p className="text-sm">{issue.suggestion.cause}</p>
             {issue.suggestion.diff !== null && (
-              <Suspense fallback={<div className="skeleton h-24 rounded-lg" aria-hidden="true" />}>
-                <DiffView diff={issue.suggestion.diff} />
+              <Suspense
+                fallback={<div className="skeleton h-24 rounded-card" aria-hidden="true" />}
+              >
+                <DiffView diff={issue.suggestion.diff} label="Suggested change, scrollable" />
               </Suspense>
             )}
           </>
         )}
       </Card>
 
-      <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-3">
+      <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
         <FixActions
           key={issue.id}
           issue={issue}
           fix={latestFix(state, issue.id)}
           busy={state.fixing}
+          onCopyForAi={() => {
+            copy('prompt', copyForAi(issue));
+          }}
           menu={[
-            {
-              id: 'copy',
-              label: (
-                <>
-                  <Icon name="copy" />
-                  Copy for AI
-                </>
-              ),
-              onSelect: () => {
-                copy('prompt', copyForAi(issue));
-              },
-            },
             {
               id: 'ignore',
               label: ignored ? 'Stop ignoring' : 'Ignore issue',

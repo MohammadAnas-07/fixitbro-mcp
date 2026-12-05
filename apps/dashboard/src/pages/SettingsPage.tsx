@@ -7,7 +7,7 @@ export function SettingsPage() {
   const { theme } = useTheme();
   return (
     <div className="flex max-w-2xl flex-col gap-6 p-4">
-      <h1 className="text-xl font-semibold">Settings</h1>
+      <h1 className="font-display text-title">Settings</h1>
       <section className="flex flex-col gap-1">
         <h2 className="text-base font-semibold">Target</h2>
         <p className="font-mono text-sm">{target_url}</p>

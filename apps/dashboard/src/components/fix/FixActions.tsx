@@ -23,7 +23,7 @@ function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
       <p className={`inline-flex items-center gap-2 text-sm ${tone}`}>
         {fix.step !== null && (
           <span
-            className="spinner size-spinner-sm rounded-full border-2 border-current border-t-transparent"
+            className="spinner size-spinner-sm rounded-pill border-2 border-current border-t-transparent"
             aria-hidden="true"
           />
         )}
@@ -41,20 +41,22 @@ function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
 }
 
 /**
- * Fix (shows the diff, then Apply), Dry run (diff only) and a More menu (Undo, Copy for AI,
- * Ignore). Three primary actions at most.
+ * Autofix issues: Fix (shows the diff, then Apply), Dry run (diff only) and More (Undo, Copy for
+ * AI, Ignore). Assisted and manual issues: Copy for AI as the primary and More; no disabled Fix.
  */
 export function FixActions({
   issue,
   fix,
   busy,
   menu,
+  onCopyForAi,
 }: {
   issue: Issue;
   fix: Fix | null;
   /** Another fix or fix_all is running. */
   busy: boolean;
   menu: readonly MenuItem[];
+  onCopyForAi: () => void;
 }) {
   const flow = useFixIssue(issue.id);
   const undo = useUndo();
@@ -72,6 +74,16 @@ export function FixActions({
       if (fix !== null) undo.mutate(fix.id);
     },
   };
+  // Only autofix issues can be fixed here; the rest lead with the prompt for the AI tool.
+  const autofix = issue.fix_kind === 'autofix';
+  const copyLabel = (
+    <>
+      <Icon name="copy" />
+      Copy for AI
+    </>
+  );
+  const copyItem: MenuItem = { id: 'copy', label: copyLabel, onSelect: onCopyForAi };
+  const nextStepId = nextStep === null ? undefined : 'fix-next-step';
   const error = flow.error ?? undo.error;
   // The plan renders above the buttons: move focus to it so Tab reaches "Apply fix" next.
   const planRef = useRef<HTMLElement>(null);
@@ -89,7 +101,7 @@ export function FixActions({
           tabIndex={-1}
           aria-label="Planned change"
           data-testid="fix-plan"
-          className="flex flex-col gap-2 rounded-lg outline-offset-4"
+          className="flex flex-col gap-2 rounded-card outline-offset-4"
         >
           <p className="text-sm">{flow.plan.summary}</p>
           <p className="text-xs text-muted">
@@ -98,8 +110,8 @@ export function FixActions({
             {flow.plan.needs_restart && ' Restart the dev server to see it.'} A backup is made
             first; Undo restores it.
           </p>
-          <Suspense fallback={<div className="skeleton h-24 rounded-lg" aria-hidden="true" />}>
-            <DiffView diff={flow.plan.diff} />
+          <Suspense fallback={<div className="skeleton h-24 rounded-card" aria-hidden="true" />}>
+            <DiffView diff={flow.plan.diff} label="Planned change, scrollable" />
           </Suspense>
           <div className="flex gap-2">
             <Button variant="primary" onClick={flow.apply} loading={flow.applying} disabled={busy}>
@@ -111,24 +123,27 @@ export function FixActions({
         </section>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button
-          variant="primary"
-          onClick={flow.preview}
-          loading={flow.planning}
-          disabled={!canFix}
-          aria-describedby={nextStep === null ? undefined : 'fix-next-step'}
-        >
-          <Icon name="wrench" />
-          Fix this issue
-        </Button>
-        <Button
-          onClick={flow.preview}
-          disabled={!canFix || flow.planning}
-          aria-describedby={nextStep === null ? undefined : 'fix-next-step'}
-        >
-          Dry run
-        </Button>
-        <Menu label="More" items={[undoItem, ...menu]} />
+        {autofix ? (
+          <>
+            <Button
+              variant={flow.plan === null ? 'primary' : 'secondary'}
+              onClick={flow.preview}
+              loading={flow.planning}
+              disabled={!canFix}
+            >
+              <Icon name="wrench" />
+              Fix this issue
+            </Button>
+            <Button onClick={flow.preview} disabled={!canFix || flow.planning}>
+              Dry run
+            </Button>
+          </>
+        ) : (
+          <Button variant="primary" onClick={onCopyForAi} aria-describedby={nextStepId}>
+            {copyLabel}
+          </Button>
+        )}
+        <Menu label="More" items={autofix ? [undoItem, copyItem, ...menu] : [undoItem, ...menu]} />
       </div>
       {nextStep !== null && (
         <p id="fix-next-step" className="text-xs text-muted">
