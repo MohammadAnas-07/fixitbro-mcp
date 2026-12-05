@@ -56,13 +56,13 @@ async function freePort(): Promise<number> {
 export function copyFixture(name: FixtureName = 'broken-app'): string {
   const src = fileURLToPath(fixtureUrl(name));
   if (name !== 'vite-app') {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-fixture-')));
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'fixitbro-fixture-')));
     cpSync(src, dir, { recursive: true });
     return dir;
   }
   const tmp = fileURLToPath(new URL('../../../.tmp/', import.meta.url));
   mkdirSync(tmp, { recursive: true });
-  const dir = realpathSync(mkdtempSync(join(tmp, 'vite-app-')));
+  const dir = realpathSync.native(mkdtempSync(join(tmp, 'vite-app-')));
   const skip = new Set(['node_modules', '.vite-cache']);
   cpSync(src, dir, { recursive: true, filter: (from) => !skip.has(basename(from)) });
   symlinkSync(join(src, 'node_modules'), join(dir, 'node_modules'), 'junction');

@@ -20,7 +20,7 @@ describe('loadConfig', () => {
       port: 4310,
       dashboardPort: 4311,
       targetUrl: 'http://localhost:3000',
-      projectRoot: realpathSync(root),
+      projectRoot: realpathSync.native(root),
       logLevel: 'info',
       browserMode: 'launch',
       cdpUrl: null,
@@ -135,7 +135,7 @@ describe('loadConfig', () => {
   it('keeps LOG_FILE inside PROJECT_ROOT', () => {
     expect(() => loadConfig({ ...base, LOG_FILE: '../outside.log' })).toThrow(/LOG_FILE/);
     expect(loadConfig({ ...base, LOG_FILE: 'dev.log' }).logFile).toBe(
-      join(realpathSync(root), 'dev.log'),
+      join(realpathSync.native(root), 'dev.log'),
     );
   });
 

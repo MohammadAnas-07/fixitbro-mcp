@@ -52,7 +52,7 @@ let base: string;
 let root: string;
 
 beforeAll(() => {
-  base = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-win-')));
+  base = realpathSync.native(mkdtempSync(join(tmpdir(), 'fixitbro-win-')));
   root = join(base, 'project');
   const outside = join(base, 'outside');
   mkdirSync(join(root, 'src'), { recursive: true });

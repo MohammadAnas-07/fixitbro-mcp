@@ -52,8 +52,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - run: pnpm build # Integration tests start dist/cli.js.
       - run: pnpm test
-      - run: pnpm build
       - run: pnpm bundle
       - run: pnpm smoke:pack
 
