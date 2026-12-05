@@ -79,6 +79,18 @@ test('detail panel: location, redacted evidence, diff; assisted issues explain t
   await expect(detail.getByRole('button', { name: 'Fix this issue' })).toHaveCount(0);
   await expect(detail.getByRole('button', { name: 'Dry run' })).toHaveCount(0);
   await expect(detail.getByText(/FixItBro does not guess code here/)).toBeVisible();
+  // Enabled outline buttons are full-contrast text, never faded like a disabled one.
+  const faded = await detail.evaluate((root) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--fg)';
+    document.body.append(probe);
+    const fg = getComputedStyle(probe).color;
+    probe.remove();
+    return [...root.querySelectorAll<HTMLButtonElement>('button.border-line-control:enabled')]
+      .filter((b) => getComputedStyle(b).color !== fg || getComputedStyle(b).opacity !== '1')
+      .map((b) => b.innerText);
+  });
+  expect(faded).toEqual([]);
   expect(await page.content()).not.toContain(SECRET);
   // Every issue's evidence, too.
   for (const row of await page.locator('[data-issue-row]').all()) {
@@ -147,6 +159,21 @@ test('mobile: filters behind a toggle, Clear all only when narrowed, four tabs p
   );
 });
 
+test('load error says how to start FixItBro and Retry recovers', async ({ page }) => {
+  await page.route('**/api/state**', (route) => route.abort());
+  const url = new URL(dashboardUrl());
+  await page.goto(url.toString());
+  await expect(page.getByRole('heading', { name: 'FixItBro is not running' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('alert')).toContainText('pnpm dashboard');
+  await expect(page.getByRole('alert')).toContainText('open the fixitbro dashboard');
+  expect(await axe(page)).toEqual([]);
+  await page.unroute('**/api/state**');
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+});
+
 test('theme switches instantly and survives a reload without flashing', async ({ page, theme }) => {
   await open(page);
   const html = page.locator('html');
@@ -174,6 +201,9 @@ test('command palette runs actions; invalid input shakes; focus returns', async 
   await expect(dialog).toBeVisible();
   const input = dialog.getByRole('combobox');
   await expect(input).toBeFocused();
+  await expect(input).toHaveAttribute('placeholder', /Re-scan/);
+  await expect(dialog).toContainText('Enter run');
+  await expect(dialog).toContainText('Esc close');
   await input.fill('nothing matches this');
   await input.press('Enter');
   await expect(input).toHaveAttribute('aria-invalid', 'true');
