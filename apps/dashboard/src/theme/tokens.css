@@ -161,6 +161,12 @@
   --spacing-menu: 11rem;
   --spacing-file-list: 10rem;
   --spacing-spinner-sm: 0.875rem;
+  --spacing-dialog-top: 12vh;
+  --spacing-bottom-nav: 4rem;
+
+  /* Layout grids. */
+  --grid-template-columns-feed-detail: minmax(0, 1fr) minmax(20rem, 27.5rem);
+  --grid-template-columns-label-value: auto 1fr;
 }
 
 /* Non-color tokens used directly as var(--...). */
