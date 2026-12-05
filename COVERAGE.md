@@ -6,10 +6,13 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 
 ## NEEDS MY DECISION
 
-- **LICENSE**: Which license for FixItBro: MIT, Apache-2.0, or none/private? (No LICENSE file yet; `docs/LICENSES.md` lists dependency licenses only.)
-- **D7 / privacy**: During a scan the headless browser loads whatever the target page loads (Google Fonts, CDN scripts, analytics of _your_ app). Should FixItBro block all non-loopback requests in the scan browser (stricter privacy, but scans then miss failures in third-party resources), or keep loading them and only list them (current)?
-- **B19**: `pnpm audit` (all deps) reports 1 high in `zod@3.25.76`, reached only through the dev tool `@modelcontextprotocol/inspector@1.0.7` (`pnpm inspect`). Prod audit is clean. Upgrade the inspector to 2.x (a different CLI; `scripts/inspect.mjs` must be rewritten) or accept it as dev-only?
-- **D11**: Which countries will users be in? Only matters if FixItBro is distributed to others; as a local tool with no collected data, no privacy law obligations were found.
+None. Owner decisions recorded in chunk 7 (2026-12-05):
+
+- LICENSE: MIT (`LICENSE`, owner Mohammad Anas).
+- Privacy (D7): the scan browser does not block external requests by default; `BLOCK_EXTERNAL=true` (launch mode) blocks them. Each external origin is listed as an info "third-party" issue.
+- Dev advisory (B19): keep the MCP Inspector as is; the dev-only zod/glob advisories are documented in `SECURITY.md` §13.
+- Legal pages (D1–D4): NOT APPLICABLE, the tool collects no user data and everything runs locally.
+- Countries (D11): worldwide; no data is collected, so no country-specific obligations.
 
 ## A. Attacks
 
@@ -49,7 +52,7 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 - B17 DONE: dashboard build has no source maps; packages ship no `.map` (`files` allowlist, `npm pack --dry-run`). Scanner flags maps in user apps (skipped on a Vite dev server, by design).
 - B18 DONE: no default accounts or demo keys; fixtures use runtime-built fake values.
 - B18b DONE: redaction before logs, store, UI, MCP: `SH/redact.ts`, `SH/redact.test.ts`, `SH/redact.fuzz.test.ts`.
-- B19 DONE (prod) / NEEDS MY DECISION (dev, see top): cross-spawn 7.0.6 → 7.1.2 (1 critical, 1 high). `pnpm audit:prod` clean; in CI.
+- B19 DONE (dev-only zod/glob advisories accepted by owner, `SECURITY.md` §13): cross-spawn 7.0.6 → 7.1.2 (1 critical, 1 high). `pnpm audit:prod` clean; in CI.
 - B20 DONE: zod at every boundary (MCP input, HTTP, events, config, store). `S/tools.integration.test.ts`, `SH/schemas.test.ts`.
 - B21 NOT APPLICABLE: no login.
 - B22 NOT APPLICABLE: no passwords.
@@ -86,17 +89,17 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 
 ## D. Legal, privacy, trust
 
-- D1 DONE (closest fit): `docs/PRIVACY.md` (no web pages to link from; local tool).
-- D2 NOT APPLICABLE until distributed: depends on the LICENSE decision.
-- D3 NOT APPLICABLE: the dashboard sets no cookies.
-- D4 NOT APPLICABLE: nothing is sold.
+- D1 NOT APPLICABLE: tool collects no user data, all local (no signup or footer; `docs/PRIVACY.md` explains data handling).
+- D2 NOT APPLICABLE: tool collects no user data, all local; usage terms are the MIT `LICENSE`.
+- D3 NOT APPLICABLE: tool collects no user data, all local; the dashboard sets no cookies.
+- D4 NOT APPLICABLE: tool collects no user data, all local; nothing is sold.
 - D5 NOT APPLICABLE: no cookies, trackers or forms collecting data.
 - D6 DONE: data table in `docs/PRIVACY.md` and `docs/database.md`; delete with `pnpm clean` (`S/clean.test.ts`); retention `C/store/retention.test.ts`.
-- D7 DONE / NEEDS MY DECISION (see top): no third parties receive data; proof `S/network.integration.test.ts`, `E2E/dashboard.spec.ts` "loads nothing from other origins".
-- D8 DONE (RV): axe on Overview, feed, detail in both themes (`E2E/dashboard.spec.ts` "axe: …").
-- D9 DONE (RV): labelled inputs, visible focus, keyboard-only tests (`E2E/dashboard.spec.ts` "keyboard only", `E2E/fix.spec.ts` "Fix all, keyboard only").
+- D7 DONE: FixItBro sends no data to third parties; the page's own external requests are listed as info `third_party` issues and can be blocked with `BLOCK_EXTERNAL=true` (`C/scanners/pageScanners.test.ts` "third-party requests", `C/browser/driver.test.ts` "BLOCK_EXTERNAL"); proof `S/network.integration.test.ts`, `E2E/dashboard.spec.ts` "loads nothing from other origins".
+- D8 DONE (re-verify after redesign): axe on Overview, feed, detail in both themes (`E2E/dashboard.spec.ts` "axe: …").
+- D9 DONE (re-verify after redesign): labelled inputs, visible focus, keyboard-only tests (`E2E/dashboard.spec.ts` "keyboard only", `E2E/fix.spec.ts` "Fix all, keyboard only").
 - D10 DONE: no testimonials, ratings or unproven claims in docs or UI.
-- D11 DONE: `docs/LICENSES.md` (all permissive); icons are inline SVG in `D/components/Icon.tsx`, system fonts only. Countries: NEEDS MY DECISION (top).
+- D11 DONE: `docs/LICENSES.md` (all permissive); icons are inline SVG in `D/components/Icon.tsx`, system fonts only. Countries: worldwide, no data collected.
 
 ## E1. Speed (20)
 
@@ -104,7 +107,7 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 - E1 2 NOT APPLICABLE: one local process; a load balancer is overkill.
 - E1 3 NOT APPLICABLE: no database; in-memory maps keyed by id/fingerprint.
 - E1 4 NOT APPLICABLE for FixItBro (no images); the scanner reports large/legacy images in user apps.
-- E1 5 DONE (RV): `D/components/States.tsx` SkeletonRows, delayed 200 ms (`D/hooks/timing.test.tsx`).
+- E1 5 DONE (re-verify after redesign): `D/components/States.tsx` SkeletonRows, delayed 200 ms (`D/hooks/timing.test.tsx`).
 - E1 6 DONE: per-run fetch cache; snapshot reused across scanners in one run.
 - E1 7 NOT APPLICABLE: no database.
 - E1 8 DONE: search debounce (`D/hooks/timing.ts` useDebounced, `D/components/FiltersBar.tsx`).
@@ -123,13 +126,13 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 
 ## E2. Speed checks
 
-- E2.1 DONE (RV): ignore/un-ignore and theme update at once (`E2E/dashboard.spec.ts` "ignore hides an issue").
+- E2.1 DONE (re-verify after redesign): ignore/un-ignore and theme update at once (`E2E/dashboard.spec.ts` "ignore hides an issue").
 - E2.2 NOT APPLICABLE: loopback only; bodies are capped.
 - E2.3 DONE (closest fit): store writes are serialized, one file write per change set; no per-row I/O loops.
 - E2.4 DONE: circuit breaker, timeouts, backoff for the target (`C/browser/breaker.test.ts`, `S/resilience.integration.test.ts`).
 - E2.5 NOT APPLICABLE: the dashboard is a static SPA build.
 
-## F. Loaders (all RV)
+## F. Loaders (all: re-verify after redesign)
 
 - F1 DONE: spinner in buttons and small areas (`D/components/Button.tsx`, `D/components/States.tsx`).
 - F2 DONE: SkeletonRows for page load, detail panel and fix actions.
@@ -140,15 +143,15 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 - F7 NOT APPLICABLE: desktop tool, no pull-to-refresh lists.
 - F8 NOT APPLICABLE: lists are capped, not infinite.
 
-## G. SaaS patterns (UI rows RV)
+## G. SaaS patterns (UI rows: re-verify after redesign)
 
 - G1 DONE: optimistic ignore (see E2.1). G2 DONE: see F2. G3 DONE: command palette Ctrl/Cmd+K (`E2E/dashboard.spec.ts` "command palette"). G4 DONE: persistent sidebar (`D/components/Sidebar.tsx`). G5 DONE: see L table.
 - G6 NOT APPLICABLE: no editable documents; the one setting saves at once. G7 DONE: see E1 8. G8 DONE (closest fit): scan and fix rate limits and busy buttons; no scroll handlers to throttle.
 - G9 NOT APPLICABLE: no forms beyond search and palette (palette input validates and shakes). G10 DONE (closest fit): "Fix all" acts on every safe issue; no row multi-select. G11 NOT APPLICABLE: issues are a feed, not a data table. G12 DONE: filters by kind, severity, status, search, Clear all (`E2E/dashboard.spec.ts` "search, no results and Clear all").
 - G13 DONE: shortcuts with `?` help dialog. G14 NOT APPLICABLE: no plans. G15 NOT APPLICABLE: no onboarding data; first-run empty state explains the first scan. G16 NOT APPLICABLE: no referrals.
-- G17 DONE: custom 404 (`E2E/dashboard.spec.ts` "404 page links back to Overview"). G18 DONE (RV): mobile bottom nav (`D/components/Sidebar.tsx`), screens e2e. G19 DONE: diff first, confirm dialog for Fix all, undo toast (`E2E/fix.spec.ts`). G20 DONE: ErrorState with retry, failed-fix notice (`E2E/fix.spec.ts` "a fix that fails after the preview…").
+- G17 DONE: custom 404 (`E2E/dashboard.spec.ts` "404 page links back to Overview"). G18 DONE (re-verify after redesign): mobile bottom nav (`D/components/Sidebar.tsx`), screens e2e. G19 DONE: diff first, confirm dialog for Fix all, undo toast (`E2E/fix.spec.ts`). G20 DONE: ErrorState with retry, failed-fix notice (`E2E/fix.spec.ts` "a fix that fails after the preview…").
 
-## H. UI details (all RV)
+## H. UI details (all: re-verify after redesign)
 
 - H1 DONE: StateBox empty states with next action (IssuesPage, HistoryPage, FixHistory).
 - H2 DONE: see F2.
@@ -164,11 +167,11 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 - H12 NOT APPLICABLE: no forms (see G9).
 - H13 DONE: `prefers-reduced-motion` in `D/index.css`.
 
-## I1. Animation tricks (all RV)
+## I1. Animation tricks (all: re-verify after redesign)
 
 - 1 DONE: `anim-enter` scale 0.97. 2 DONE: `.press` scale 0.97. 3 DONE: `anim-shake` on invalid palette input. 4 DONE: detail panel slides from the right, toasts/feed from above. 5 NOT APPLICABLE: no height-animated sections. 6 DONE: transform/opacity only. 7 DONE: instant theme switch ("theme switches instantly…"). 8 NOT APPLICABLE: native `title` tooltips only. 9 NOT APPLICABLE: no drag. 10 NOT APPLICABLE: no drag.
 
-## I2. Motion principles (all RV)
+## I2. Motion principles (all: re-verify after redesign)
 
 - 1 NOT APPLICABLE: no stagger (live rows arrive one by one already). 2 DONE: menus 160 ms. 3 NOT APPLICABLE: no exit animations. 4 DONE: popovers start at 0.95. 5 NOT APPLICABLE: no playful elements. 6 NOT APPLICABLE: no playful elements. 7 NOT APPLICABLE: no playful elements. 8 NOT APPLICABLE: nothing travels between points. 9 DONE: ease-out enters. 10 DONE: no bounce anywhere.
 
@@ -180,7 +183,7 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 
 - K1 DONE: apps/packages split (`docs/architecture.md`). K2 DONE: logic in `C/`, hooks/lib in `D/`. K3 DONE: knip clean. K4 DONE: one convention, ESLint enforced. K5 DONE: no empty catch / floating promises (ESLint strict). K6 DONE: zod config loader, fail fast (`SH/config.ts`). K7 DONE: `D/components/` Button, Dialog, Menu, States. K8 DONE: React Query + small UI store. K9 DONE: README, `docs/architecture.md`, CLAUDE.md. K10 NOT APPLICABLE: FixItBro calls no model API; the AI is the MCP client, with safety in A10.
 
-## L. States (all RV)
+## L. States (all: re-verify after redesign)
 
 - Initial, loading, progress, skeleton: DONE (see F). Pull to refresh, infinite scroll: NOT APPLICABLE.
 - Empty, first use, no results: DONE. Offline: DONE (target offline banner, live stream paused). No notifications: NOT APPLICABLE.
@@ -190,13 +193,13 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 - Hover, pressed, focus, disabled (with reason), selected: DONE. Editing, read-only: NOT APPLICABLE (nothing editable but one setting).
 - Partial data, stale, syncing, rate limit with countdown: DONE (`D/components/Banners.tsx`, `D/hooks/useActions.ts`).
 
-## M. Design laws (all RV)
+## M. Design laws (all: re-verify after redesign)
 
 - 1–20 DONE where listed in the table below; 15 Parkinson NOT APPLICABLE beyond short flows.
 
 ## Tables
 
-### Screen → loader type (F) (RV)
+### Screen → loader type (F) (re-verify after redesign)
 
 | Screen         | Loaders                                          |
 | -------------- | ------------------------------------------------ |
@@ -209,7 +212,7 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 | History        | F2 skeleton                                      |
 | Settings, 404  | none (instant)                                   |
 
-### Screen → states handled (L) (RV)
+### Screen → states handled (L) (re-verify after redesign)
 
 | Screen    | States                                                                                               |
 | --------- | ---------------------------------------------------------------------------------------------------- |
@@ -222,7 +225,7 @@ Paths: `S/` = `packages/mcp-server/src/`, `C/` = `packages/core/src/`, `SH/` = `
 | Settings  | read-only info, one toggle                                                                           |
 | 404       | not found                                                                                            |
 
-### Design law → where used (M) (RV)
+### Design law → where used (M) (re-verify after redesign)
 
 | #   | Law                     | Where                                          |
 | --- | ----------------------- | ---------------------------------------------- |
