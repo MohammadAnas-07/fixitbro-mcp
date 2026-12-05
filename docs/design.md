@@ -26,12 +26,16 @@ Each state has its own icon and short label. Live changes slide in and are annou
 
 ## 4. Severity
 
-| Level    | Meaning                                                 | Color + icon      |
-| -------- | ------------------------------------------------------- | ----------------- |
-| Critical | Leaked key, exposed .env, open credentials              | Red + octagon     |
-| High     | 500 errors, broken auth, missing CSRF or CORS wrong     | Orange + triangle |
-| Medium   | Broken images, console errors, missing security headers | Amber + circle    |
-| Low      | Missing meta, alt text, small SEO gaps                  | Blue + info       |
+Severity colors are muted and warm-leaning so they sit in the palette without shouting. Each one is always paired with its icon and its text label inside a pill (tinted fill, colored text); color alone never carries the meaning.
+
+| Level    | Meaning                                                 | Icon     | Dark text / fill      | Light text / fill     |
+| -------- | ------------------------------------------------------- | -------- | --------------------- | --------------------- |
+| Critical | Leaked key, exposed .env, open credentials              | Octagon  | `#F08C7C` / `#3A2622` | `#A33A2A` / `#F6E1DC` |
+| High     | 500 errors, broken auth, missing CSRF or CORS wrong     | Triangle | `#E3A06A` / `#382A1F` | `#8E4A14` / `#F5E4D3` |
+| Medium   | Broken images, console errors, missing security headers | Circle   | `#D6C27A` / `#33301F` | `#6E5A0E` / `#F1EBCF` |
+| Low      | Missing meta, alt text, small SEO gaps                  | Info     | `#9DB8D6` / `#262C33` | `#3D5E8A` / `#D3E0F5` |
+
+Info notices use `#D3E0F5` (light) / `#262C33` (dark) fills; success uses the sage family (`#A8C08A` on dark, `#4A6630` on `#E3E9D5` light).
 
 ## 5. Loaders (screen -> type)
 
@@ -65,8 +69,8 @@ Each state has its own icon and short label. Live changes slide in and are annou
 ## 7. Diff and evidence
 
 - Side-by-side diff on desktop, unified on mobile.
-- Monospace font. Line numbers. Changed lines marked with +/- and color.
-- Evidence blocks: copy button, redacted by default, no reveal button for secrets.
+- Geist Mono, 12px, line numbers. Changed lines marked with +/- text and a tinted row (sage for added, warm red for removed). 8px radius, 1px divider border, page-color background.
+- Evidence blocks: same mono block style, copy button, redacted by default, no reveal button for secrets.
 
 ## 8. Command palette (Ctrl/Cmd+K) and shortcuts
 
@@ -75,18 +79,55 @@ Shortcuts: `j/k` move in feed, `Enter` open, `f` fix, `u` undo, `r` re-scan, `?`
 
 ## 9. Visual style
 
-- Clean, dense but calm. Dark theme default, light theme available. Theme switch is instant (no color flash).
-- Font: system UI sans for text, monospace for code and evidence.
-- Fluid type with `clamp()`. Line length 60-75 characters in text blocks.
-- Spacing scale 4/8/12/16/24/32. Radius 8. One accent color.
+Warm, quiet, editorial. Hierarchy comes from type, spacing and alignment, not from color or decoration. The palette and type roles take their feel from `docs/design-reference.md` (reference only; none of that site's brand, fonts, copy or layout is used).
+
+### Color
+
+Dark is the default; light is one click away and switches without a flash.
+
+| Role                             | Dark      | Light     | Notes                                                 |
+| -------------------------------- | --------- | --------- | ----------------------------------------------------- |
+| Page (`bg`)                      | `#201F1A` | `#F5F5F5` |                                                       |
+| Panel (`panel`)                  | `#2A2822` | `#FAFAFA` | First raised step                                     |
+| Raised (`raised`)                | `#34322A` | `#E1DCD7` | Hover, selected, toasts                               |
+| Divider (`line`)                 | `#413F32` | `#D6D1CB` | Decorative hairlines between regions only             |
+| Strong divider (`line-strong`)   | `#615E50` | `#B9B4AD` | Dialog, menu and toast edges                          |
+| Control outline (`line-control`) | `#8A877A` | `#6E6D65` | Every input, select, secondary button, filter: >= 3:1 |
+| Text (`fg`)                      | `#FAFAFA` | `#201F1A` |                                                       |
+| Secondary text (`muted`)         | `#A09F98` | `#5C5B54` | >= 4.5:1 on every surface                             |
+| Icon / decoration (`icon`)       | `#7A7970` | `#7A7970` | Never used for text                                   |
+| Primary fill (`accent`)          | `#EBAB66` | `#201F1A` | Text on it: `#201F1A` dark, `#FAFAFA` light           |
+| Focus ring (`focus`)             | `#EBAB66` | `#201F1A` | 2px, 2px offset                                       |
+
+Contrast gaps in the reference are closed on purpose: `#A09F98` is never an outline on light (it is 2.5:1 on white; controls use `#6E6D65`), light secondary text is `#5C5B54` (the reference `#67665F` falls to 4.2:1 on `#E1DCD7`), dark control outlines are `#8A877A` (the reference `#615E50` is 2.5:1), and `#7A7970` is icon-only. Dividers (`line`, `line-strong`) separate regions and are not control boundaries, so they are exempt from the 3:1 rule; this exemption is listed explicitly in `tokens.test.ts`.
+
+### Type
+
+Self-hosted, OFL-licensed, no CDN (see `docs/LICENSES.md`).
+
+- **Geist** (sans): all UI and body text. Body 14-16px, dense rows 14px.
+- **Geist Mono**: code, evidence, diff, file paths, counts and meta, and small uppercase section labels (12px, 0.1em tracking, `label-mono`).
+- **Instrument Serif** (display only, weight 400): page titles (36px) and the health score number (72px). Never bold, never for body.
+- Root size 16px. Minimum text size 12px.
+
+### Shape, depth and spacing
+
+- Pill radius (9999px) for buttons, chips, filters, nav items and status/severity badges. 8px for cards, inputs, panels, dialogs, toasts and the diff block. Nothing else.
+- No drop shadows, glows or gradients. Layers separate by a border and a surface step (`bg` -> `panel` -> `raised`). Dialogs sit on a dim scrim.
+- Spacing scale 4/8/12/16/24/32. Large 80/120 spacing only on empty and onboarding screens.
+- One filled primary per screen (Von Restorff): Fix all in the top bar, or Fix this while the detail panel is open (Fix all drops to an outline button then). Everything else is outline or ghost.
 - Touch targets at least 44x44 px.
+
+### Anti-template rules
+
+No default Tailwind palette (it is reset in the tokens file, so `bg-blue-500` generates nothing), no purple/blue gradients, no glow, no emoji icons, no rounded-2xl on everything, no uniform grids of icon+title+text cards, no centered hero blocks inside the app, no decorative gradients. Overview stats are one bordered band with dividers, not a card grid. Empty and error states are left-aligned. Copy is plain and specific.
 
 ## 10. Motion
 
-- All transitions 250 ms or less.
-- Only `transform` and `opacity`. No layout animation.
-- Entering: scale from 0.97 + fade, 150-200 ms, ease-out. Exiting: shorter, ease-in.
-- Dropdowns and popovers: 200 ms or less, start at 0.95.
+- Only `transform` and `opacity` animate. No layout animation. No 500 ms anything.
+- Durations: 150 ms for hover and press, 250 ms for panels, dialogs and rows entering.
+- Easing: `cubic-bezier(0.4,0,0.2,1)` for moves, `cubic-bezier(0,0,0.2,1)` for enter, `cubic-bezier(0.4,0,1,1)` for exit.
+- Entering: scale from 0.97 + fade. Dropdowns and popovers start at 0.95.
 - Press feedback on buttons: scale 0.97.
 - Invalid field: short horizontal shake, 250 ms.
 - New feed rows: stagger 30-40 ms, cap at 8 rows.
@@ -98,7 +139,8 @@ Shortcuts: `j/k` move in feed, `Enter` open, `f` fix, `u` undo, `r` re-scan, `?`
 
 ## 11. Accessibility
 
-- Contrast 4.5:1 for text, 3:1 for large text and UI borders. Check with axe and Lighthouse.
+- Contrast 4.5:1 for text, 3:1 for large text and control outlines. `tokens.test.ts` checks every pair in both themes; axe and Lighthouse check the rendered pages.
+- Focus ring: 2px solid, amber on dark, `#201F1A` on light, 2px offset.
 - Visible focus ring on everything. Focus moves into dialogs, is trapped inside, returns on close.
 - Every input has a visible label. Errors linked with `aria-describedby`.
 - Buttons say what they do: "Fix this issue", not "Submit".
@@ -108,12 +150,12 @@ Shortcuts: `j/k` move in feed, `Enter` open, `f` fix, `u` undo, `r` re-scan, `?`
 
 ## 12. Design laws -> where used
 
-- Von Restorff: Fix all button is the only filled accent button.
+- Von Restorff: one filled button per screen (Fix all, or Fix this while the detail panel is open).
 - Zeigarnik: scan and fix progress bar, "3 of 8 fixed" checklist.
 - Progressive disclosure: feed shows title and severity; detail panel shows evidence and diff.
 - Hick's law: max 3 primary actions per issue (Fix, Dry run, Ignore); Undo and Copy for AI go in a menu.
 - Fitts's law: large Fix button at the bottom of the detail panel, near the thumb on mobile.
-- Proximity and common region: evidence, diff and actions grouped in cards.
+- Proximity and common region: evidence, diff and actions grouped in divided sections of the detail panel.
 - Recognition over recall: command palette lists every action by name.
 - Pareto: Critical and High issues always on top; Fix all targets them first.
 - Default effect: dry run is on by default for the first fix.
@@ -129,4 +171,4 @@ Plain English. Say what broke, why it matters in production, what the fix does. 
 
 ## Theme tokens
 
-All colors, fonts, spacing, radii, shadows and motion live in `apps/dashboard/src/theme/tokens.css` (CSS variables; Tailwind `@theme` exposes them as utilities such as `bg-panel`, `shadow-overlay`, `min-w-menu`). Components never hard-code style values; logic lives in hooks and `lib/`, components only display.
+All colors, fonts, type sizes, spacing, radii and motion live in `apps/dashboard/src/theme/tokens.css`: CSS variables per theme, mapped into Tailwind with `@theme` (utilities such as `bg-panel`, `border-line-control`, `font-display`, `text-score`, `rounded-pill`, `label-mono`). Tailwind's default color, radius, shadow and type scales are reset there. Components never hard-code style values; `style-lint.test.ts` fails on a raw hex/rgb color, px value, arbitrary value, default radius, shadow or off-scale spacing in any component. Logic lives in hooks and `lib/`; components only display.
