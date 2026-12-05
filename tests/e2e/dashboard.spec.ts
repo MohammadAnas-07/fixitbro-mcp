@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './theme.js';
 
 const SECRET = 'FAKE_API_KEY_EXAMPLE_123456';
 
@@ -106,20 +106,22 @@ test('search, no results and Clear all', async ({ page }) => {
   await expect(page.getByLabel('Search')).toHaveValue('');
 });
 
-test('theme switches instantly and survives a reload without flashing', async ({ page }) => {
+test('theme switches instantly and survives a reload without flashing', async ({ page, theme }) => {
   await open(page);
   const html = page.locator('html');
-  await expect(html).not.toHaveClass(/light/);
-  await page.getByRole('button', { name: 'Switch to light theme' }).click();
-  await expect(html).toHaveClass(/light/);
-  expect(await page.evaluate(() => localStorage.getItem('fixitbro-theme'))).toBe('light');
+  const next = theme === 'dark' ? 'light' : 'dark';
+  const shows = async (t: string) => {
+    if (t === 'light') await expect(html).toHaveClass(/light/);
+    else await expect(html).not.toHaveClass(/light/);
+  };
+  await shows(theme);
+  await page.getByRole('button', { name: `Switch to ${next} theme` }).click();
+  await shows(next);
+  expect(await page.evaluate(() => localStorage.getItem('fixitbro-theme'))).toBe(next);
   // Only the theme is stored: never the token.
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/token/i);
   await page.reload();
-  await expect(html).toHaveClass(/light/);
-  await page.evaluate(() => {
-    localStorage.removeItem('fixitbro-theme');
-  });
+  await shows(next);
 });
 
 test('command palette runs actions; invalid input shakes; focus returns', async ({ page }) => {
@@ -192,7 +194,7 @@ test('axe: no serious or critical violations on Overview, feed and detail, dark 
   }
 });
 
-test('loads nothing from other origins: no fonts, CDNs, analytics or telemetry', async ({
+test('loads nothing from other origins: fonts are self-hosted; no CDNs, analytics or telemetry', async ({
   page,
 }) => {
   const origin = new URL(dashboardUrl()).origin;
@@ -203,6 +205,15 @@ test('loads nothing from other origins: no fonts, CDNs, analytics or telemetry',
     await page.getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click();
     await expect(page.getByTestId('connection')).toHaveText('Live');
   }
+  // Overview renders all three families: the fonts must load, and only from the dashboard.
+  await page.evaluate(() => document.fonts.ready);
+  const loaded = await page.evaluate(() =>
+    [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')),
+  );
+  for (const family of ['Geist Variable', 'Geist Mono Variable', 'Instrument Serif']) {
+    expect(loaded).toContain(family);
+  }
+  expect(requests.some((u) => u.startsWith(`${origin}/`) && u.endsWith('.woff2'))).toBe(true);
   expect(requests.length).toBeGreaterThan(0);
   expect(requests.filter((u) => !u.startsWith(`${origin}/`) && !u.startsWith('data:'))).toEqual([]);
 });
