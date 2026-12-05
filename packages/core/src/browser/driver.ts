@@ -7,6 +7,7 @@ import {
   type Page,
 } from 'playwright';
 import { FixItBroError, TargetUnreachableError } from '../errors.js';
+import { isExternalHttpUrl } from './external.js';
 import { redactQuery } from '../collectors/network.js';
 import { TargetBreaker } from './breaker.js';
 
@@ -20,7 +21,10 @@ const GONE =
 const ATTACH_LOST =
   'Lost the connection to Chrome at CDP_URL (Chrome closed or the tab crashed). Restart Chrome with --remote-debugging-port, then retry.';
 
-export type DriverConfig = Pick<Config, 'browserMode' | 'cdpUrl' | 'headless' | 'targetUrl'>;
+export type DriverConfig = Pick<
+  Config,
+  'blockExternal' | 'browserMode' | 'cdpUrl' | 'headless' | 'targetUrl'
+>;
 
 /**
  * Owns one browser page pointed at TARGET_URL. `launch` starts Playwright Chromium;
@@ -146,6 +150,13 @@ export class BrowserDriver {
       this.config.browserMode === 'attach'
         ? (browser.contexts()[0] ?? (await browser.newContext()))
         : await browser.newContext();
+    if (this.config.blockExternal) {
+      // Launch mode only (config rejects it for attach): the context is FixItBro's own.
+      await context.route(
+        (u) => isExternalHttpUrl(u.href),
+        (route) => route.abort('blockedbyclient'),
+      );
+    }
     const page = await this.pickPage(context);
     page.on('crash', () => {
       this.logger.warn('browser tab crashed');

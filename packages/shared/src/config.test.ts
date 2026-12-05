@@ -28,6 +28,7 @@ describe('loadConfig', () => {
       devCommand: null,
       logFile: null,
       allowNetworkAudit: false,
+      blockExternal: false,
       dashboardAutostart: false,
       verifyCommand: null,
       hmrSettleMs: 1500,
@@ -111,6 +112,21 @@ describe('loadConfig', () => {
       );
     },
   );
+
+  it('BLOCK_EXTERNAL is off by default and only in launch mode', () => {
+    expect(loadConfig({ ...base, BLOCK_EXTERNAL: 'true' }).blockExternal).toBe(true);
+    expect(loadConfig({ ...base, BLOCK_EXTERNAL: 'false' }).blockExternal).toBe(false);
+    expect(() => loadConfig({ ...base, BLOCK_EXTERNAL: 'yes' })).toThrow(/BLOCK_EXTERNAL/);
+    // Attach mode drives the user's own Chrome: FixItBro must not block requests in their tabs.
+    expect(() =>
+      loadConfig({
+        ...base,
+        BROWSER_MODE: 'attach',
+        CDP_URL: 'http://127.0.0.1:9222',
+        BLOCK_EXTERNAL: 'true',
+      }),
+    ).toThrow(/BLOCK_EXTERNAL/);
+  });
 
   it('requires CDP_URL in attach mode', () => {
     expect(() => loadConfig({ ...base, BROWSER_MODE: 'attach' })).toThrow(/CDP_URL is required/);

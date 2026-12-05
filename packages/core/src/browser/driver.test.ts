@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FixItBroError, TargetUnreachableError } from '../errors.js';
 import { TargetBreaker } from './breaker.js';
+import { NetworkCollector } from '../collectors/network.js';
 import { BrowserDriver } from './driver.js';
 
 const logger = createLogger({ level: 'error' });
@@ -13,9 +14,13 @@ let server: Server;
 let url: string;
 
 beforeAll(async () => {
-  server = createServer((_req, res) => {
+  server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
-    res.end('<!doctype html><title>ok</title><p>ok</p>');
+    res.end(
+      req.url === '/third-party'
+        ? '<!doctype html><title>tp</title><script src="http://third-party.invalid/x.js"></script><script src="/local.js"></script>'
+        : '<!doctype html><title>ok</title><p>ok</p>',
+    );
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   url = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/`;
@@ -26,7 +31,7 @@ afterAll(async () => {
 
 const launch = (targetUrl = url) =>
   new BrowserDriver(
-    { browserMode: 'launch', cdpUrl: null, headless: true, targetUrl },
+    { browserMode: 'launch', cdpUrl: null, headless: true, targetUrl, blockExternal: false },
     noSession,
     logger,
   );
@@ -73,6 +78,7 @@ describe('BrowserDriver resilience', () => {
         cdpUrl: `http://127.0.0.1:${String(port)}`,
         headless: true,
         targetUrl: url,
+        blockExternal: false,
       },
       noSession,
       logger,
@@ -97,7 +103,13 @@ describe('BrowserDriver resilience', () => {
     const dead = `http://127.0.0.1:${String(port)}/`;
     const t = 0;
     const d = new BrowserDriver(
-      { browserMode: 'launch', cdpUrl: null, headless: true, targetUrl: dead },
+      {
+        browserMode: 'launch',
+        cdpUrl: null,
+        headless: true,
+        targetUrl: dead,
+        blockExternal: false,
+      },
       noSession,
       logger,
       { breaker: new TargetBreaker({ threshold: 1, baseMs: 60_000, maxMs: 60_000 }, () => t) },
@@ -107,6 +119,35 @@ describe('BrowserDriver resilience', () => {
       const t0 = performance.now();
       await expect(d.load()).rejects.toThrow(/Target unavailable/);
       expect(performance.now() - t0).toBeLessThan(50);
+    } finally {
+      await d.close();
+    }
+  }, 60_000);
+
+  it('BLOCK_EXTERNAL: aborts non-local requests in the browser and reports none as failures', async () => {
+    const network = new NetworkCollector(() => undefined);
+    const d = new BrowserDriver(
+      {
+        browserMode: 'launch',
+        cdpUrl: null,
+        headless: true,
+        targetUrl: `${url}third-party`,
+        blockExternal: true,
+      },
+      async (cdp, page) => {
+        page.on('requestfailed', (r) => failed.push(`${r.url()} ${r.failure()?.errorText ?? ''}`));
+        await network.attach(cdp);
+      },
+      logger,
+    );
+    const failed: string[] = [];
+    try {
+      await d.load();
+      await expect.poll(() => failed.length).toBeGreaterThan(0);
+      expect(failed).toHaveLength(1);
+      expect(failed[0]).toMatch(/^http:\/\/third-party\.invalid\/x\.js net::ERR_BLOCKED_BY_CLIENT/);
+      // Our own block is not an app failure; the local script still loaded (200, no failure).
+      expect(network.drain()).toEqual([]);
     } finally {
       await d.close();
     }
