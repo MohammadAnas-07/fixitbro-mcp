@@ -6,7 +6,24 @@ Version 0.2.0 · MIT · Node 22+ · pnpm 12
 
 ## Quick start
 
-Needs Node 22+ and Claude Code. Same steps on Windows, macOS and Linux:
+Needs Node 22+ and Claude Code. Same steps on Windows, macOS and Linux.
+
+### Install from source (until the npm release)
+
+`npx fixitbro` does not work yet: the package is not published. Build it once, then run `init` from your project folder:
+
+```sh
+git clone https://github.com/MohammadAnas-07/fixitbro-mcp.git
+cd fixitbro-mcp
+pnpm install
+pnpm build && pnpm bundle
+cd /path/to/your-app
+node /path/to/fixitbro-mcp/dist/fixitbro.js init
+```
+
+Then do steps 2 and 3 below. Use `node /path/to/fixitbro-mcp/dist/fixitbro.js` wherever the steps say `npx fixitbro`.
+
+### With npx (after npm release)
 
 1. In your project folder, run `npx fixitbro init`. It finds your dev command and port, asks you to confirm, and registers FixItBro with Claude Code.
 2. Restart Claude Code.
