@@ -8,7 +8,7 @@ import { FixRunProgress } from './components/fix/FixRunProgress';
 import { UndoToast } from './components/fix/UndoToast';
 import { ProgressBar } from './components/ProgressBar';
 import { NAV, Sidebar } from './components/Sidebar';
-import { ErrorState, FullScreenLoader, SkeletonRows, StateBox } from './components/States';
+import { FullScreenLoader, LoadError, SkeletonRows, StateBox } from './components/States';
 import { TopBar } from './components/TopBar';
 import { useUi } from './hooks/context';
 import { scanErrorText, useScan } from './hooks/useActions';
@@ -84,18 +84,7 @@ export function App() {
     const err = query.error;
     if (err instanceof ApiError && err.status === 401) return <NoSession expired />;
     const timeout = err instanceof DOMException && err.name === 'TimeoutError';
-    return (
-      <main className="min-h-dvh">
-        <ErrorState
-          title={timeout ? 'FixItBro took too long to answer' : 'Could not load FixItBro'}
-          onRetry={() => void query.refetch()}
-        >
-          {timeout
-            ? 'The server is busy or stopped. Retry in a moment.'
-            : 'Check that your AI tool is still running FixItBro, then retry.'}
-        </ErrorState>
-      </main>
-    );
+    return <LoadError timeout={timeout} onRetry={() => void query.refetch()} />;
   }
   return <Shell state={query.data} />;
 }

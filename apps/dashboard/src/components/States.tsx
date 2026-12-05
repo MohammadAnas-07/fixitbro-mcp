@@ -56,6 +56,43 @@ export function ErrorState({
   );
 }
 
+/** The dashboard API could not be reached on load: what to run, what to ask, then Retry. */
+export function LoadError({ timeout, onRetry }: { timeout: boolean; onRetry: () => void }) {
+  return (
+    <main className="grid min-h-dvh place-items-center p-6">
+      <div
+        role="alert"
+        className="flex w-full max-w-lg flex-col gap-4 rounded-card border border-line bg-panel p-6"
+      >
+        <Icon name="triangle" className="size-6 text-icon" />
+        <h1 className="font-display text-title">
+          {timeout ? 'FixItBro is not answering' : 'FixItBro is not running'}
+        </h1>
+        <p className="text-sm text-muted">
+          {timeout
+            ? 'The dashboard server is busy or stopped.'
+            : 'This page could not reach the dashboard server.'}{' '}
+          Start it one of two ways:
+        </p>
+        <ol className="flex list-decimal flex-col gap-2 pl-6 text-sm">
+          <li>
+            In the FixItBro folder, run{' '}
+            <code className="rounded-card bg-raised px-1 font-mono">pnpm dashboard</code>
+          </li>
+          <li>
+            Or ask your AI tool: <q className="font-medium">open the fixitbro dashboard</q>
+          </li>
+        </ol>
+        <p className="text-sm text-muted">Then retry. This page keeps its address.</p>
+        <Button variant="primary" className="self-start" onClick={onRetry}>
+          <Icon name="refresh" />
+          Retry
+        </Button>
+      </div>
+    </main>
+  );
+}
+
 /** Only at first boot, and only after 200 ms (the caller delays it). */
 export function FullScreenLoader() {
   return (
