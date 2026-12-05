@@ -47,6 +47,7 @@ export function CommandPalette({
           aria-describedby={list.length === 0 ? 'palette-empty' : undefined}
           aria-invalid={list.length === 0 || undefined}
           autoComplete="off"
+          placeholder="Re-scan, fix all, theme…"
           className={`mt-1 min-h-11 w-full rounded-card border border-line-control bg-bg px-3 text-sm ${shake ? 'anim-shake' : ''}`}
           value={query}
           onAnimationEnd={() => {
@@ -94,6 +95,20 @@ export function CommandPalette({
           </li>
         ))}
       </ul>
+      <p
+        className="flex gap-4 border-t border-line px-4 py-2 font-mono text-xs text-muted"
+        aria-hidden="true"
+      >
+        <span>
+          <kbd className="text-fg">↑↓</kbd> move
+        </span>
+        <span>
+          <kbd className="text-fg">Enter</kbd> run
+        </span>
+        <span>
+          <kbd className="text-fg">Esc</kbd> close
+        </span>
+      </p>
       {list.length === 0 && (
         <p id="palette-empty" className="px-4 pb-4 text-sm text-muted">
           No command matches “{query}”.
