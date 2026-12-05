@@ -13,7 +13,8 @@ const SURFACES = ['bg', 'panel', 'raised'] as const;
 const SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
 
 const PAIRS: readonly Pair[] = [
-  // Body and secondary text on every surface (hover and selected rows use raised).
+  // Body and secondary text on every surface (hover and selected rows use raised). `muted` is
+  // also the input placeholder colour (index.css ::placeholder).
   ...SURFACES.flatMap((s): Pair[] => [
     ['fg', s, TEXT],
     ['muted', s, TEXT],

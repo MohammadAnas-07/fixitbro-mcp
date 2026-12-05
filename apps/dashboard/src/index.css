@@ -16,6 +16,12 @@ html {
   outline-offset: var(--focus-offset);
 }
 
+/* Placeholders use the muted text token (>= 4.5:1 on every surface, both themes; see tokens.test.ts). */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .link {
   color: var(--fg);
   text-decoration: underline;

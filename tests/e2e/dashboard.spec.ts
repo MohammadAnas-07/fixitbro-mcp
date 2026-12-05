@@ -218,6 +218,61 @@ test('theme switches instantly and survives a reload without flashing', async ({
   await shows(next);
 });
 
+/** Placeholder text vs the background it sits on, for every visible input with a placeholder. */
+async function placeholderContrast(page: Page): Promise<{ placeholder: string; ratio: number }[]> {
+  return page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (ctx === null) throw new Error('no canvas');
+    // Composite onto the canvas so alpha and any color space resolve to plain sRGB.
+    const paint = (colors: string[]): number[] => {
+      for (const c of colors) {
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, 1, 1);
+      }
+      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    const lum = (rgb: number[]) => {
+      const [r = 0, g = 0, b = 0] = rgb.map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const backgrounds = (el: Element | null): string[] => {
+      const out: string[] = [];
+      for (let e = el; e !== null; e = e.parentElement)
+        out.unshift(getComputedStyle(e).backgroundColor);
+      return out;
+    };
+    return [...document.querySelectorAll<HTMLInputElement>('input[placeholder]')]
+      .filter((el) => el.checkVisibility())
+      .map((el) => {
+        const bgLayers = backgrounds(el);
+        const bg = paint(['#fff', ...bgLayers]);
+        const fg = paint(['#fff', ...bgLayers, getComputedStyle(el, '::placeholder').color]);
+        const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+        return { placeholder: el.placeholder, ratio: ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05) };
+      });
+  });
+}
+
+test('placeholders keep text contrast (>= 4.5:1) in filters and the command palette', async ({
+  page,
+}) => {
+  await open(page, '/issues');
+  await expect(page.getByLabel('Search')).toBeVisible();
+  const filters = await placeholderContrast(page);
+  expect(filters.map((p) => p.placeholder)).toEqual(
+    expect.arrayContaining(['Title or hint', 'src/app']),
+  );
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('combobox', { name: 'Type a command' })).toBeVisible();
+  const palette = await placeholderContrast(page);
+  expect(palette.map((p) => p.placeholder)).toContain('Re-scan, fix all, theme…');
+  const low = [...filters, ...palette].filter((p) => p.ratio < 4.5);
+  expect(low).toEqual([]);
+});
+
 test('command palette runs actions; invalid input shakes; focus returns', async ({ page }) => {
   await open(page);
   const opener = page.getByRole('button', { name: /Open command palette/ });
