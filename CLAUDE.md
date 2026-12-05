@@ -46,6 +46,15 @@ FixItBro: MCP server for localhost debugging. Collects console errors, failed ne
 - Every fix: backup, dry-run, undo. No telemetry.
 - Never commit real secrets. Fake values only (`FAKE_API_KEY_EXAMPLE`).
 
+## Lite mode
+
+- While working, run only the tests for the files/packages you changed. Run the full suite, e2e and axe once, just before opening the PR. CI covers the rest.
+- No new screenshots, Lighthouse runs or load tests unless asked.
+- Do not wait for AI reviewers more than 5 minutes; handle their comments in the next task.
+- One small task at a time. No extra scope, no unrequested refactors.
+- Reports: max 6 lines (what changed, tests run, what is left). Do not reprint files or long lists.
+- Do not re-read files already read this session. Prefer targeted reads (grep, line ranges).
+
 ## Working rules
 
 - Read files in `docs/` only when the task needs them.
