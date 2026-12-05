@@ -1,5 +1,5 @@
 import { IssueStatusSchema, IssueTypeSchema } from '@fixitbro/shared/wire';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../hooks/context';
 import { useDebounced } from '../hooks/timing';
 import { hasFilters, SEVERITIES, type Filters } from '../lib/filters';
@@ -46,7 +46,10 @@ function Select<K extends string>({
   );
 }
 
-/** Severity, category, status, file and debounced text search, plus Clear all. */
+/**
+ * Debounced text search, then severity, category, status and file (behind a "Filters" toggle on
+ * mobile). Clear all shows only while something is narrowed.
+ */
 export function FiltersBar() {
   const { ui, dispatch } = useUi();
   const f = ui.filters;
@@ -65,6 +68,16 @@ export function FiltersBar() {
     if (f.text === '') setText('');
     if (f.file === '') setFile('');
   }, [f.text, f.file]);
+  const [open, setOpen] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
+  // Filters hidden behind the mobile toggle; the search box is always visible.
+  const narrowed = [
+    f.severity !== 'any',
+    f.type !== 'any',
+    f.status !== 'open',
+    file !== '',
+  ].filter(Boolean).length;
+  const active = hasFilters(f) || text !== '' || file !== '';
 
   return (
     <form
@@ -80,6 +93,7 @@ export function FiltersBar() {
           Search
         </label>
         <input
+          ref={search}
           id="f-text"
           type="search"
           className={field}
@@ -90,64 +104,83 @@ export function FiltersBar() {
           }}
         />
       </div>
-      <Select
-        id="f-sev"
-        label="Severity"
-        value={f.severity}
-        options={[['any', 'Any'], ...SEVERITIES.map((s) => [s, SEVERITY_LABEL[s]] as const)]}
-        onChange={(severity) => {
-          set({ severity });
+      <Button
+        className="md:hidden"
+        aria-expanded={open}
+        aria-controls="filter-fields"
+        onClick={() => {
+          setOpen((o) => !o);
         }}
-      />
-      <Select
-        id="f-type"
-        label="Category"
-        value={f.type}
-        options={[
-          ['any', 'Any'],
-          ...IssueTypeSchema.options.map((t) => [t, TYPE_LABEL[t]] as const),
-        ]}
-        onChange={(type) => {
-          set({ type });
-        }}
-      />
-      <Select
-        id="f-status"
-        label="Status"
-        value={f.status}
-        options={[
-          ['open', 'Not ignored'],
-          ['any', 'Any'],
-          ...IssueStatusSchema.options.map((s) => [s, STATUS_LABEL[s]] as const),
-        ]}
-        onChange={(status) => {
-          set({ status });
-        }}
-      />
-      <div className="flex flex-col gap-1">
-        <label htmlFor="f-file" className="label-mono">
-          File
-        </label>
-        <input
-          id="f-file"
-          className={`${field} w-36`}
-          placeholder="src/app"
-          value={file}
-          onChange={(e) => {
-            setFile(e.target.value);
+      >
+        Filters{narrowed > 0 && ` (${String(narrowed)})`}
+      </Button>
+      {/* `contents` on desktop: the fields sit in the form's row exactly as before. */}
+      <div
+        id="filter-fields"
+        className={`${open ? 'flex w-full flex-wrap items-end gap-3' : 'hidden'} md:contents`}
+      >
+        <Select
+          id="f-sev"
+          label="Severity"
+          value={f.severity}
+          options={[['any', 'Any'], ...SEVERITIES.map((s) => [s, SEVERITY_LABEL[s]] as const)]}
+          onChange={(severity) => {
+            set({ severity });
           }}
         />
+        <Select
+          id="f-type"
+          label="Category"
+          value={f.type}
+          options={[
+            ['any', 'Any'],
+            ...IssueTypeSchema.options.map((t) => [t, TYPE_LABEL[t]] as const),
+          ]}
+          onChange={(type) => {
+            set({ type });
+          }}
+        />
+        <Select
+          id="f-status"
+          label="Status"
+          value={f.status}
+          options={[
+            ['open', 'Not ignored'],
+            ['any', 'Any'],
+            ...IssueStatusSchema.options.map((s) => [s, STATUS_LABEL[s]] as const),
+          ]}
+          onChange={(status) => {
+            set({ status });
+          }}
+        />
+        <div className="flex flex-col gap-1">
+          <label htmlFor="f-file" className="label-mono">
+            File
+          </label>
+          <input
+            id="f-file"
+            className={`${field} w-36`}
+            placeholder="src/app"
+            value={file}
+            onChange={(e) => {
+              setFile(e.target.value);
+            }}
+          />
+        </div>
       </div>
-      <Button
-        onClick={() => {
-          setText('');
-          setFile('');
-          dispatch({ type: 'clearFilters' });
-        }}
-        disabled={!hasFilters(f) && text === '' && file === ''}
-      >
-        Clear all filters
-      </Button>
+      {active && (
+        <Button
+          onClick={() => {
+            setText('');
+            setFile('');
+            dispatch({ type: 'clearFilters' });
+            // The button goes away with the filters: keep focus in the form.
+            search.current?.focus();
+          }}
+        >
+          Clear all filters
+        </Button>
+      )}
     </form>
   );
 }
