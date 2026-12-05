@@ -88,6 +88,7 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 
 - Real third-party sites or hosts other than localhost.
 - Browsers other than Chromium (v1).
+- The 3 vite-app integration tests on Windows CI (`it.skipIf`): the copied fixture cannot resolve `node_modules/vite/bin/vite.js` through its junction there. They run on Linux, macOS and locally on Windows.
 
 ## 7. Running
 

@@ -95,3 +95,13 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 - [x] Screenshots in `docs/screens/redesign/`; COVERAGE RV rows re-verified
 - [x] Polish: no-wrap scrolling diff (unified when narrow); Copy for AI primary on assisted issues; mobile Filters toggle and 4 tabs + More; feed rows hide "Found" and "No source file"; clickable overview rows with chevron and aligned severity grid; outline buttons full contrast in light; error page with `pnpm dashboard` / ask-your-AI steps and Retry; palette placeholder and key hints
 - [ ] Screenshot approval
+
+## Chunk 9: easy install
+
+- [x] Publishable `fixitbro` package (bundle, dashboard assets, `files` allowlist; not published)
+- [x] `fixitbro init` (detection, localhost only, `claude mcp add-json`, `--yes`, `--target`, `--print`, `--client`)
+- [x] `fixitbro doctor` and `fixitbro dashboard`
+- [x] Unit tests (detection, refusal, `--print`, doctor) and npm-pack smoke
+- [x] CI matrix: ubuntu, windows, macos
+- [x] README Quick start + Troubleshooting, build.md, CHANGELOG v0.2.0
+- [ ] Publish to npm (owner decision)

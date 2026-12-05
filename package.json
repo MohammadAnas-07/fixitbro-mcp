@@ -1,10 +1,23 @@
 {
-  "name": "fixitbro-mcp",
-  "version": "0.1.0",
+  "name": "fixitbro",
+  "version": "0.2.0",
   "license": "MIT",
-  "private": true,
   "description": "MCP server for localhost debugging: console, network, server logs, security, SEO and asset checks with live dashboard and one-command fixes.",
   "type": "module",
+  "bin": {
+    "fixitbro": "./dist/fixitbro.js"
+  },
+  "files": [
+    "dist/fixitbro.js",
+    "dist/ui/**",
+    "!dist/**/*.map",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MohammadAnas-07/fixitbro-mcp.git"
+  },
   "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=22"
@@ -26,7 +39,9 @@
     "prepare": "simple-git-hooks",
     "test:e2e": "playwright test",
     "dashboard": "pnpm build && pnpm --filter @fixitbro/mcp-server dashboard",
-    "clean": "pnpm build && node packages/mcp-server/dist/cli.js clean"
+    "clean": "pnpm build && node packages/mcp-server/dist/cli.js clean",
+    "bundle": "node scripts/bundle.mjs",
+    "smoke:pack": "node packages/mcp-server/scripts/pack-smoke.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "node scripts/scan-secrets.mjs --staged && pnpm exec lint-staged"
@@ -38,6 +53,9 @@
     ],
     "*.{json,md,yml,yaml,css,html}": "prettier --write"
   },
+  "dependencies": {
+    "playwright": "1.65.2"
+  },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
@@ -46,13 +64,13 @@
     "@playwright/test": "1.65.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "22.20.7",
+    "esbuild": "0.28.2",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
     "globals": "17.15.0",
     "happy-dom": "21.0.4",
     "knip": "6.48.0",
     "lint-staged": "17.6.3",
-    "playwright": "1.65.2",
     "prettier": "3.10.1",
     "simple-git-hooks": "2.14.0",
     "typescript": "6.0.3",

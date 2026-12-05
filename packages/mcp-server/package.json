@@ -1,6 +1,6 @@
 {
   "name": "@fixitbro/mcp-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -37,9 +37,12 @@
     "@fixitbro/core": "workspace:*",
     "@fixitbro/shared": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "cross-spawn": "7.1.2",
+    "playwright": "1.65.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/inspector": "1.0.7"
+    "@modelcontextprotocol/inspector": "1.0.7",
+    "@types/cross-spawn": "6.0.6"
   }
 }

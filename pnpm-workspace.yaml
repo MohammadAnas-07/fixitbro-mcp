@@ -5,6 +5,7 @@ packages:
   - 'tests/fixtures/vite-app'
 
 allowBuilds:
+  esbuild: false
   simple-git-hooks: false
 
 saveExact: true

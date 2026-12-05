@@ -28,12 +28,34 @@ jobs:
       - run: pnpm audit:prod
       - run: pnpm typecheck
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test
-      - run: pnpm build
+      - run: pnpm build # Unit tests run in the os matrix below.
       - run: pnpm test:e2e
       - run: pnpm mcp:smoke
       - run: pnpm scan:secrets
       - run: pnpm scan:secrets:history
+
+  # Tests, build and the installed-package smoke on every OS users run.
+  os:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    env:
+      SKIP_INSTALL_SIMPLE_GIT_HOOKS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
+      - run: pnpm build # Integration tests start dist/cli.js.
+      - run: pnpm test
+      - run: pnpm bundle
+      - run: pnpm smoke:pack
 
   semgrep:
     runs-on: ubuntu-24.04

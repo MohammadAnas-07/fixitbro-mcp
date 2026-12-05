@@ -13,7 +13,7 @@ import { FIX_TOOLS } from './fixTools.js';
 import { TOOLS, type ToolContext } from './tools.js';
 import { cleanText, UNTRUSTED_NOTE, untrusted } from './untrusted.js';
 
-const SERVER_VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 /** Hard cap on one tool response, in characters. */
 export const MAX_OUTPUT_CHARS = 24_000;
 
@@ -34,7 +34,7 @@ export function createFixItBro(
 ): FixItBro {
   const session = new Session(config, logger, opts);
   const server = new McpServer(
-    { name: 'fixitbro', version: SERVER_VERSION },
+    { name: 'fixitbro', version: VERSION },
     { capabilities: { tools: {} } },
   );
   const all = [...TOOLS, ...FIX_TOOLS];

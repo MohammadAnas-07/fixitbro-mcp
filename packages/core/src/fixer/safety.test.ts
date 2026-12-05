@@ -10,8 +10,8 @@ describe('resolveWritable', () => {
   let root: string;
   let outside: string;
   beforeAll(() => {
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-safety-')));
-    outside = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-outside-')));
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), 'fixitbro-safety-')));
+    outside = realpathSync.native(mkdtempSync(join(tmpdir(), 'fixitbro-outside-')));
     writeFileSync(join(root, 'index.html'), '<html></html>');
     writeFileSync(join(outside, 'victim.js'), 'x');
     writeFileSync(join(root, 'big.js'), 'x'.repeat(200 * 1024 + 1));

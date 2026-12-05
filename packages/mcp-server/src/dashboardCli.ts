@@ -6,7 +6,7 @@ import { createFixItBro, type FixItBro } from './server.js';
 export type Opener = (url: string) => void;
 
 /** Opens a URL in the default browser. No shell: the URL is passed as one argument. */
-export const openInBrowser: Opener = (url) => {
+const openInBrowser: Opener = (url) => {
   const [program, args] =
     process.platform === 'win32'
       ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
@@ -47,4 +47,25 @@ export async function runDashboardCli(
   print('The link holds a one-session token. Do not share it.');
   open?.(url);
   return { url, reused: live !== null, app };
+}
+
+/** Runs the dashboard until Ctrl+C (or returns at once when one is already running). */
+export async function dashboardCommand(
+  config: Config,
+  logger: Logger,
+  noOpen: boolean,
+): Promise<void> {
+  const { app } = await runDashboardCli(config, logger, noOpen ? null : openInBrowser, (line) => {
+    process.stdout.write(`${line}\n`);
+  });
+  if (app === null) return;
+  process.stdout.write('Press Ctrl+C to stop.\n');
+  const stop = (): void => {
+    app.close().then(
+      () => process.exit(0),
+      () => process.exit(1),
+    );
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
 }

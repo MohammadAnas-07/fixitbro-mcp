@@ -31,3 +31,10 @@ blob-report/
 # OS
 .DS_Store
 Thumbs.db
+
+# local design notes
+docs/design-reference.md
+docs/design-reference.md.md
+
+# local agent instructions
+CLAUDE.md
