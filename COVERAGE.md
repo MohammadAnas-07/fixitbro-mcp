@@ -13,6 +13,7 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 - Dev advisory (B19): keep the MCP Inspector as is; the dev-only zod/glob advisories are documented in `SECURITY.md` §13.
 - Legal pages (D1–D4): NOT APPLICABLE, the tool collects no user data and everything runs locally.
 - Countries (D11): worldwide; no data is collected, so no country-specific obligations.
+- Code review: CodeRabbit ran on PR #7 and passed (Free plan gives a walkthrough only, no line comments); Codex reported no findings.
 
 ## A. Attacks
 

@@ -15,23 +15,24 @@ Date: 2026-12-05. Machine: Windows 11 (local), Linux (CI). Not published; tag `v
 
 ## Quality gates (final head of `chunk-7-final`)
 
-| Gate                                                                          | Result                                                                                                 |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Build (`pnpm build`)                                                          | pass                                                                                                   |
-| Lint (ESLint + Prettier)                                                      | pass, 0 warnings                                                                                       |
-| Typecheck (packages, dashboard, e2e)                                          | pass                                                                                                   |
-| Unit + integration tests                                                      | 463 passed, 1 skipped (POSIX-only; runs on Linux CI), 56 files                                         |
-| e2e (Playwright) + axe                                                        | 16 passed, 3 skipped (opt-in screenshot refresh); axe: 0 serious/critical on every screen, both themes |
-| Semgrep                                                                       | CI job on `main` green (not installed locally); runs again on the PR                                   |
-| `pnpm audit --prod`                                                           | no known vulnerabilities                                                                               |
-| `pnpm audit` (all)                                                            | 2 dev-only advisories (zod, glob) via MCP Inspector, accepted, `SECURITY.md` §13                       |
-| Secret scan, current files                                                    | no secrets found                                                                                       |
-| Secret scan, full git history (all refs)                                      | no secrets found                                                                                       |
-| knip (unused code/deps)                                                       | pass                                                                                                   |
-| `npm pack --dry-run`                                                          | shared, core, mcp-server: only `dist`, README, LICENSE; no tests, maps or `.env`                       |
-| Fresh clone (`--frozen-lockfile`, build, Chromium, stdio session on vite-app) | 13/13 steps pass                                                                                       |
-| Attack tests                                                                  | 232/232 pass (table below) + new git-write spy + 3 review regressions                                  |
-| Independent review                                                            | 3 confirmed findings, all fixed with a failing test first                                              |
+| Gate                                                                          | Result                                                                                                        |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Build (`pnpm build`)                                                          | pass                                                                                                          |
+| Lint (ESLint + Prettier)                                                      | pass, 0 warnings                                                                                              |
+| Typecheck (packages, dashboard, e2e)                                          | pass                                                                                                          |
+| Unit + integration tests                                                      | 463 passed, 1 skipped (POSIX-only; runs on Linux CI), 56 files                                                |
+| e2e (Playwright) + axe                                                        | 16 passed, 3 skipped (opt-in screenshot refresh); axe: 0 serious/critical on every screen, both themes        |
+| Semgrep                                                                       | CI job on `main` green (not installed locally); runs again on the PR                                          |
+| Code review (PR #7)                                                           | CodeRabbit ran and passed (Free plan: walkthrough only, no line comments, nothing to fix); Codex: no findings |
+| `pnpm audit --prod`                                                           | no known vulnerabilities                                                                                      |
+| `pnpm audit` (all)                                                            | 2 dev-only advisories (zod, glob) via MCP Inspector, accepted, `SECURITY.md` §13                              |
+| Secret scan, current files                                                    | no secrets found                                                                                              |
+| Secret scan, full git history (all refs)                                      | no secrets found                                                                                              |
+| knip (unused code/deps)                                                       | pass                                                                                                          |
+| `npm pack --dry-run`                                                          | shared, core, mcp-server: only `dist`, README, LICENSE; no tests, maps or `.env`                              |
+| Fresh clone (`--frozen-lockfile`, build, Chromium, stdio session on vite-app) | 13/13 steps pass                                                                                              |
+| Attack tests                                                                  | 232/232 pass (table below) + new git-write spy + 3 review regressions                                         |
+| Independent review                                                            | 3 confirmed findings, all fixed with a failing test first                                                     |
 
 ### Attack tests
 
@@ -102,7 +103,6 @@ Date: 2026-12-05. Machine: Windows 11 (local), Linux (CI). Not published; tag `v
 - k6: not installed; autocannon was used instead.
 - Lighthouse with the real COOP header: Lighthouse cannot trace it; measured with COOP off in the measuring browser only.
 - macOS: not tested anywhere (Windows local, Linux CI only).
-- CodeRabbit: skipped, subscription cancelled.
 - PR #6 Codex comments: all 6 were already fixed in that PR; nothing left.
 
 ## MY MANUAL TO-DO LIST
