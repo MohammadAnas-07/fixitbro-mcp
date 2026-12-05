@@ -150,7 +150,10 @@ async function registerClaudeCode(
   const { out, claudePath } = deps;
   if (opts.print || claudePath === null) {
     if (claudePath === null && !opts.print) out('Claude Code CLI (`claude`) not found.');
-    out('Run this in your project folder:');
+    // PowerShell and cmd strip the inner quotes when calling claude.cmd; bash shells keep them.
+    out(
+      'Run this in your project folder (bash, zsh or Git Bash; on PowerShell use `npx fixitbro init`):',
+    );
     out(claudeAddCommandLine(entry));
     out(`JSON: ${JSON.stringify({ type: 'stdio', ...entry })}`);
     return 'printed';

@@ -28,6 +28,7 @@ Run `npx fixitbro doctor` in your project folder. It checks the items below and 
 - Chromium missing: `npx playwright install chromium`.
 - Dev server not reachable: start it, or pass `--target http://localhost:<port>`.
 - `claude` not found: install Claude Code, or use `npx fixitbro init --print` and run the printed command yourself.
+- Printed command fails in PowerShell or cmd ("not a JSON object"): those shells strip the inner quotes. Run plain `npx fixitbro init` instead, or paste the command in Git Bash.
 - Not registered or not connected: re-run `npx fixitbro init`, then `claude mcp get fixitbro`.
 
 ## What it checks
