@@ -1,6 +1,15 @@
 # CHANGELOG.md
 
-Unreleased; version 0.0.0 (not published). One entry per chunk.
+One entry per chunk. Not published to npm.
+
+## v0.1.0 (2026-12-05), chunk 7: final verification
+
+- `BLOCK_EXTERNAL` option (default false, launch mode only); external origins listed as info third-party issues.
+- Fixed: refused page loads while the dev server is still starting were reported as network issues.
+- Fixed (independent review): undo derives the backup folder from the fix id and checks the backup hash; a `.fixitbro` or `backups` folder that is a link is refused; the redactor masks the captured secret, not an earlier copy, and covers `:pw@`, `Token`, `*PASS*` names and `hf_` tokens.
+- Fixed: after "Fix this issue" focus moves to the plan, so Tab reaches "Apply fix".
+- Git-write spy test; keyboard-only walk-through test (scan, open, fix, undo, history).
+- MIT license, README rewrite, `SECURITY.md` dev-only advisories, `COVERAGE.md` owner decisions, `docs/FINAL_REPORT.md`.
 
 ## Chunk 6: hardening
 
