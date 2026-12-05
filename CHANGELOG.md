@@ -8,6 +8,8 @@ One entry per chunk. Not published to npm.
 - Fixed: refused page loads while the dev server is still starting were reported as network issues.
 - Fixed (independent review): undo derives the backup folder from the fix id and checks the backup hash; a `.fixitbro` or `backups` folder that is a link is refused; the redactor masks the captured secret, not an earlier copy, and covers `:pw@`, `Token`, `*PASS*` names and `hf_` tokens.
 - Fixed: after "Fix this issue" focus moves to the plan, so Tab reaches "Apply fix".
+- The browser context is recycled every 25 scans so Chromium caches do not build up on long sessions.
+- Fixed: fix-route 429 answers now send `Retry-After`.
 - Git-write spy test; keyboard-only walk-through test (scan, open, fix, undo, history).
 - MIT license, README rewrite, `SECURITY.md` dev-only advisories, `COVERAGE.md` owner decisions, `docs/FINAL_REPORT.md`.
 

@@ -20,7 +20,7 @@ Date: 2026-12-05. Machine: Windows 11 (local), Linux (CI). Not published; tag `v
 | Build (`pnpm build`)                                                          | pass                                                                                                          |
 | Lint (ESLint + Prettier)                                                      | pass, 0 warnings                                                                                              |
 | Typecheck (packages, dashboard, e2e)                                          | pass                                                                                                          |
-| Unit + integration tests                                                      | 463 passed, 1 skipped (POSIX-only; runs on Linux CI), 56 files                                                |
+| Unit + integration tests                                                      | 465 passed, 1 skipped (POSIX-only; runs on Linux CI), 56 files                                                |
 | e2e (Playwright) + axe                                                        | 16 passed, 3 skipped (opt-in screenshot refresh); axe: 0 serious/critical on every screen, both themes        |
 | Semgrep                                                                       | CI job on `main` green (not installed locally); runs again on the PR                                          |
 | Code review (PR #7)                                                           | CodeRabbit ran and passed (Free plan: walkthrough only, no line comments, nothing to fix); Codex: no findings |
@@ -61,18 +61,19 @@ Date: 2026-12-05. Machine: Windows 11 (local), Linux (CI). Not published; tag `v
   - After: Performance 99–100, Accessibility 100, Best practices 100, SEO 100; LCP ~725 ms, TBT 0, CLS 0.
   - Note: Lighthouse cannot trace the page with our `Cross-Origin-Opener-Policy` header (NO_NAVSTART). It was run with COOP turned off in the measuring browser only; the shipped header is unchanged.
 - Scan time on vite-app (`run_full_scan`): cold 2.5–2.9 s; warm p50 1.2–1.4 s, p95 1.3–1.9 s.
-- Memory, 50 scans: server 148 → 204 MB, browser 207 → 247 MB. Over 150 scans the server stays at 210–240 MB (flat after ~100). The headless browser jumped to ~1.28 GB after scan ~110 and stayed there: Chromium's own cache growth on a long run, not a FixItBro leak (store and in-memory lists stay capped, `memory.integration.test.ts`). Restarting the MCP server resets it.
-- Load test (autocannon, 127.0.0.1 only, real token + Host + Origin), `GET /api/state`, 10 s each:
+- Memory, 50 scans: server 148 → 204 MB, browser 207 → 247 MB. Over 150 scans the server stays at 210–240 MB (flat after ~100). In the chunk-7 long run the headless browser jumped to ~1.28 GB after scan ~110 (Chromium's own per-context caches; FixItBro's store and lists stay capped). Since then FixItBro closes the browser context every 25 loads and opens a fresh one. New test `memory.integration.test.ts` "100 scans keep the Chromium process tree flat": Chromium tree 237 MB at start, 215–263 MB at every 10th scan up to 100. Honest note: the ~1.3 GB jump did not reproduce inside the test harness even with recycling turned off (150 scans stayed flat), so this test guards against growth but did not fail before the change.
+- Load test, 127.0.0.1 only, real token + Host check, `GET /api/state`, 20 s each, keep-alive, closed loop (each connection sends its next request when the last one answers). Exact percentiles from every request, measured with a small Node client (autocannon gives no p95):
 
-| Connections | Requests          | p50    | p97.5    | p99      | Errors         |
-| ----------- | ----------------- | ------ | -------- | -------- | -------------- |
-| 100         | 13,125 (~1,300/s) | 73 ms  | —        | 130 ms   | 0 %            |
-| 1,000       | 12,107 (~1,200/s) | 751 ms | 1,515 ms | 1,521 ms | 0 %            |
-| 10,000      | 278 ok            | 8.9 s  | 9.7 s    | 9.7 s    | 3,163 timeouts |
+| Connections | Requests (per s) | p50     | p95     | p99     | Max    | Error rate |
+| ----------- | ---------------- | ------- | ------- | ------- | ------ | ---------- |
+| 100         | 169,567 (~8,470) | 10.7 ms | 20.3 ms | 30.0 ms | 100 ms | 0 %        |
+| 1,000       | 174,808 (~8,700) | 111 ms  | 148 ms  | 219 ms  | 380 ms | 0 %        |
+| 10,000      | 102,668 (~4,840) | 1.58 s  | 5.30 s  | 6.03 s  | 6.18 s | 0 %        |
 
-- 429 behavior: fix routes allow 20 requests per 10 s; 60 quick requests gave 20 normal answers, then 40 × 429. A second scan while one runs gets 409. No token → 401; wrong Origin → 403.
+- 10,000 is reached on this machine: netstat showed 10,000 open connections to the dashboard during the run, all answered 200. Latency is seconds, not milliseconds, at that level. An earlier run without keep-alive (autocannon, new connection per request) gave ~1,300 req/s at 100 and 3,163 timeouts at 10,000; reusing connections is what a browser does.
+- 429 behavior: fix routes (dry-run, fix, undo, fix-all) allow 20 requests per 10 s. A burst of 200 at once gave 20 normal answers and 180 × 429 with `Retry-After: 10` (the header was missing on fix routes before; fixed, test in `server.test.ts`). `GET /api/state` kept answering 200 during the 429 window, and fix routes answered normally again after 10 s. A second scan while one runs gets 409; scans within the 10 s cooldown get 429 with `Retry-After`. No token → 401; wrong Origin → 403.
 - SSE: 8 streams accepted at once; extra ones get 503 at 100 and 1,000. At 10,000: 8 accepted, 2,115 × 503, 7,877 failed in the client with `EADDRINUSE` (Windows ran out of local ports). The dashboard answered 200 right after every storm.
-- First bottleneck: throughput is flat at ~1,250 req/s because Node runs on a single thread; at 10,000 the test client and Windows ports give out first. FixItBro is a single-user local tool: one person, one browser tab, a few requests per second. The real limit is far above any real use. No load balancer, scaling or CDN is needed.
+- First bottleneck: throughput tops out at ~8,700 req/s because Node runs on a single thread (server and test client share 4 cores); at 10,000 connections requests queue and latency climbs to seconds, but none fail. FixItBro is a single-user local tool: one person, one browser tab, a few requests per second. The real limit is far above any real use. No load balancer, scaling or CDN is needed.
 
 ### Accessibility
 
@@ -100,7 +101,7 @@ Date: 2026-12-05. Machine: Windows 11 (local), Linux (CI). Not published; tag `v
 ## What I could not do and why
 
 - Semgrep locally: not installed; the CI job runs it (green on `main`, runs again on the PR).
-- k6: not installed; autocannon was used instead.
+- k6: not installed; autocannon and a small Node client (exact p50/p95/p99) were used instead.
 - Lighthouse with the real COOP header: Lighthouse cannot trace it; measured with COOP off in the measuring browser only.
 - macOS: not tested anywhere (Windows local, Linux CI only).
 - PR #6 Codex comments: all 6 were already fixed in that PR; nothing left.
@@ -121,7 +122,7 @@ Date: 2026-12-05. Machine: Windows 11 (local), Linux (CI). Not published; tag `v
 - Backups are plain copies in `.fixitbro/backups` (not encrypted); they may hold the same content as your source files.
 - Only tested on Windows (local) and Linux (CI).
 - Assisted fixes depend on the AI client writing a good patch; FixItBro checks scope, size and paths, and verifies, but cannot judge the logic.
-- The headless browser's memory grows on very long sessions (~1.3 GB after 100+ scans); restart the MCP server if it matters.
+- Browser memory: the context is now recycled every 25 scans, but the original ~1.3 GB growth was never reproduced in a test, so the fix is unproven on that exact case; restarting the MCP server still resets it.
 - `BLOCK_EXTERNAL` does not block WebSocket connections.
 
 ## How a new user can use it today
