@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -128,4 +129,68 @@ export function unwrap(value: unknown): unknown {
   const obj = value as Record<string, unknown>;
   if (obj.untrusted === true && typeof obj.text === 'string') return obj.text;
   return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, unwrap(v)]));
+}
+
+interface ProcRow {
+  pid: number;
+  ppid: number;
+  /** Resident memory (working set on Windows). */
+  bytes: number;
+}
+
+function processTable(): ProcRow[] {
+  if (process.platform === 'win32') {
+    const out = execFileSync(
+      'powershell',
+      [
+        '-NoProfile',
+        '-Command',
+        'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize | ConvertTo-Json -Compress',
+      ],
+      { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+    );
+    const rows = JSON.parse(out) as {
+      ProcessId: number;
+      ParentProcessId: number;
+      WorkingSetSize: number;
+    }[];
+    return rows.map((r) => ({
+      pid: r.ProcessId,
+      ppid: r.ParentProcessId,
+      bytes: r.WorkingSetSize,
+    }));
+  }
+  const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid=,rss='], { encoding: 'utf8' });
+  return out
+    .trim()
+    .split('\n')
+    .map((l) => l.trim().split(/\s+/).map(Number))
+    .map(([pid = 0, ppid = 0, kb = 0]) => ({ pid, ppid, bytes: kb * 1024 }));
+}
+
+function descendants(root: number, rows: ProcRow[]): ProcRow[] {
+  const out: ProcRow[] = [];
+  const queue = [root];
+  while (queue.length > 0) {
+    const p = queue.shift() ?? 0;
+    for (const row of rows)
+      if (row.ppid === p && row.pid !== p) {
+        out.push(row);
+        queue.push(row.pid);
+      }
+  }
+  return out;
+}
+
+/** All descendant PIDs of `pid` (dev command, its children, Chromium). */
+export function descendantPids(pid: number): number[] {
+  return descendants(pid, processTable()).map((r) => r.pid);
+}
+
+/** Resident memory of the descendants of `pid` (plus `pid` itself when asked), in bytes. */
+export function descendantMemoryBytes(pid: number, includeSelf = false): number {
+  const rows = processTable();
+  const tree = descendants(pid, rows);
+  if (includeSelf) tree.push(...rows.filter((r) => r.pid === pid));
+  return tree.reduce((sum, r) => sum + r.bytes, 0);
 }

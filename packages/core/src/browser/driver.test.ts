@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createLogger } from '@fixitbro/shared';
-import { chromium } from 'playwright';
+import { chromium, type Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FixItBroError, TargetUnreachableError } from '../errors.js';
 import { TargetBreaker } from './breaker.js';
@@ -148,6 +148,29 @@ describe('BrowserDriver resilience', () => {
       expect(failed[0]).toMatch(/^http:\/\/third-party\.invalid\/x\.js net::ERR_BLOCKED_BY_CLIENT/);
       // Our own block is not an app failure; the local script still loaded (200, no failure).
       expect(network.drain()).toEqual([]);
+    } finally {
+      await d.close();
+    }
+  }, 60_000);
+
+  it('recycles the page and its context every N loads so Chromium caches do not pile up', async () => {
+    const pages: Page[] = [];
+    const d = new BrowserDriver(
+      { browserMode: 'launch', cdpUrl: null, headless: true, targetUrl: url, blockExternal: false },
+      (_cdp, page) => {
+        pages.push(page);
+        return Promise.resolve();
+      },
+      logger,
+      { recycleEvery: 3 },
+    );
+    try {
+      for (let i = 0; i < 7; i++) await d.load();
+      // Loads 1, 4 and 7 open a fresh page (and context); the collectors attach to each.
+      expect(pages).toHaveLength(3);
+      expect(pages.slice(0, 2).every((p) => p.isClosed())).toBe(true);
+      expect(d.currentPage()).toBe(pages[2]);
+      expect(pages[2]?.context().browser()?.contexts()).toHaveLength(1);
     } finally {
       await d.close();
     }

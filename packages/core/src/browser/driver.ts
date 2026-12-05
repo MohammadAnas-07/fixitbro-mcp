@@ -15,6 +15,8 @@ const LAUNCH_TIMEOUT = 30_000;
 const NAV_TIMEOUT = 15_000;
 const UNREACHABLE_RETRY_MS = 10_000;
 const MAX_OFF_TARGET = 20;
+// Chromium's per-context caches grow over long sessions (~1.3 GB after 100+ scans): start fresh.
+const RECYCLE_EVERY = 25;
 // Playwright errors when the tab crashed or the browser / CDP connection went away.
 const GONE =
   /Target (?:page, context or browser )?(?:has been )?closed|Page crashed|Browser has been closed|browser has disconnected|Target crashed|frame was detached/i;
@@ -35,10 +37,12 @@ export class BrowserDriver {
   private page: Page | null = null;
   private ownsPage = false;
   private crashed = false;
+  private loadsOnPage = 0;
   private readonly targetOrigin: string;
   private readonly breaker: TargetBreaker;
   private readonly navTimeoutMs: number;
   private readonly onRetry: () => void;
+  private readonly recycleEvery: number;
   /** Non-local pages the tab navigated to. Recorded only, never scanned as the target. */
   readonly offTarget: string[] = [];
 
@@ -51,6 +55,8 @@ export class BrowserDriver {
       navTimeoutMs?: number;
       /** Called before a load is retried because the dev server is still starting. */
       onRetry?: () => void;
+      /** Loads per page before its context is closed and a fresh one opened (launch mode). */
+      recycleEvery?: number;
     } = {},
   ) {
     this.targetOrigin = new URL(config.targetUrl).origin;
@@ -58,6 +64,7 @@ export class BrowserDriver {
       opts.breaker ?? new TargetBreaker({ threshold: 3, baseMs: 5_000, maxMs: 60_000 });
     this.navTimeoutMs = opts.navTimeoutMs ?? NAV_TIMEOUT;
     this.onRetry = opts.onRetry ?? (() => undefined);
+    this.recycleEvery = opts.recycleEvery ?? RECYCLE_EVERY;
   }
 
   /** PID of the browser FixItBro launched (null in attach mode or before launch). For tests. */
@@ -79,7 +86,22 @@ export class BrowserDriver {
    * crashed tab or browser is restarted once (launch mode); in attach mode it is a clear error.
    */
   load(): Promise<void> {
-    return this.breaker.run(() => this.loadOnce(true));
+    return this.breaker.run(async () => {
+      await this.recycleIfDue();
+      await this.loadOnce(true);
+    });
+  }
+
+  /** Launch mode: every `recycleEvery` loads, close the page's context so the next load starts fresh. */
+  private async recycleIfDue(): Promise<void> {
+    if (this.config.browserMode !== 'launch' || this.loadsOnPage < this.recycleEvery) return;
+    const page = this.page;
+    this.page = null;
+    if (page !== null)
+      await page
+        .context()
+        .close()
+        .catch(() => undefined);
   }
 
   /** Drops the page (e.g. it hung); the next load opens a fresh one. */
@@ -117,6 +139,7 @@ export class BrowserDriver {
 
   private async navigate(): Promise<void> {
     const page = await this.ensurePage();
+    this.loadsOnPage++;
     if (this.onTarget(page)) {
       await this.withReachability(() =>
         page.reload({ waitUntil: 'load', timeout: this.navTimeoutMs }),
@@ -182,6 +205,7 @@ export class BrowserDriver {
     await this.onSession(cdp, page);
     await cdp.send('Runtime.enable');
     this.page = page;
+    this.loadsOnPage = 0;
     return page;
   }
 
