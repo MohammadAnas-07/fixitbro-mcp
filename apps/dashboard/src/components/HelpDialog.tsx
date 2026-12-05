@@ -12,11 +12,11 @@ const SHORTCUTS = [
 
 export function ShortcutList() {
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+    <dl className="grid grid-cols-label-value gap-x-4 gap-y-2 text-sm">
       {SHORTCUTS.map(([key, what]) => (
         <div key={key} className="contents">
           <dt>
-            <kbd className="rounded border border-line bg-raised px-1.5 py-0.5 font-mono text-xs">
+            <kbd className="rounded-card border border-line-strong bg-raised px-2 py-1 font-mono text-xs">
               {key}
             </kbd>
           </dt>

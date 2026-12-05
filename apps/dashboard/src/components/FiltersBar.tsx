@@ -6,7 +6,9 @@ import { hasFilters, SEVERITIES, type Filters } from '../lib/filters';
 import { SEVERITY_LABEL, STATUS_LABEL, TYPE_LABEL } from '../lib/format';
 import { Button } from './Button';
 
-const field = 'min-h-11 rounded-lg border border-line bg-bg px-2 text-sm text-fg';
+const control = 'min-h-11 border border-line-control bg-bg text-sm text-fg';
+const field = `${control} rounded-card px-3`;
+const filter = `${control} rounded-pill px-3`;
 
 function Select<K extends string>({
   id,
@@ -23,12 +25,12 @@ function Select<K extends string>({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs text-muted">
+      <label htmlFor={id} className="label-mono">
         {label}
       </label>
       <select
         id={id}
-        className={field}
+        className={filter}
         value={value}
         onChange={(e) => {
           onChange(e.target.value as K);
@@ -68,13 +70,13 @@ export function FiltersBar() {
     <form
       role="search"
       aria-label="Filter issues"
-      className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3"
+      className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-4"
       onSubmit={(e) => {
         e.preventDefault();
       }}
     >
       <div className="flex min-w-48 flex-1 flex-col gap-1">
-        <label htmlFor="f-text" className="text-xs text-muted">
+        <label htmlFor="f-text" className="label-mono">
           Search
         </label>
         <input
@@ -123,7 +125,7 @@ export function FiltersBar() {
         }}
       />
       <div className="flex flex-col gap-1">
-        <label htmlFor="f-file" className="text-xs text-muted">
+        <label htmlFor="f-file" className="label-mono">
           File
         </label>
         <input

@@ -91,7 +91,7 @@ export function FixHistory({
           <section
             key={run.id}
             aria-label={`Fix all run, ${timeAgo(run.started_at)}`}
-            className="rounded-lg border border-line bg-panel"
+            className="rounded-card border border-line bg-panel"
           >
             <header className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2 text-sm">
               <span className="font-medium">Fix all</span>
@@ -117,7 +117,7 @@ export function FixHistory({
         );
       })}
       {single.length > 0 && (
-        <section aria-label="Single fixes" className="rounded-lg border border-line bg-panel">
+        <section aria-label="Single fixes" className="rounded-card border border-line bg-panel">
           <ul className="divide-y divide-line">{single.map(row)}</ul>
         </section>
       )}

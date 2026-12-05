@@ -3,7 +3,7 @@ import { navigate } from '../hooks/useRoute';
 
 export function NotFoundPage() {
   return (
-    <StateBox icon="search" title="Page not found">
+    <StateBox icon="search" title="Page not found" page>
       <p>This page does not exist.</p>
       <p className="mt-3">
         <a

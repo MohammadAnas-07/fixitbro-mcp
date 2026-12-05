@@ -19,8 +19,8 @@ export function HistoryPage() {
   const titleOf = (id: string) => issues.find((i) => i.id === id)?.title ?? 'Issue';
   return (
     <div className="flex flex-col gap-3 p-4">
-      <h1 className="text-xl font-semibold">History</h1>
-      <h2 className="text-sm font-semibold text-muted">Fixes</h2>
+      <h1 className="font-display text-title">History</h1>
+      <h2 className="label-mono">Fixes</h2>
       <FixHistory
         {...groupFixHistory(fixRuns, fixes)}
         titleOf={titleOf}
@@ -35,7 +35,7 @@ export function HistoryPage() {
           {fixErrorText(undo.error)}
         </p>
       )}
-      <h2 className="text-sm font-semibold text-muted">Scans</h2>
+      <h2 className="label-mono">Scans</h2>
       {runs.length === 0 ? (
         <StateBox icon="search" title="No scans yet">
           Runs appear here after the first scan.
@@ -51,7 +51,7 @@ export function HistoryPage() {
             return (
               <li
                 key={run.id}
-                className="flex min-h-14 flex-wrap items-center gap-4 rounded-lg border border-line bg-panel px-3 py-2 text-sm"
+                className="flex min-h-14 flex-wrap items-center gap-4 rounded-card border border-line bg-panel px-3 py-2 text-sm"
               >
                 <span className="font-medium">{RUN_LABEL[run.status]}</span>
                 <span className="text-muted">{timeAgo(run.started_at)}</span>

@@ -67,7 +67,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
           role="menu"
           aria-label={label}
           onKeyDown={onKeyDown}
-          className="anim-pop absolute bottom-full left-0 z-30 mb-1 flex min-w-menu flex-col rounded-lg border border-line bg-panel p-1 shadow-overlay"
+          className="anim-pop absolute bottom-full left-0 z-30 mb-1 flex min-w-menu flex-col rounded-card border border-line-strong bg-panel p-1"
         >
           {items.map((item) => (
             <li key={item.id} role="none">
@@ -79,7 +79,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
                   close(true);
                   item.onSelect();
                 }}
-                className="flex min-h-11 w-full items-center gap-2 rounded px-3 text-left text-sm hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex min-h-11 w-full items-center gap-2 rounded-pill px-3 text-left text-sm hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {item.label}
               </button>

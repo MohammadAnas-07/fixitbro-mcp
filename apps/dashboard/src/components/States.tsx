@@ -8,20 +8,24 @@ export function StateBox({
   children,
   action,
   role,
+  page = false,
 }: {
   icon: IconName;
   title: string;
+  /** Full-page states (404, crash) set the title in the display serif like other page titles. */
+  page?: boolean;
   children?: ReactNode;
   action?: ReactNode;
   role?: 'alert' | 'status';
 }) {
   return (
-    <div
-      role={role}
-      className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-12 text-center"
-    >
-      <Icon name={icon} className="size-8 text-muted" />
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <div role={role} className="flex max-w-lg flex-col items-start gap-3 px-6 py-20">
+      <Icon name={icon} className="size-6 text-icon" />
+      {page ? (
+        <h1 className="font-display text-title">{title}</h1>
+      ) : (
+        <h2 className="text-xl font-medium">{title}</h2>
+      )}
       {children !== undefined && <div className="text-sm text-muted">{children}</div>}
       {action}
     </div>
@@ -32,8 +36,10 @@ export function ErrorState({
   title,
   onRetry,
   children,
+  page,
 }: {
   title: string;
+  page?: boolean;
   onRetry?: () => void;
   children?: ReactNode;
 }) {
@@ -41,6 +47,7 @@ export function ErrorState({
     <StateBox
       icon="triangle"
       title={title}
+      page={page}
       role="alert"
       action={onRetry && <Button onClick={onRetry}>Retry</Button>}
     >
@@ -55,10 +62,10 @@ export function FullScreenLoader() {
     <div className="grid min-h-dvh place-items-center" aria-busy="true">
       <div className="flex flex-col items-center gap-3">
         <span
-          className="spinner size-8 rounded-full border-4 border-accent border-t-transparent"
+          className="spinner size-8 rounded-pill border-2 border-accent border-t-transparent"
           aria-hidden="true"
         />
-        <p className="text-sm text-muted" role="status">
+        <p className="font-mono text-xs text-muted" role="status">
           Loading FixItBro…
         </p>
       </div>
@@ -74,7 +81,7 @@ export function SkeletonRows({ rows = 6, label }: { rows?: number; label: string
         {label}
       </span>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="skeleton h-14 rounded-lg" aria-hidden="true" />
+        <div key={i} className="skeleton h-14 rounded-card" aria-hidden="true" />
       ))}
     </div>
   );

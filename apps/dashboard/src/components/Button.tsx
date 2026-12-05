@@ -4,7 +4,7 @@ type Variant = 'primary' | 'secondary' | 'ghost';
 
 const VARIANT: Record<Variant, string> = {
   primary: 'bg-accent text-on-accent hover:bg-accent-hover border-transparent',
-  secondary: 'bg-panel text-fg border-line hover:bg-raised',
+  secondary: 'bg-transparent text-fg border-line-control hover:bg-raised',
   ghost: 'bg-transparent text-fg border-transparent hover:bg-raised',
 };
 
@@ -30,7 +30,7 @@ export function Button({
       type={type}
       disabled={disabled === true || loading}
       aria-busy={loading || undefined}
-      className={`press relative inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${VARIANT[variant]} ${className}`}
+      className={`press relative inline-flex min-h-11 items-center justify-center gap-2 rounded-pill border px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${VARIANT[variant]} ${className}`}
       {...rest}
     >
       <span className={`inline-flex items-center gap-2 ${loading ? 'invisible' : ''}`}>
@@ -38,7 +38,7 @@ export function Button({
       </span>
       {loading && (
         <span className="absolute inset-0 grid place-items-center" aria-hidden="true">
-          <span className="spinner size-4 rounded-full border-2 border-current border-t-transparent" />
+          <span className="spinner size-4 rounded-pill border-2 border-current border-t-transparent" />
         </span>
       )}
     </button>

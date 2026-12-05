@@ -8,7 +8,7 @@ function Cell({ line, side }: { line: DiffLine | null; side: 'old' | 'new' }) {
   const no = side === 'old' ? line.oldNo : line.newNo;
   return (
     <>
-      <td className="w-10 select-none pr-2 text-right text-muted">{no}</td>
+      <td className="w-10 select-none pr-3 pl-2 text-right text-muted">{no}</td>
       <td className={`whitespace-pre-wrap break-all pr-2 ${TONE[line.kind]}`}>
         <span aria-hidden="true">{MARK[line.kind]} </span>
         <span className="sr-only">
@@ -25,7 +25,7 @@ export function DiffView({ diff }: { diff: string }) {
   const lines = parseDiff(diff);
   return (
     <div
-      className="overflow-x-auto rounded-lg border border-line font-mono text-xs"
+      className="overflow-x-auto rounded-card border border-line bg-bg py-1 font-mono text-xs leading-5"
       data-testid="diff"
     >
       <table className="hidden w-full border-collapse md:table">

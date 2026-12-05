@@ -198,9 +198,12 @@ function Shell({ state }: { state: LiveState }) {
   ];
 
   const openCounts: Record<string, number> = { '/issues': state.counts.open };
+  // The detail panel's Fix this is the main action while it is open.
+  const detailOpen =
+    route.startsWith('/issues') && state.issues.some((i) => i.id === ui.selectedId);
 
   return (
-    <div className="flex min-h-dvh max-md:pb-16">
+    <div className="flex min-h-dvh max-md:pb-bottom-nav">
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -210,7 +213,12 @@ function Shell({ state }: { state: LiveState }) {
           state={state}
           connection={connection}
           scan={scan}
-          fixAll={{ open: fixAll.open, loading: fixAll.loading, disabled: fixAllDisabled }}
+          fixAll={{
+            open: fixAll.open,
+            loading: fixAll.loading,
+            disabled: fixAllDisabled,
+            primary: state.issues.length > 0 && !detailOpen,
+          }}
           onPalette={() => {
             dispatch({ type: 'dialog', dialog: 'palette' });
           }}

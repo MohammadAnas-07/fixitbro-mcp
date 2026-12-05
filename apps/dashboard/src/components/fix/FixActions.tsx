@@ -23,7 +23,7 @@ function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
       <p className={`inline-flex items-center gap-2 text-sm ${tone}`}>
         {fix.step !== null && (
           <span
-            className="spinner size-spinner-sm rounded-full border-2 border-current border-t-transparent"
+            className="spinner size-spinner-sm rounded-pill border-2 border-current border-t-transparent"
             aria-hidden="true"
           />
         )}
@@ -89,7 +89,7 @@ export function FixActions({
           tabIndex={-1}
           aria-label="Planned change"
           data-testid="fix-plan"
-          className="flex flex-col gap-2 rounded-lg outline-offset-4"
+          className="flex flex-col gap-2 rounded-card outline-offset-4"
         >
           <p className="text-sm">{flow.plan.summary}</p>
           <p className="text-xs text-muted">
@@ -98,7 +98,7 @@ export function FixActions({
             {flow.plan.needs_restart && ' Restart the dev server to see it.'} A backup is made
             first; Undo restores it.
           </p>
-          <Suspense fallback={<div className="skeleton h-24 rounded-lg" aria-hidden="true" />}>
+          <Suspense fallback={<div className="skeleton h-24 rounded-card" aria-hidden="true" />}>
             <DiffView diff={flow.plan.diff} />
           </Suspense>
           <div className="flex gap-2">
@@ -112,7 +112,7 @@ export function FixActions({
       )}
       <div className="flex flex-wrap gap-2">
         <Button
-          variant="primary"
+          variant={flow.plan === null ? 'primary' : 'secondary'}
           onClick={flow.preview}
           loading={flow.planning}
           disabled={!canFix}

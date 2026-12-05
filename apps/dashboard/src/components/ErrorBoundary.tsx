@@ -13,7 +13,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     if (!this.state.failed) return this.props.children;
     return (
       <main className="min-h-dvh">
-        <ErrorState title="Something went wrong">
+        <ErrorState title="Something went wrong" page>
           <p>The dashboard hit an unexpected error. Your data is safe.</p>
           <p className="mt-3">
             <a className="link" href="/">

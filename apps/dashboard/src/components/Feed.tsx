@@ -23,16 +23,13 @@ export function Feed({
   onOpen: (id: string) => void;
 }) {
   return (
-    <div className="flex flex-col gap-4 p-4" data-testid="feed">
+    <div className="flex flex-col gap-6 p-4" data-testid="feed">
       {groupBySeverity(issues).map((group) => (
         <section key={group.severity} aria-labelledby={`sev-${group.severity}`}>
-          <h2
-            id={`sev-${group.severity}`}
-            className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted"
-          >
+          <h2 id={`sev-${group.severity}`} className="mb-2 px-1 label-mono">
             {SEVERITY_LABEL[group.severity]} ({group.issues.length})
           </h2>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-2">
             {group.issues.map((issue) => {
               const freshAt = fresh.indexOf(issue.id);
               const fix = fixes.get(issue.id);
@@ -55,11 +52,11 @@ export function Feed({
                     onClick={() => {
                       onOpen(issue.id);
                     }}
-                    className={`press flex w-full min-h-11 flex-col gap-1 rounded-lg border px-3 py-2 text-left ${issue.id === selectedId ? 'border-accent bg-raised' : 'border-line bg-panel hover:bg-raised'}`}
+                    className={`press flex w-full min-h-11 flex-col gap-2 rounded-card border px-4 py-3 text-left ${issue.id === selectedId ? 'border-accent bg-raised' : 'border-line bg-panel hover:bg-raised'}`}
                   >
                     <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
                       <SeverityBadge severity={issue.severity} />
-                      <span className="text-xs text-muted">{TYPE_LABEL[issue.type]}</span>
+                      <span className="font-mono text-xs text-muted">{TYPE_LABEL[issue.type]}</span>
                       <span className="ml-auto">
                         <StatusBadge status={issue.status} />
                       </span>
@@ -71,7 +68,7 @@ export function Feed({
                     {fix?.step != null && (
                       <span
                         key={fix.step}
-                        className="anim-slide text-xs text-muted"
+                        className="anim-slide font-mono text-xs text-muted"
                         data-testid="row-fix-step"
                       >
                         {fixLine(fix)}

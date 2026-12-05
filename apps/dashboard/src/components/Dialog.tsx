@@ -45,7 +45,7 @@ export function Dialog({
   };
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-start justify-center bg-black/50 p-4 pt-[12vh]">
+    <div className="fixed inset-0 z-40 grid place-items-start justify-center bg-scrim p-4 pt-dialog-top">
       <div className="fixed inset-0" aria-hidden="true" onClick={onClose} />
       <div
         ref={ref}
@@ -54,7 +54,7 @@ export function Dialog({
         aria-label={title}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`anim-pop relative w-full max-w-lg rounded-lg border border-line bg-panel shadow-xl outline-none ${className}`}
+        className={`anim-pop relative w-full max-w-lg rounded-card border border-line-strong bg-panel outline-none ${className}`}
       >
         {children}
       </div>

@@ -22,6 +22,8 @@ export interface FixAllControl {
   open: () => void;
   loading: boolean;
   disabled: boolean;
+  /** Filled only when nothing else on screen is the main action (one filled button per screen). */
+  primary: boolean;
 }
 
 export function TopBar({
@@ -41,29 +43,29 @@ export function TopBar({
   const status = statusOf(state, connection);
   const tool = state.live.tool;
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b border-line bg-panel px-4 py-2">
+    <header className="flex flex-wrap items-center gap-3 border-b border-line bg-bg px-4 py-2">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="inline-flex items-center gap-2 text-sm" data-testid="connection">
-          <span className={`size-2.5 rounded-full ${status.dot}`} aria-hidden="true" />
+          <span className={`size-2.5 rounded-pill ${status.dot}`} aria-hidden="true" />
           {status.text}
         </span>
         <span className="truncate font-mono text-xs text-muted" title={state.target_url}>
           {state.target_url}
         </span>
         {tool !== null && (
-          <span className="hidden truncate text-xs text-muted lg:inline">
+          <span className="hidden truncate font-mono text-xs text-muted lg:inline">
             AI: {tool.tool} {tool.status === 'started' ? 'running' : tool.status}
           </span>
         )}
       </div>
       <div className="flex items-center gap-2">
         {scan.wait > 0 && (
-          <span className="text-xs text-muted" role="status">
+          <span className="font-mono text-xs text-muted" role="status">
             Wait {scan.wait} s
           </span>
         )}
         <Button
-          variant="primary"
+          variant={fixAll.primary ? 'primary' : 'secondary'}
           onClick={fixAll.open}
           loading={fixAll.loading}
           disabled={fixAll.disabled}
@@ -82,7 +84,7 @@ export function TopBar({
         </Button>
         <Button variant="ghost" onClick={onPalette} aria-label="Open command palette, Ctrl K">
           <Icon name="command" />
-          <kbd className="hidden text-xs sm:inline">Ctrl K</kbd>
+          <kbd className="hidden font-mono text-xs sm:inline">Ctrl K</kbd>
         </Button>
         <Button
           variant="ghost"

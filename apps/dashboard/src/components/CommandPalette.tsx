@@ -35,7 +35,7 @@ export function CommandPalette({
   return (
     <Dialog title="Command palette" onClose={onClose}>
       <div className="p-3">
-        <label htmlFor="palette-input" className="text-xs text-muted">
+        <label htmlFor="palette-input" className="label-mono">
           Type a command
         </label>
         <input
@@ -47,7 +47,7 @@ export function CommandPalette({
           aria-describedby={list.length === 0 ? 'palette-empty' : undefined}
           aria-invalid={list.length === 0 || undefined}
           autoComplete="off"
-          className={`mt-1 min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-sm ${shake ? 'anim-shake' : ''}`}
+          className={`mt-1 min-h-11 w-full rounded-card border border-line-control bg-bg px-3 text-sm ${shake ? 'anim-shake' : ''}`}
           value={query}
           onAnimationEnd={() => {
             setShake(false);
@@ -82,7 +82,7 @@ export function CommandPalette({
             id={`cmd-${cmd.id}`}
             role="option"
             aria-selected={i === current}
-            className={`flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm ${i === current ? 'bg-raised text-fg' : 'text-muted'}`}
+            className={`flex min-h-11 cursor-pointer items-center rounded-pill px-3 text-sm ${i === current ? 'bg-raised text-fg' : 'text-muted'}`}
             onMouseMove={() => {
               setActive(i);
             }}
@@ -95,7 +95,7 @@ export function CommandPalette({
         ))}
       </ul>
       {list.length === 0 && (
-        <p id="palette-empty" className="px-5 pb-4 text-sm text-muted">
+        <p id="palette-empty" className="px-4 pb-4 text-sm text-muted">
           No command matches “{query}”.
         </p>
       )}
