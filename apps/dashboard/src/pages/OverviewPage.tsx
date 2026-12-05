@@ -1,5 +1,5 @@
 import { SeverityBadge } from '../components/Badges';
-import { Button } from '../components/Button';
+import { Icon } from '../components/Icon';
 import { useUi } from '../hooks/context';
 import { useLoadedDashboard } from '../hooks/useDashboard';
 import { navigate } from '../hooks/useRoute';
@@ -56,11 +56,13 @@ export function OverviewPage() {
           <h2 id="sev" className="label-mono">
             By severity
           </h2>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className="grid grid-cols-sev-counts gap-x-6 gap-y-3">
             {SEVERITIES.map((s) => (
-              <li key={s} className="flex items-center justify-between gap-2">
-                <SeverityBadge severity={s} />
-                <span className="font-mono text-sm tabular-nums">
+              <li key={s} className="col-span-2 grid grid-cols-subgrid items-center">
+                <span>
+                  <SeverityBadge severity={s} />
+                </span>
+                <span className="text-right font-mono text-sm tabular-nums">
                   {state.counts.by_severity[s]}
                 </span>
               </li>
@@ -76,28 +78,30 @@ export function OverviewPage() {
           <p className="text-sm text-muted">No leaks, broken assets or indexing blockers found.</p>
         ) : (
           <ul className="flex flex-col rounded-card border border-line bg-panel">
-            {risks.map((issue) => (
-              <li
-                key={issue.id}
-                className="flex flex-wrap items-center gap-3 border-line px-4 py-2 not-last:border-b"
-              >
-                <SeverityBadge severity={issue.severity} />
-                <span className="min-w-0 flex-1 text-sm break-words">
-                  {issue.title}{' '}
-                  <span className="font-mono text-xs text-muted">
-                    {where(issue.file, issue.line)}
-                  </span>
-                </span>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    open(issue.id);
-                  }}
-                >
-                  View details<span className="sr-only">: {issue.title}</span>
-                </Button>
-              </li>
-            ))}
+            {risks.map((issue) => {
+              const loc = where(issue);
+              return (
+                <li key={issue.id} className="border-line not-last:border-b">
+                  <button
+                    type="button"
+                    data-risk-row={issue.id}
+                    onClick={() => {
+                      open(issue.id);
+                    }}
+                    className="press flex min-h-11 w-full items-center gap-3 rounded-card px-4 py-3 text-left hover:bg-raised"
+                  >
+                    <SeverityBadge severity={issue.severity} />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="text-sm break-words">{issue.title}</span>
+                      {loc !== null && (
+                        <span className="font-mono text-xs break-all text-muted">{loc}</span>
+                      )}
+                    </span>
+                    <Icon name="chevron" className="size-4 text-icon" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

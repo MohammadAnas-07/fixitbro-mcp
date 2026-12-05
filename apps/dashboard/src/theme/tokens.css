@@ -167,6 +167,8 @@
   /* Layout grids. */
   --grid-template-columns-feed-detail: minmax(0, 1fr) minmax(20rem, 27.5rem);
   --grid-template-columns-label-value: auto 1fr;
+  /* Overview severity counts: badge then a right-aligned count, two pairs per row. */
+  --grid-template-columns-sev-counts: repeat(2, minmax(0, 1fr) auto);
 }
 
 /* Non-color tokens used directly as var(--...). */
