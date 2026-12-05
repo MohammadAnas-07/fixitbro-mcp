@@ -1,9 +1,9 @@
 {
   "name": "fixitbro-mcp",
   "version": "0.0.0",
+  "license": "MIT",
   "private": true,
   "description": "MCP server for localhost debugging: console, network, server logs, security, SEO and asset checks with live dashboard and one-command fixes.",
-  "license": "UNLICENSED",
   "type": "module",
   "packageManager": "pnpm@12.25.1",
   "engines": {
