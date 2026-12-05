@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { existsSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import {
@@ -29,7 +30,11 @@ export const HOST = '127.0.0.1';
 const MAX_BODY = 4096;
 const RECENT_RUNS = 20;
 const RECENT_FIXES = 100;
-const DEFAULT_STATIC = fileURLToPath(new URL('../../../../apps/dashboard/dist/', import.meta.url));
+/** Built dashboard: `ui/` next to the bundle in the published package, else apps/dashboard/dist in the repo. */
+const BUNDLED_STATIC = fileURLToPath(new URL('./ui/', import.meta.url));
+const DEFAULT_STATIC = existsSync(`${BUNDLED_STATIC}index.html`)
+  ? BUNDLED_STATIC
+  : fileURLToPath(new URL('../../../../apps/dashboard/dist/', import.meta.url));
 
 export interface DashboardOptions {
   session: Session;
