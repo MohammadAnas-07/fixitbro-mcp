@@ -34,6 +34,8 @@ const PAIRS: readonly Pair[] = [
   ['fg', 'info-bg', TEXT],
   ['fg', 'diff-add', TEXT],
   ['fg', 'diff-del', TEXT],
+  ['fg', 'diff-add-mark', TEXT],
+  ['fg', 'diff-del-mark', TEXT],
   // UI boundaries: control outlines, focus ring, primary fill, status dots.
   ...SURFACES.flatMap((s): Pair[] => [
     ['line-control', s, UI],

@@ -95,7 +95,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
         ) : (
           <>
             <pre
-              className="max-h-48 overflow-auto rounded-card border border-line bg-bg p-3 font-mono text-xs whitespace-pre-wrap break-all"
+              className="max-h-48 overflow-auto rounded-card border border-line bg-bg p-3 font-mono text-xs whitespace-pre-wrap break-words"
               data-testid="evidence"
             >
               {issue.evidence_redacted}

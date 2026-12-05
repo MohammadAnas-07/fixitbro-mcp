@@ -74,7 +74,20 @@ test('detail panel: location, redacted evidence, diff; assisted issues explain t
   await page.locator('[data-issue-row]', { hasText: "reading 'name'" }).first().click();
   const detail = page.getByTestId('detail');
   await expect(detail.getByTestId('location')).toHaveText(/app\.js:5/);
-  await expect(detail.getByTestId('diff')).toBeVisible();
+  const diff = detail.getByTestId('diff');
+  await expect(diff).toBeVisible();
+  // The changed characters are marked and on screen: the diff wraps instead of scrolling sideways.
+  await expect(diff.locator('mark').filter({ visible: true }).first()).toHaveText('?');
+  expect(await diff.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // Evidence wraps at word boundaries, never mid-word.
+  expect(
+    await detail.getByTestId('evidence').evaluate((el) => {
+      const s = getComputedStyle(el);
+      return [s.wordBreak, s.overflowWrap];
+    }),
+  ).toEqual(['normal', 'break-word']);
+  // Desktop: the panel is at least 460px wide.
+  expect((await detail.boundingBox())?.width).toBeGreaterThanOrEqual(460);
   await expect(detail.getByRole('button', { name: 'Copy for AI' })).toBeEnabled();
   await expect(detail.getByRole('button', { name: 'Fix this issue' })).toHaveCount(0);
   await expect(detail.getByRole('button', { name: 'Dry run' })).toHaveCount(0);

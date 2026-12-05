@@ -99,7 +99,9 @@ export function IssuesPage({
   }
 
   return (
-    <div className={`grid min-h-0 flex-1 ${selected ? 'md:grid-cols-feed-detail' : ''}`}>
+    <div
+      className={`grid min-h-0 flex-1 ${selected ? 'md:grid-cols-feed-detail lg:grid-cols-feed-detail-wide' : ''}`}
+    >
       <div className="min-w-0">
         <FiltersBar />
         <p className="sr-only" role="status">
