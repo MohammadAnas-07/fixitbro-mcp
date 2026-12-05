@@ -75,8 +75,9 @@ test('detail panel: location, redacted evidence, diff; assisted issues explain t
   const detail = page.getByTestId('detail');
   await expect(detail.getByTestId('location')).toHaveText(/app\.js:5/);
   await expect(detail.getByTestId('diff')).toBeVisible();
-  await expect(detail.getByRole('button', { name: 'Fix this issue' })).toBeDisabled();
-  await expect(detail.getByRole('button', { name: 'Dry run' })).toBeDisabled();
+  await expect(detail.getByRole('button', { name: 'Copy for AI' })).toBeEnabled();
+  await expect(detail.getByRole('button', { name: 'Fix this issue' })).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Dry run' })).toHaveCount(0);
   await expect(detail.getByText(/FixItBro does not guess code here/)).toBeVisible();
   expect(await page.content()).not.toContain(SECRET);
   // Every issue's evidence, too.

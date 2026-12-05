@@ -143,19 +143,10 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           issue={issue}
           fix={latestFix(state, issue.id)}
           busy={state.fixing}
+          onCopyForAi={() => {
+            copy('prompt', copyForAi(issue));
+          }}
           menu={[
-            {
-              id: 'copy',
-              label: (
-                <>
-                  <Icon name="copy" />
-                  Copy for AI
-                </>
-              ),
-              onSelect: () => {
-                copy('prompt', copyForAi(issue));
-              },
-            },
             {
               id: 'ignore',
               label: ignored ? 'Stop ignoring' : 'Ignore issue',
