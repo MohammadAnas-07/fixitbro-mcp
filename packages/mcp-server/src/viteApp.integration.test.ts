@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Issue } from '@fixitbro/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './test-helpers.js';
 
 /**
@@ -17,14 +17,57 @@ let h: Harness;
 const issues = (): Issue[] => h.app.session.store.listIssues();
 const rule = (i: Issue) => `${String(i.details['scanner'])}/${String(i.details['rule'])}`;
 
+// Cold Vite on a Windows CI runner can take far longer to answer than locally.
+const WIN_CI = process.platform === 'win32' && Boolean(process.env['CI']);
+const READY_MS = WIN_CI ? 90_000 : 30_000;
+let readiness = 'not checked';
+
+/** Polls the dev server until it answers any HTTP response, or the timeout passes. */
+async function waitForTarget(url: string, timeoutMs: number): Promise<string> {
+  const start = Date.now();
+  let last = 'no attempt';
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+      return `ready after ${String(Date.now() - start)} ms (HTTP ${String(res.status)})`;
+    } catch (error) {
+      last = error instanceof Error ? error.message : String(error);
+    }
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  return `not ready after ${String(timeoutMs)} ms (last error: ${last})`;
+}
+
+/** Why a test failed: readiness, the dev command's exit code and its last 30 output lines. */
+function printDiagnostics(): void {
+  const lines = h.app.session.logs.tail(30);
+  const exit = h.app.session.logs
+    .all()
+    .map((l) => /dev command exited with code (\S+)/.exec(l.text)?.[1])
+    .filter((c) => c !== undefined)
+    .at(-1);
+  console.error(
+    [
+      `[vite-app diagnostics] target http://127.0.0.1:${String(h.port)}/: ${readiness}`,
+      `dev command exit code: ${exit ?? 'still running'}`,
+      'last 30 lines of dev command stdout/stderr:',
+      ...lines.map((l) => `  [${l.stream}] ${l.text}`),
+    ].join('\n'),
+  );
+}
+
 beforeAll(async () => {
   h = await startHarness('vite-app');
+  readiness = await waitForTarget(`http://127.0.0.1:${String(h.port)}/`, READY_MS);
   // Planted bug: a secret in a VITE_ variable (inlined into the bundle). Fake, built at runtime.
   writeFileSync(
     join(h.root, '.env.local'),
     `VITE_PAYMENTS_SECRET=${['sk', 'live', fake('vite', 24)].join('_')}\n`,
   );
-}, 120_000);
+}, READY_MS + 60_000);
+beforeEach(({ onTestFailed }) => {
+  onTestFailed(printDiagnostics);
+});
 afterAll(async () => {
   await h.close();
 });
