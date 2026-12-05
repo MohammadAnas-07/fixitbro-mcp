@@ -41,6 +41,17 @@ async function waitForTarget(url: string, timeoutMs: number): Promise<string> {
   return `not ready after ${String(timeoutMs)} ms (last error: ${last})`;
 }
 
+/** Waits until Vite logs "server restarted" for every "restarting server" (or the timeout). */
+async function waitForRestart(timeoutMs: number): Promise<void> {
+  const count = (re: RegExp) => h.app.session.logs.all().filter((l) => re.test(l.text)).length;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const restarting = count(/restarting server/);
+    if (restarting > 0 && count(/server restarted/) >= restarting) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
 /** What the browser saw, recorded from the moment FixItBro opens its page. */
 const seen = {
   console: [] as string[],
@@ -132,6 +143,10 @@ beforeAll(async () => {
     join(h.root, '.env.local'),
     `VITE_PAYMENTS_SECRET=${['sk', 'live', fake('vite', 24)].join('_')}\n`,
   );
+  // Vite restarts its server when .env.local changes. A page loaded during the restart gets the
+  // HTML but its module scripts fail (connection refused), so the app never runs. Wait it out.
+  await waitForRestart(15_000);
+  readiness = await waitForTarget(`http://127.0.0.1:${String(h.port)}/`, READY_MS);
 }, READY_MS + 60_000);
 beforeEach(({ onTestFailed }) => {
   onTestFailed(printDiagnostics);
