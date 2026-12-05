@@ -88,4 +88,15 @@ Restart Claude Desktop after editing.
 2. Bump version in root and package `package.json` files.
 3. Update `CHANGELOG.md`.
 4. Tag `vX.Y.Z` and push the tag; CI builds the release.
-5. Publishing to npm is decided later; until then, install from source.
+5. Publishing to npm is decided later; until then, install from source or from a tarball (below).
+
+## 7. The `fixitbro` package
+
+The root `package.json` is the publishable package `fixitbro`. `pnpm bundle` (after `pnpm build`) uses esbuild to write `dist/fixitbro.js`, a single ESM file holding the MCP server, core and shared, plus `dist/ui/` (the built dashboard). Playwright stays a normal dependency. The `files` allowlist ships only those, plus README and LICENSE: no source maps, tests or fixtures.
+
+- `fixitbro` with no command: the MCP server over stdio (what clients start).
+- `fixitbro init [--yes] [--target <url>] [--print] [--client claude-code|claude-desktop|cursor|vscode]`: detects the dev script (dev, start, serve) and port (script flags, `vite.config`, framework defaults), refuses non-local targets and validates with the same config rules as the server. For Claude Code it runs `claude mcp add-json fixitbro <json>` (args array, no shell, local scope, nothing written to the project). For other clients, or if `claude` is missing, it prints the command or snippet. Never starts the dev server; `DEV_COMMAND` and the Chromium download are opt-in prompts that `--yes` declines.
+- `fixitbro doctor`: Node, Chromium, project folder, target reachable, `claude` found, registered and connected. Exit code 1 on any failure.
+- `fixitbro dashboard [--no-open]`: same as `pnpm dashboard`, with `PROJECT_ROOT` defaulting to the current folder and `TARGET_URL` to the detected port.
+
+Check the package without publishing: `pnpm build && pnpm bundle && pnpm smoke:pack`. It packs the tarball, installs it into a temp folder outside the repo, runs `--help` and `init --print --yes`, then starts the server from the printed JSON and lists the tools. CI runs it on ubuntu, windows and macos.

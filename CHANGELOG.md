@@ -2,6 +2,13 @@
 
 One entry per chunk. Not published to npm.
 
+## v0.2.0 (2026-12-05), chunk 9: easy install
+
+- Publishable `fixitbro` package (esbuild bundle + built dashboard, `files` allowlist). Not published yet.
+- `fixitbro init`: detects dev command and port, localhost only, registers with `claude mcp add-json` (args array, no shell); `--yes`, `--target`, `--print`, `--client claude-desktop|cursor|vscode` (print only).
+- `fixitbro doctor` (one fix hint per failed check, exit 1 on failure) and `fixitbro dashboard`.
+- CI: tests, build and an npm-pack install smoke on ubuntu, windows and macos.
+
 ## v0.1.0 (2026-12-05), chunk 7: final verification
 
 - `BLOCK_EXTERNAL` option (default false, launch mode only); external origins listed as info third-party issues.
