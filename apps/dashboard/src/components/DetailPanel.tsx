@@ -83,9 +83,11 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           <span className="font-mono text-xs text-muted">Seen {issue.count} times</span>
         )}
       </div>
-      <p className="font-mono text-sm" data-testid="location">
-        {where(issue.file, issue.line)}
-      </p>
+      {where(issue) !== null && (
+        <p className="font-mono text-sm break-all" data-testid="location">
+          {where(issue)}
+        </p>
+      )}
 
       <Card title="Evidence (redacted)">
         {issue.evidence_redacted === '' ? (

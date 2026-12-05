@@ -33,6 +33,7 @@ export function Feed({
             {group.issues.map((issue) => {
               const freshAt = fresh.indexOf(issue.id);
               const fix = fixes.get(issue.id);
+              const loc = where(issue);
               return (
                 <li
                   key={issue.id}
@@ -57,16 +58,19 @@ export function Feed({
                     <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
                       <SeverityBadge severity={issue.severity} />
                       <span className="font-mono text-xs text-muted">{TYPE_LABEL[issue.type]}</span>
-                      <span className="ml-auto">
-                        <StatusBadge status={issue.status} />
-                      </span>
+                      {/* "Found" is every new row's state; only progress is worth a badge. */}
+                      {issue.status !== 'found' && (
+                        <span className="ml-auto">
+                          <StatusBadge status={issue.status} />
+                        </span>
+                      )}
                     </span>
                     <span className="text-sm font-medium break-words" data-testid="issue-title">
                       {issue.title}
                     </span>
-                    <span className="font-mono text-xs text-muted">
-                      {where(issue.file, issue.line)}
-                    </span>
+                    {loc !== null && (
+                      <span className="font-mono text-xs break-all text-muted">{loc}</span>
+                    )}
                     {fix?.step != null && (
                       <span
                         key={fix.step}
