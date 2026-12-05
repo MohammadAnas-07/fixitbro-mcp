@@ -83,3 +83,14 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 - [x] `fix_all` success rate measured vs PRD metric
 - [x] Docs match behavior
 - [x] Final report: done, not done, known risks
+
+## Chunk 8: dashboard redesign (visual only)
+
+- [x] New visual system in `docs/design.md` (warm palette, Geist / Geist Mono / Instrument Serif, pills + 8px, no shadows, motion timings)
+- [x] Theme tokens are the only source of style; Tailwind defaults reset; components restyled
+- [x] Contrast test for every text and outline pair in both themes (fails on the raw reference values)
+- [x] Style-lint test: no raw colors, px radii, shadows or off-scale spacing in components
+- [x] Fonts self-hosted (OFL), e2e proves no other origins and that the fonts load
+- [x] e2e (16 tests) and axe run in both themes; Lighthouse desktop re-measured
+- [x] Screenshots in `docs/screens/redesign/`; COVERAGE RV rows re-verified
+- [ ] Screenshot approval
