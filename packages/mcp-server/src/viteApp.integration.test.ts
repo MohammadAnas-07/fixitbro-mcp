@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Issue } from '@fixitbro/shared';
+import type { CDPSession, Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './test-helpers.js';
 
@@ -40,26 +41,91 @@ async function waitForTarget(url: string, timeoutMs: number): Promise<string> {
   return `not ready after ${String(timeoutMs)} ms (last error: ${last})`;
 }
 
-/** Why a test failed: readiness, the dev command's exit code and its last 30 output lines. */
-function printDiagnostics(): void {
+/** What the browser saw, recorded from the moment FixItBro opens its page. */
+const seen = {
+  console: [] as string[],
+  pageErrors: [] as string[],
+  navigations: [] as string[],
+  scripts: [] as string[],
+  failed: [] as string[],
+};
+let watched: Page | null = null;
+
+function note(list: string[], line: string): void {
+  if (list.length < 200) list.push(`${new Date().toISOString().slice(11, 23)} ${line}`);
+}
+
+function watchPage(page: Page): void {
+  watched = page;
+  page.on('console', (m) => {
+    note(seen.console, `${m.type()}: ${m.text()}`);
+  });
+  page.on('pageerror', (e) => {
+    note(seen.pageErrors, e.message);
+  });
+  page.on('framenavigated', (f) => {
+    if (f === page.mainFrame()) note(seen.navigations, `navigated ${f.url()}`);
+  });
+  page.on('load', () => {
+    note(seen.navigations, 'load');
+  });
+  page.on('response', (r) => {
+    if (/\/src\/|\/@vite\/client|\/node_modules\/\.vite\//.test(r.url()))
+      note(seen.scripts, `${String(r.status())} ${r.url()}`);
+  });
+  page.on('requestfailed', (r) => {
+    note(seen.failed, `${r.url()} ${r.failure()?.errorText ?? ''}`);
+  });
+}
+
+/** Test-only: see the page FixItBro opens, before its first load, without changing the product. */
+function hookDriver(): void {
+  type Hook = (cdp: CDPSession, page: Page) => Promise<void>;
+  const driver = (h.app.session as unknown as { driver: { onSession: Hook } }).driver;
+  const original = driver.onSession;
+  driver.onSession = async (cdp, page) => {
+    watchPage(page);
+    await original(cdp, page);
+  };
+}
+
+/** Why a test failed: dev server state and output, then everything the browser saw. */
+async function printDiagnostics(): Promise<void> {
   const lines = h.app.session.logs.tail(30);
   const exit = h.app.session.logs
     .all()
     .map((l) => /dev command exited with code (\S+)/.exec(l.text)?.[1])
     .filter((c) => c !== undefined)
     .at(-1);
+  const html =
+    watched === null || watched.isClosed()
+      ? '(no page)'
+      : await watched.content().catch((e: unknown) => `(content failed: ${String(e)})`);
+  const appLoaded = seen.scripts.some((l) => / 200 .*\/src\/App\.jsx/.test(l));
+  const section = (title: string, list: string[]) => [
+    `${title} (${String(list.length)}):`,
+    ...list.map((l) => `  ${l}`),
+  ];
   console.error(
     [
       `[vite-app diagnostics] target http://127.0.0.1:${String(h.port)}/: ${readiness}`,
       `dev command exit code: ${exit ?? 'still running'}`,
       'last 30 lines of dev command stdout/stderr:',
       ...lines.map((l) => `  [${l.stream}] ${l.text}`),
+      ...section('console messages (all types)', seen.console),
+      ...section('page errors', seen.pageErrors),
+      ...section('navigations / loads', seen.navigations),
+      ...section('app script responses', seen.scripts),
+      ...section('failed requests', seen.failed),
+      `App.jsx loaded: ${String(appLoaded)}`,
+      `page HTML (first 500 chars): ${html.slice(0, 500)}`,
     ].join('\n'),
   );
 }
 
 beforeAll(async () => {
   h = await startHarness('vite-app');
+  hookDriver();
   readiness = await waitForTarget(`http://127.0.0.1:${String(h.port)}/`, READY_MS);
   // Planted bug: a secret in a VITE_ variable (inlined into the bundle). Fake, built at runtime.
   writeFileSync(
