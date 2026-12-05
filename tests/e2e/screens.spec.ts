@@ -48,6 +48,7 @@ for (const theme of ['dark', 'light'] as const) {
     await open(page, theme, '/issues/console');
     await page.locator('[data-issue-row]', { hasText: "reading 'name'" }).first().click();
     await expect(page.getByTestId('diff')).toBeVisible();
+    await page.getByTestId('diff').scrollIntoViewIfNeeded();
     await shot(page, `detail-${theme}`);
 
     // A section with nothing open shows the empty state.
@@ -71,6 +72,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.route('**/api/events**', (route) => route.abort());
     await open(page, theme, '/issues', false);
     await expect(page.getByText('Live updates paused')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[data-issue-row]').first()).toBeVisible();
     await shot(page, `offline-${theme}`);
     await page.unroute('**/api/events**');
 

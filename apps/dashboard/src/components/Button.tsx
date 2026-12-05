@@ -30,7 +30,7 @@ export function Button({
       type={type}
       disabled={disabled === true || loading}
       aria-busy={loading || undefined}
-      className={`press relative inline-flex min-h-11 items-center justify-center gap-2 rounded-pill border px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${VARIANT[variant]} ${className}`}
+      className={`press relative inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-pill border px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${VARIANT[variant]} ${className}`}
       {...rest}
     >
       <span className={`inline-flex items-center gap-2 ${loading ? 'invisible' : ''}`}>
