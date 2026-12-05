@@ -8,6 +8,7 @@ One entry per chunk. Not published to npm.
 - `fixitbro init`: detects dev command and port, localhost only, registers with `claude mcp add-json` (args array, no shell); `--yes`, `--target`, `--print`, `--client claude-desktop|cursor|vscode` (print only).
 - `fixitbro doctor` (one fix hint per failed check, exit 1 on failure) and `fixitbro dashboard`.
 - CI: tests, build and an npm-pack install smoke on ubuntu, windows and macos.
+- The 3 vite-app integration tests are skipped on Windows CI only (the copied fixture cannot resolve `vite` there); they pass locally on Windows.
 
 ## v0.1.0 (2026-12-05), chunk 7: final verification
 
