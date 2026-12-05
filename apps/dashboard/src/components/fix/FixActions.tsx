@@ -111,7 +111,7 @@ export function FixActions({
             first; Undo restores it.
           </p>
           <Suspense fallback={<div className="skeleton h-24 rounded-card" aria-hidden="true" />}>
-            <DiffView diff={flow.plan.diff} />
+            <DiffView diff={flow.plan.diff} label="Planned change, scrollable" />
           </Suspense>
           <div className="flex gap-2">
             <Button variant="primary" onClick={flow.apply} loading={flow.applying} disabled={busy}>

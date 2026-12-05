@@ -24,14 +24,14 @@ function Cell({ line, side }: { line: DiffLine | null; side: 'old' | 'new' }) {
  * Lazy-loaded. Side-by-side only when its container is wide, unified otherwise. Lines never wrap:
  * the block scrolls sideways. Never edits anything.
  */
-export function DiffView({ diff }: { diff: string }) {
+export function DiffView({ diff, label }: { diff: string; label: string }) {
   const lines = parseDiff(diff);
   return (
     <div
       // Focusable so keyboard users can scroll a long line into view.
       tabIndex={0}
       role="region"
-      aria-label="Suggested change"
+      aria-label={label}
       className="@container overflow-x-auto rounded-card border border-line bg-bg py-1 font-mono text-xs leading-5"
       data-testid="diff"
     >

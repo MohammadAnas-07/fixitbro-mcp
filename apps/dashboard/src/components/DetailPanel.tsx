@@ -130,7 +130,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
               <Suspense
                 fallback={<div className="skeleton h-24 rounded-card" aria-hidden="true" />}
               >
-                <DiffView diff={issue.suggestion.diff} />
+                <DiffView diff={issue.suggestion.diff} label="Suggested change, scrollable" />
               </Suspense>
             )}
           </>
