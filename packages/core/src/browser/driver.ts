@@ -7,6 +7,7 @@ import {
   type Page,
 } from 'playwright';
 import { FixItBroError, TargetUnreachableError } from '../errors.js';
+import { isExternalHttpUrl } from './external.js';
 import { redactQuery } from '../collectors/network.js';
 import { TargetBreaker } from './breaker.js';
 
@@ -20,7 +21,10 @@ const GONE =
 const ATTACH_LOST =
   'Lost the connection to Chrome at CDP_URL (Chrome closed or the tab crashed). Restart Chrome with --remote-debugging-port, then retry.';
 
-export type DriverConfig = Pick<Config, 'browserMode' | 'cdpUrl' | 'headless' | 'targetUrl'>;
+export type DriverConfig = Pick<
+  Config,
+  'blockExternal' | 'browserMode' | 'cdpUrl' | 'headless' | 'targetUrl'
+>;
 
 /**
  * Owns one browser page pointed at TARGET_URL. `launch` starts Playwright Chromium;
@@ -34,6 +38,7 @@ export class BrowserDriver {
   private readonly targetOrigin: string;
   private readonly breaker: TargetBreaker;
   private readonly navTimeoutMs: number;
+  private readonly onRetry: () => void;
   /** Non-local pages the tab navigated to. Recorded only, never scanned as the target. */
   readonly offTarget: string[] = [];
 
@@ -41,12 +46,18 @@ export class BrowserDriver {
     private readonly config: DriverConfig,
     private readonly onSession: (cdp: CDPSession, page: Page) => Promise<void>,
     private readonly logger: Logger,
-    opts: { breaker?: TargetBreaker; navTimeoutMs?: number } = {},
+    opts: {
+      breaker?: TargetBreaker;
+      navTimeoutMs?: number;
+      /** Called before a load is retried because the dev server is still starting. */
+      onRetry?: () => void;
+    } = {},
   ) {
     this.targetOrigin = new URL(config.targetUrl).origin;
     this.breaker =
       opts.breaker ?? new TargetBreaker({ threshold: 3, baseMs: 5_000, maxMs: 60_000 });
     this.navTimeoutMs = opts.navTimeoutMs ?? NAV_TIMEOUT;
+    this.onRetry = opts.onRetry ?? (() => undefined);
   }
 
   /** PID of the browser FixItBro launched (null in attach mode or before launch). For tests. */
@@ -146,6 +157,13 @@ export class BrowserDriver {
       this.config.browserMode === 'attach'
         ? (browser.contexts()[0] ?? (await browser.newContext()))
         : await browser.newContext();
+    if (this.config.blockExternal) {
+      // Launch mode only (config rejects it for attach): the context is FixItBro's own.
+      await context.route(
+        (u) => isExternalHttpUrl(u.href),
+        (route) => route.abort('blockedbyclient'),
+      );
+    }
     const page = await this.pickPage(context);
     page.on('crash', () => {
       this.logger.warn('browser tab crashed');
@@ -237,6 +255,7 @@ export class BrowserDriver {
           );
         }
         await new Promise((r) => setTimeout(r, 300));
+        this.onRetry();
       }
     }
   }

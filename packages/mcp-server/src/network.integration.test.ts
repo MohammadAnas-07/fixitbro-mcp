@@ -1,5 +1,8 @@
-import cp from 'node:child_process';
+import cp, { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { Socket } from 'node:net';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startHarness, type Harness } from './test-helpers.js';
 
@@ -32,6 +35,24 @@ function target(args: unknown[]): string {
 
 let h: Harness;
 
+/** Hash of every file under .git: any write by FixItBro (index, refs, objects, config) changes it. */
+function gitTreeHash(root: string): string {
+  const hash = createHash('sha256');
+  const walk = (dir: string): void => {
+    const entries = readdirSync(dir, { withFileTypes: true });
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const e of entries) {
+      const p = join(dir, e.name);
+      hash.update(p);
+      if (e.isDirectory()) walk(p);
+      else hash.update(readFileSync(p));
+    }
+  };
+  walk(join(root, '.git'));
+  return hash.digest('hex');
+}
+let gitBefore = '';
+
 beforeAll(async () => {
   (Socket.prototype as unknown as { connect: Connect }).connect = function (...args) {
     sockets.push(target(args));
@@ -43,6 +64,16 @@ beforeAll(async () => {
     return realSpawn(...args);
   };
   h = await startHarness('broken-app');
+  // A real git repo with one commit, so a git write by any tool would be visible.
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+      cwd: h.root,
+      stdio: 'ignore',
+    });
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-qm', 'init', '--no-verify');
+  gitBefore = gitTreeHash(h.root);
 }, 60_000);
 
 afterAll(async () => {
@@ -81,6 +112,12 @@ describe('no outbound traffic', () => {
     expect(external).toEqual([]);
     expect(sockets.length).toBeGreaterThan(0); // The spy saw the scanner's local probes.
     expect(spawned.filter((c) => /\baudit\b/.test(c))).toEqual([]);
+    // Git-write spy: only read-only `git ls-files` ran, and .git is byte-for-byte unchanged
+    // after fix_all wrote files to the working tree.
+    const gitCalls = spawned.filter((c) => /^(\S*[\\/])?git(\.exe)?\s/.test(c));
+    expect(gitCalls.length).toBeGreaterThan(0);
+    expect(gitCalls.filter((c) => !/\sls-files\b/.test(c))).toEqual([]);
+    expect(gitTreeHash(h.root)).toBe(gitBefore);
     expect(browserRequests.length).toBeGreaterThan(0);
     expect(browserRequests.filter((u) => !LOOPBACK.test(new URL(u).hostname))).toEqual([]);
   }, 180_000);

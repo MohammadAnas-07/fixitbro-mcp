@@ -11,7 +11,7 @@ export function mask(secret: string): string {
 }
 
 const SENSITIVE_WORD =
-  'passw(?:or)?d|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|credential|session|cookie';
+  'pass|pwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|auth|credential|session|cookie';
 const SENSITIVE_NAME = `[A-Za-z0-9_.-]*(?:${SENSITIVE_WORD})[A-Za-z0-9_.-]*`;
 const SENSITIVE_WORD_RE = new RegExp(SENSITIVE_WORD, 'i');
 
@@ -32,20 +32,21 @@ const RULES: Rule[] = [
   },
   // JWT
   { pattern: /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g, group: 0 },
-  // Authorization: Bearer / Basic
-  { pattern: /\b(?:Bearer|Basic)\s+([A-Za-z0-9._~+/=-]{8,})/gi, group: 1 },
+  // Authorization: Bearer / Basic / Token
+  { pattern: /\b(?:Bearer|Basic|Token)\s+([A-Za-z0-9._~+/=-]{8,})/gi, group: 1 },
   // Well-known API key formats
   {
     pattern:
-      /\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}|\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bglpat-[A-Za-z0-9_-]{20,}|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}|\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
+      /\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}|\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bglpat-[A-Za-z0-9_-]{20,}|\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bAIza[0-9A-Za-z_-]{30,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bhf_[A-Za-z0-9]{30,}/g,
     group: 0,
   },
   // Cookie / Set-Cookie header values
   { pattern: /\b(?:Set-)?Cookie\s*:\s*([^\r\n]+)/gi, group: 1 },
-  // Credentials in URLs: scheme://user:password@host, any length. Each match can start only right
-  // after a "://", and user and password are single runs ending at ':' and '@', so it stays linear.
+  // Credentials in URLs: scheme://user:password@host (user may be empty), any length. Each match
+  // can start only right after a "://", and user and password are single runs ending at ':' and
+  // '@', so it stays linear.
   {
-    pattern: /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@]+:([^\s@/]+)@/gi,
+    pattern: /(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,30}:\/\/[^\s:/@]*:([^\s@/]+)@/gi,
     group: 1,
   },
   // name=value / "name": "value" / .env lines with a sensitive name. Only whole name runs are
@@ -75,21 +76,31 @@ const RULES: Rule[] = [
 ];
 
 // Values a previous rule already masked, or an auth scheme word left after masking its token.
-const ALREADY_SAFE = /\*\*\*\*|^\[REDACTED\]$|^(?:Bearer|Basic)$/i;
+const ALREADY_SAFE = /\*\*\*\*|^\[REDACTED\]$|^(?:Bearer|Basic|Token)$/i;
+
+// 'd' gives each capture group's offset, so the secret is masked where it was captured, not at an
+// earlier copy of the same text (postgres://postgres:postgres@...).
+const INDEXED: Rule[] = RULES.map((rule) => ({
+  ...rule,
+  pattern: new RegExp(rule.pattern.source, `${rule.pattern.flags}d`),
+}));
+
+function applyRule(text: string, { pattern, group, accept }: Rule): string {
+  let out = '';
+  let last = 0;
+  for (const m of text.matchAll(pattern)) {
+    const secret = m[group];
+    const span = m.indices?.[group];
+    if (secret === undefined || span === undefined || ALREADY_SAFE.test(secret)) continue;
+    if (accept !== undefined && !accept(m.slice(1), m[0])) continue;
+    out += text.slice(last, span[0]) + mask(secret);
+    last = span[1];
+  }
+  return out + text.slice(last);
+}
 
 export function redact(text: string): string {
-  return RULES.reduce(
-    (acc, { pattern, group, accept }) =>
-      acc.replace(pattern, (match: string, ...groups: unknown[]) => {
-        const secret = group === 0 ? match : groups[group - 1];
-        if (typeof secret !== 'string' || ALREADY_SAFE.test(secret)) {
-          return match;
-        }
-        if (accept !== undefined && !accept(groups, match)) return match;
-        return match.replace(secret, mask(secret));
-      }),
-    text,
-  );
+  return INDEXED.reduce(applyRule, text);
 }
 
 const SENSITIVE_KEY = new RegExp(`^${SENSITIVE_NAME}$`, 'i');

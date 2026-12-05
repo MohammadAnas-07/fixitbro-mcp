@@ -1,6 +1,8 @@
 import { isLocalHostname, type Severity } from '@fixitbro/shared';
+import { isBlockedByClient, isExternalHttpUrl } from '../browser/external.js';
 import type { IssueDraft } from '../issues/build.js';
 import { finding, isVendorUrl, shortUrl, type ScanContext, type Scanner } from './context.js';
+import type { PageSnapshot } from './snapshot.js';
 
 const SENSITIVE_COOKIE = /sess|sid|auth|token|jwt|login|remember|refresh|csrf|xsrf/i;
 const LOCAL_URL = /\bhttps?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?[^\s'"`)]*/g;
@@ -98,6 +100,7 @@ export const headersScanner: Scanner = {
         if (local.length > 0) out.push(localUrlFinding(path, local));
       }
     }
+    out.push(...thirdPartyFindings(snap));
     if (new URL(ctx.targetUrl).protocol === 'https:') {
       const insecure = snap.responses.filter(
         (r) => r.url.startsWith('http:') && !isLocalHostname(new URL(r.url).hostname),
@@ -107,6 +110,39 @@ export const headersScanner: Scanner = {
     return out;
   },
 };
+
+/** One info finding per external origin the page loaded (or tried to load) from. */
+function thirdPartyFindings(snap: PageSnapshot): IssueDraft[] {
+  const byOrigin = new Map<string, { sample: string; count: number; blocked: number }>();
+  const add = (url: string, blocked: boolean): void => {
+    if (!isExternalHttpUrl(url)) return;
+    const u = new URL(url);
+    const seen = byOrigin.get(u.origin) ?? {
+      sample: `${u.origin}${u.pathname}`,
+      count: 0,
+      blocked: 0,
+    };
+    seen.count += 1;
+    if (blocked) seen.blocked += 1;
+    byOrigin.set(u.origin, seen);
+  };
+  for (const r of snap.responses) add(r.url, false);
+  for (const f of snap.failed) add(f.url, isBlockedByClient(f.error));
+  return [...byOrigin].map(([origin, s]) =>
+    finding('headers', {
+      type: 'exposure',
+      severity: 'info',
+      key: `third_party|${origin}`,
+      title: `Page loads from a third party: ${origin}`,
+      evidence: `${String(s.count)} request(s), e.g. ${s.sample}${s.blocked > 0 ? ` (${String(s.blocked)} blocked by BLOCK_EXTERNAL)` : ''}`,
+      details: { origin, requests: s.count, blocked: s.blocked },
+      fixKind: 'manual',
+      fixHint:
+        'Check that you expect this service. Self-host it or set BLOCK_EXTERNAL=true to scan without it.',
+      prodRisk: "Visitors' IP address and the page URL are sent to this third party.",
+    }),
+  );
+}
 
 function headerFinding(rule: HeaderRule): IssueDraft {
   return finding('headers', {

@@ -17,7 +17,7 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 - [x] Storage choice decided: JSON files (`database.md`)
 - [x] Vitest wired in every package
 - [x] `.github/workflows/ci.yml`: install, lint, typecheck, test, build, secret scan
-- [ ] Semgrep in CI (moved to chunk 6)
+- [x] Semgrep in CI (done in chunk 6)
 - [x] Pin versions, commit lockfile
 - [x] Redacting stderr logger in `packages/shared`
 - [x] Pre-commit hook: secret scan on staged files + lint-staged
@@ -79,7 +79,7 @@ Tick a box only when the work is done **and** tested. Each chunk ends with a sho
 
 ## Chunk 7: final verification and full report
 
-- [ ] Fresh clone install and run on all fixtures
-- [ ] `fix_all` success rate measured vs PRD metric
-- [ ] Docs match behavior
-- [ ] Final report: done, not done, known risks
+- [x] Fresh clone install and run on all fixtures
+- [x] `fix_all` success rate measured vs PRD metric
+- [x] Docs match behavior
+- [x] Final report: done, not done, known risks

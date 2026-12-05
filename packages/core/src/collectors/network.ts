@@ -1,5 +1,6 @@
 import type { CDPSession } from 'playwright';
 import { z } from 'zod';
+import { isBlockedByClient } from '../browser/external.js';
 import type { NetworkCause, RawNetworkEvent } from '../issues/raw.js';
 
 const RequestWillBeSent = z.looseObject({
@@ -77,6 +78,7 @@ export class NetworkCollector {
       }
       const req = this.requests.get(p.data.requestId);
       if (req === undefined || p.data.canceled === true) return;
+      if (isBlockedByClient(p.data.errorText) || isBlockedByClient(p.data.blockedReason)) return;
       this.failures.set(p.data.requestId, {
         source: 'network',
         ...req,

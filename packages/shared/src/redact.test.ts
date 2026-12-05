@@ -86,6 +86,29 @@ describe('redact', () => {
   });
 });
 
+describe('redact: masks the captured secret, not an earlier copy of it', () => {
+  it.each([
+    ['postgres://postgres:postgres@localhost/db', 'postgres://postgres:[REDACTED]@localhost/db'],
+    ['mysql://admin:admin@127.0.0.1/app', 'mysql://admin:[REDACTED]@127.0.0.1/app'],
+    ['password=pass', 'password=[REDACTED]'],
+    ['secret=secret', 'secret=[REDACTED]'],
+  ])('%s', (input, expected) => {
+    expect(redact(input)).toBe(expected);
+  });
+
+  it.each([
+    'redis://:FAKE_REDIS_PW_1@localhost:6379',
+    'Authorization: Token FAKE_TOKEN_VALUE_123',
+    'DB_PASS=FAKE_DB_PASS_VALUE',
+    '{"pass":"FAKE_PASS_VALUE"}',
+    `hf_FAKEHUGGINGFACEtoken0123456789ab`,
+  ])('hides %s', (input) => {
+    expect(redact(input)).not.toMatch(
+      /FAKE_REDIS_PW_1|FAKE_TOKEN_VALUE_123|FAKE_DB_PASS_VALUE|FAKE_PASS_VALUE|FAKEHUGGINGFACE/,
+    );
+  });
+});
+
 describe('redactValue', () => {
   it('masks sensitive keys and nested strings', () => {
     const out = JSON.stringify(

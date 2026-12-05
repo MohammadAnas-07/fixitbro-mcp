@@ -107,6 +107,53 @@ describe('headers scanner', () => {
   });
 });
 
+describe('third-party requests', () => {
+  const ext = (url: string, resourceType = 'script'): RecordedResponse => ({
+    url,
+    status: 200,
+    resourceType,
+    headers: {},
+    size: 10,
+    body: null,
+  });
+
+  it('lists each external origin once as an info finding, local ones never', async () => {
+    const { found } = await run(
+      headersScanner,
+      snapshot(
+        {},
+        {
+          document: doc({}),
+          responses: [
+            ext('https://fonts.example.com/a.css?key=FAKE_API_KEY_EXAMPLE', 'stylesheet'),
+            ext('https://fonts.example.com/b.woff2', 'font'),
+            ext('http://localhost:5173/x.js'),
+            ext(`${URL0}app.js`),
+          ],
+          failed: [
+            {
+              url: 'https://cdn.example.org/t.js',
+              resourceType: 'script',
+              error: 'net::ERR_BLOCKED_BY_CLIENT',
+            },
+          ],
+        },
+      ),
+    );
+    const third = found.filter((d) => d.details.rule === 'third_party');
+    expect(third.map((d) => d.title).sort()).toEqual([
+      'Page loads from a third party: https://cdn.example.org',
+      'Page loads from a third party: https://fonts.example.com',
+    ]);
+    for (const d of third) {
+      expect(d).toMatchObject({ severity: 'info', type: 'exposure', fix_kind: 'manual' });
+    }
+    expect(JSON.stringify(third)).not.toContain('FAKE_API_KEY_EXAMPLE');
+    const blocked = third.find((d) => d.title.includes('cdn.example.org'));
+    expect(blocked?.evidence).toMatch(/blocked/i);
+  });
+});
+
 describe('seo scanner', () => {
   it('reports missing title/description/canonical, noindex and missing robots/sitemap', async () => {
     const { titles } = await run(
@@ -188,6 +235,26 @@ describe('assets scanner', () => {
         'Below-the-fold image is not lazy-loaded: /hero.png',
       ]),
     );
+  });
+
+  it('does not report a request the browser blocked on purpose as a broken asset', async () => {
+    const { found } = await run(
+      assetsScanner,
+      snapshot(
+        { images: [image({})] },
+        {
+          failed: [
+            {
+              url: 'https://cdn.example.org/t.js',
+              resourceType: 'script',
+              error: 'net::ERR_BLOCKED_BY_CLIENT',
+            },
+          ],
+        },
+      ),
+      200,
+    );
+    expect(found.filter((d) => d.title.startsWith('Failed to load'))).toEqual([]);
   });
 
   it('stays quiet for a sized, small, described image', async () => {

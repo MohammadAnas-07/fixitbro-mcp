@@ -13,7 +13,7 @@ FixItBro runs on your machine and keeps everything there. No account, no telemet
 
 Proof: `packages/mcp-server/src/network.integration.test.ts` spies on every Node socket, every started program and every scan-browser request through a full session (scan, fix_all, dependencies with and without confirm, dashboard). Only loopback is seen and no `audit` runs. `tests/e2e/dashboard.spec.ts` ("loads nothing from other origins") checks the dashboard's own requests.
 
-The scan browser loads your app as your own browser would. If your app loads Google Fonts, a CDN script or analytics, those requests still happen during a scan (FixItBro lists off-target navigations but does not block them).
+The scan browser loads your app as your own browser would. If your app loads Google Fonts, a CDN script or analytics, those requests still happen during a scan by default; each external origin is listed as an info "third-party" issue. Set `BLOCK_EXTERNAL=true` (launch mode only) to make the scan browser abort every non-local http(s) request; then failures of those resources are not checked. WebSocket connections are not covered by the block.
 
 ## What is stored
 

@@ -45,6 +45,7 @@ const EnvSchema = z
     ),
     HEADLESS: optional(z.enum(['true', 'false'])),
     ALLOW_NETWORK_AUDIT: optional(z.enum(['true', 'false'])),
+    BLOCK_EXTERNAL: optional(z.enum(['true', 'false'])),
     DASHBOARD_AUTOSTART: optional(z.enum(['true', 'false'])),
     DEV_COMMAND: optional(
       z
@@ -87,6 +88,13 @@ const EnvSchema = z
         message: 'is required when BROWSER_MODE=attach',
       });
     }
+    if (env.BLOCK_EXTERNAL === 'true' && env.BROWSER_MODE === 'attach') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BLOCK_EXTERNAL'],
+        message: 'works only with BROWSER_MODE=launch (attach mode uses your own Chrome)',
+      });
+    }
     if (env.DEV_COMMAND !== undefined && env.LOG_FILE !== undefined) {
       ctx.addIssue({
         code: 'custom',
@@ -116,6 +124,8 @@ export interface Config {
   logFile: string | null;
   /** Lets scan_dependencies run `npm audit` / `pnpm audit` (network) when the call also confirms. */
   allowNetworkAudit: boolean;
+  /** Scan browser aborts every non-local request (launch mode only). Default false. */
+  blockExternal: boolean;
   /** Start the dashboard with the MCP server instead of on first get_dashboard_url. */
   dashboardAutostart: boolean;
   /** Program + args run after each fix (no shell), e.g. ["pnpm", "typecheck"]. Never git or installs. */
@@ -147,6 +157,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     devCommand: data.DEV_COMMAND ?? null,
     logFile: data.LOG_FILE === undefined ? null : resolveInside(data.PROJECT_ROOT, data.LOG_FILE),
     allowNetworkAudit: data.ALLOW_NETWORK_AUDIT === 'true',
+    blockExternal: data.BLOCK_EXTERNAL === 'true',
     dashboardAutostart: data.DASHBOARD_AUTOSTART === 'true',
     verifyCommand: data.VERIFY_COMMAND ?? null,
     hmrSettleMs: data.HMR_SETTLE_MS ?? 1500,

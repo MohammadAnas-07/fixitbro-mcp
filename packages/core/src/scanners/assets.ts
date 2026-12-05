@@ -1,3 +1,4 @@
+import { isBlockedByClient } from '../browser/external.js';
 import type { IssueDraft } from '../issues/build.js';
 import { finding, shortUrl, type FindingInput, type ScanContext, type Scanner } from './context.js';
 import { faviconCheck } from './seo.js';
@@ -155,7 +156,7 @@ function failedResources(snap: PageSnapshot, origin: string): IssueDraft[] {
       .filter((r) => CRITICAL_TYPES.has(r.resourceType) && r.status >= 400)
       .map((r) => ({ url: r.url, type: r.resourceType, why: `HTTP ${String(r.status)}` })),
     ...snap.failed
-      .filter((f) => CRITICAL_TYPES.has(f.resourceType))
+      .filter((f) => CRITICAL_TYPES.has(f.resourceType) && !isBlockedByClient(f.error))
       .map((f) => ({ url: f.url, type: f.resourceType, why: f.error })),
   ];
   return failures.map((f) => {

@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLogger } from '@fixitbro/shared';
@@ -124,5 +134,29 @@ describe('JsonStore', () => {
     expect(back === undefined ? null : Object.getPrototypeOf(back.details)).toBe(Object.prototype);
     // `__proto__` is dropped by the schema; the others stay plain own data.
     expect(back?.details).toEqual({ constructor: 'y', prototype: 'z' });
+  });
+});
+
+describe('JsonStore: .fixitbro must be a real folder', () => {
+  // A cloned repo can ship `.fixitbro` (or `.fixitbro/backups`) as a symlink/junction to a folder
+  // elsewhere; retention would then delete and rename files there.
+  it.each(['.fixitbro', '.fixitbro/backups'])('refuses to load when %s is a link', async (link) => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-link-')));
+    const victim = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-victim-')));
+    try {
+      mkdirSync(join(victim, 'precious'), { recursive: true });
+      writeFileSync(join(victim, 'issues.json'), 'not json');
+      const old = new Date(Date.now() - 30 * 24 * 3600 * 1000);
+      utimesSync(join(victim, 'precious'), old, old);
+      if (link !== '.fixitbro') mkdirSync(join(root, '.fixitbro'));
+      symlinkSync(victim, join(root, ...link.split('/')), 'junction');
+      const store = new JsonStore(join(root, '.fixitbro'), createLogger({ level: 'error' }));
+      await expect(store.load().then(() => store.prune())).rejects.toThrow(/not a real folder/);
+      expect(existsSync(join(victim, 'precious'))).toBe(true);
+      expect(readFileSync(join(victim, 'issues.json'), 'utf8')).toBe('not json');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(victim, { recursive: true, force: true });
+    }
   });
 });

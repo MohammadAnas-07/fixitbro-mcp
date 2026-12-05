@@ -1,5 +1,5 @@
 import type { Fix, Issue } from '@fixitbro/shared/wire';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { fixErrorText, useFixIssue, useUndo } from '../../hooks/useFixes';
 import { fixActionState, fixLine, fixTone, type FixTone } from '../../lib/fixes';
 import { Button } from '../Button';
@@ -73,12 +73,24 @@ export function FixActions({
     },
   };
   const error = flow.error ?? undo.error;
+  // The plan renders above the buttons: move focus to it so Tab reaches "Apply fix" next.
+  const planRef = useRef<HTMLElement>(null);
+  const hasPlan = flow.plan !== null;
+  useEffect(() => {
+    if (hasPlan) planRef.current?.focus();
+  }, [hasPlan]);
 
   return (
     <div className="flex w-full flex-col gap-3">
       {fix !== null && <FixStatus fix={fix} onRetry={flow.preview} />}
       {flow.plan !== null && (
-        <section aria-label="Planned change" data-testid="fix-plan" className="flex flex-col gap-2">
+        <section
+          ref={planRef}
+          tabIndex={-1}
+          aria-label="Planned change"
+          data-testid="fix-plan"
+          className="flex flex-col gap-2 rounded-lg outline-offset-4"
+        >
           <p className="text-sm">{flow.plan.summary}</p>
           <p className="text-xs text-muted">
             Risk {flow.plan.risk}. Files: {flow.plan.files.join(', ')}.

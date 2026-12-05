@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   EvidenceSchema,
@@ -16,6 +16,7 @@ import {
   type Run,
 } from '@fixitbro/shared';
 import { z } from 'zod';
+import { FixItBroError } from '../errors.js';
 import { renameWithRetry } from '../files/rename.js';
 import { BACKUP_MIN_AGE_MS, enforceRetention, MAX_STORE_BYTES } from './retention.js';
 
@@ -55,6 +56,8 @@ export class JsonStore {
 
   async load(): Promise<void> {
     await mkdir(this.dir, { recursive: true });
+    await assertRealFolder(this.dir);
+    await assertRealFolder(join(this.dir, 'backups'));
     this.runs = new Map((await this.read('runs', RunSchema)).map((r) => [r.id, r]));
     this.issues = new Map((await this.read('issues', IssueSchema)).map((i) => [i.id, i]));
     this.evidence = new Map(
@@ -270,4 +273,17 @@ function safeJson(text: string): unknown {
 
 function isNotFound(error: unknown): boolean {
   return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
+/**
+ * `.fixitbro` and its backups folder must be real folders, not links: a cloned repo can ship them
+ * as a symlink or junction, and retention deletes and renames files inside them. Missing is fine.
+ */
+async function assertRealFolder(path: string): Promise<void> {
+  const st = await lstat(path).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  });
+  if (st !== null && (st.isSymbolicLink() || !st.isDirectory()))
+    throw new FixItBroError(`${path} is not a real folder (link or file). Remove it and restart.`);
 }
