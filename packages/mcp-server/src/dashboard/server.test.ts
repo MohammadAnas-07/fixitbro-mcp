@@ -427,10 +427,13 @@ describe('DashboardServer', () => {
         { headers: { origin: 'http://evil.test' } },
       );
       expect(evil.status).toBe(403);
-      const statuses: number[] = [];
-      for (let i = 0; i < 25; i += 1)
-        statuses.push((await post('/api/fix-all', { confirm: false })).status);
-      expect(statuses).toContain(429);
+      const replies = [];
+      for (let i = 0; i < 25; i += 1) replies.push(await post('/api/fix-all', { confirm: false }));
+      const limited = replies.find((r) => r.status === 429);
+      expect(limited).toBeDefined();
+      const wait = Number(limited?.headers['retry-after']);
+      expect(wait).toBeGreaterThan(0);
+      expect(wait).toBeLessThanOrEqual(10);
     });
   });
 

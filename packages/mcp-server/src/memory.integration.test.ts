@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startHarness, type Harness } from './test-helpers.js';
+import { descendantMemoryBytes, startHarness, type Harness } from './test-helpers.js';
 
 let h: Harness;
 
@@ -42,4 +42,23 @@ describe('no memory growth', () => {
     // Loose: GC timing varies. Real leaks over 50 scans of a page are far larger.
     expect(heap() - heapBefore).toBeLessThan(60 * 1024 * 1024);
   }, 300_000);
+
+  it('100 scans keep the Chromium process tree flat (context recycled every 25 loads)', async () => {
+    for (let i = 0; i < 10; i++) await h.call('run_full_scan', {}); // Warm-up.
+    // Chromium's whole tree (browser, GPU, network, renderers); the PID stays the same across recycles.
+    const pid = await h.app.session.browserPid();
+    expect(pid).not.toBeNull();
+    const mb = () => Math.round(descendantMemoryBytes(pid ?? 0, true) / (1024 * 1024));
+    const base = mb();
+    const samples: number[] = [];
+    for (let i = 1; i <= 100; i++) {
+      await h.call('run_full_scan', {});
+      if (i % 10 === 0) samples.push(mb());
+    }
+    process.stderr.write(
+      `chromium tree MB: base ${String(base)}, per 10 scans ${samples.join(', ')}\n`,
+    );
+    // The long benchmark saw the tree jump to ~1.3 GB after ~110 scans; allow normal cache jitter.
+    expect(Math.max(...samples) - base).toBeLessThan(250);
+  }, 900_000);
 });

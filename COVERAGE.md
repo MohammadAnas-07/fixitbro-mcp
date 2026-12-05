@@ -13,6 +13,7 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 - Dev advisory (B19): keep the MCP Inspector as is; the dev-only zod/glob advisories are documented in `SECURITY.md` §13.
 - Legal pages (D1–D4): NOT APPLICABLE, the tool collects no user data and everything runs locally.
 - Countries (D11): worldwide; no data is collected, so no country-specific obligations.
+- Code review: CodeRabbit ran on PR #7 and passed (Free plan gives a walkthrough only, no line comments); Codex reported no findings.
 
 ## A. Attacks
 
@@ -59,7 +60,7 @@ None. Owner decisions recorded in chunk 7 (2026-12-05):
 - B23 DONE: tool errors are JSON `{error}` with plain text; stacks only in stderr logs. `S/injection.integration.test.ts`, "rejects … with a generic 403".
 - B24 DONE: secret scan of tracked files and all history; `npm pack --dry-run` lists no env or fixture files.
 - B25 DONE: security tests in A/C rows; Semgrep in CI (`--metrics=off`, `.github/workflows/ci.yml`); not installed locally.
-- B26 NOT APPLICABLE: single-user local tool; no shared server. Load limits tested instead: 50-scan memory test (`S/memory.integration.test.ts`).
+- B26 NOT APPLICABLE: single-user local tool; no shared server. Load limits tested instead: 50-scan memory test and 100-scan Chromium memory test (`S/memory.integration.test.ts`); load test at 100 / 1,000 / 10,000 connections in `docs/FINAL_REPORT.md`.
 - B27 DONE (closest fit): store `.bak` copy on every write and `.invalid` recovery (`C/store/jsonStore.test.ts`); retention never deletes undo backups (`C/store/retention.test.ts`). No hosted data to back up.
 - B28 NOT APPLICABLE: no telemetry by design (`docs/PRIVACY.md`); errors go to local stderr logs, redacted.
 - B29 DONE: `docs/recovery.md` (bad fix, killed mid-fix, corrupt store, stuck target, leftovers, leaked secret).

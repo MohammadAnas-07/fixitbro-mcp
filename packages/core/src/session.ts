@@ -174,6 +174,11 @@ export class Session {
     return this.driver.offTarget;
   }
 
+  /** PID of the browser FixItBro launched (null in attach mode or before launch). For tests. */
+  browserPid(): Promise<number | null> {
+    return this.driver.browserPid();
+  }
+
   async start(): Promise<void> {
     await this.store.load();
     await this.fixes.recoverInterrupted();

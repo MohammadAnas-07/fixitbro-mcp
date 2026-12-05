@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -6,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { describe, expect, it } from 'vitest';
-import { copyFixture } from './test-helpers.js';
+import { copyFixture, descendantPids } from './test-helpers.js';
 
 const CLI = fileURLToPath(new URL('../dist/cli.js', import.meta.url));
 
@@ -68,7 +67,7 @@ await import('./server.js');
     const res = await client.callTool({ name: 'get_console_errors', arguments: { reload: true } });
     expect(res.isError).not.toBe(true);
     // The CLI's tree now holds the dev command and Chromium (several processes).
-    const tree = browserPids(cli ?? 0);
+    const tree = descendantPids(cli ?? 0);
     expect(tree).toEqual(expect.arrayContaining([pids.child]));
     expect(tree.length).toBeGreaterThanOrEqual(4);
 
@@ -77,43 +76,3 @@ await import('./server.js');
     await expect.poll(() => all.filter(alive), { timeout: 20_000, interval: 250 }).toEqual([]);
   }, 90_000);
 });
-
-/** All descendant PIDs of `pid` (dev command, its children, Chromium), found before shutdown. */
-function browserPids(pid: number): number[] {
-  if (process.platform === 'win32') {
-    const out = execFileSync(
-      'powershell',
-      [
-        '-NoProfile',
-        '-Command',
-        'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId | ConvertTo-Json -Compress',
-      ],
-      { encoding: 'utf8' },
-    );
-    const rows = JSON.parse(out) as { ProcessId: number; ParentProcessId: number }[];
-    return descendants(
-      pid,
-      rows.map((r) => [r.ProcessId, r.ParentProcessId]),
-    );
-  }
-  const out = execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' });
-  const rows = out
-    .trim()
-    .split('\n')
-    .map((l) => l.trim().split(/\s+/).map(Number) as [number, number]);
-  return descendants(pid, rows);
-}
-
-function descendants(root: number, rows: [number, number][]): number[] {
-  const out: number[] = [];
-  const queue = [root];
-  while (queue.length > 0) {
-    const p = queue.shift() ?? 0;
-    for (const [child, parent] of rows)
-      if (parent === p && child !== p) {
-        out.push(child);
-        queue.push(child);
-      }
-  }
-  return out;
-}

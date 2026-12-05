@@ -253,7 +253,11 @@ export class DashboardServer {
   private limitFixRate(): void {
     const now = Date.now();
     this.fixRequests = this.fixRequests.filter((t) => now - t < FIX_RATE.windowMs);
-    if (this.fixRequests.length >= FIX_RATE.max) throw new HttpError(429, 'Too many requests');
+    const oldest = this.fixRequests[0];
+    if (oldest !== undefined && this.fixRequests.length >= FIX_RATE.max) {
+      const wait = Math.max(1, Math.ceil((oldest + FIX_RATE.windowMs - now) / 1000));
+      throw new HttpError(429, 'Too many requests', { 'Retry-After': String(wait) });
+    }
     this.fixRequests.push(now);
   }
 
