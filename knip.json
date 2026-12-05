@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["tests/fixtures/**", "scripts/regex-audit.d.mts"],
+  "ignore": [".claude/**", "tests/fixtures/**", "scripts/regex-audit.d.mts"],
   "ignoreBinaries": ["gitleaks", "semgrep"]
 }
