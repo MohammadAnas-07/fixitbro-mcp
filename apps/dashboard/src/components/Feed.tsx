@@ -61,7 +61,9 @@ export function Feed({
                         <StatusBadge status={issue.status} />
                       </span>
                     </span>
-                    <span className="text-sm font-medium break-words">{issue.title}</span>
+                    <span className="text-sm font-medium break-words" data-testid="issue-title">
+                      {issue.title}
+                    </span>
                     <span className="font-mono text-xs text-muted">
                       {where(issue.file, issue.line)}
                     </span>

@@ -92,7 +92,7 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 ## 7. Running
 
 - `pnpm test` (unit + integration; dashboard hooks and reducers run under happy-dom), `pnpm test:e2e`, `pnpm test:security` (scripts added in chunk 1).
-- `pnpm test:e2e` needs `pnpm build` first. It starts FixItBro on a copy of broken-app (`tests/e2e/global-setup.ts`), collects console errors and a fix suggestion like an AI client would, then drives the dashboard. axe runs on Overview, feed and detail panel in dark and light (after enter animations finish); serious/critical must be zero.
+- `pnpm test:e2e` needs `pnpm build` first. Each spec file starts FixItBro on its own copy of broken-app (`startSeededApp` in `tests/e2e/app.ts`), collects console errors and a fix suggestion like an AI client would, then drives the dashboard. Every test runs twice, once per theme (Playwright projects `dark` and `light`). axe runs on Overview, feed and detail panel in dark and light (after enter animations finish); serious/critical must be zero.
 - Screenshots: `SCREENSHOTS=1 pnpm test:e2e -g screens` rewrites `docs/screens/*.png`.
 - Lighthouse (manual, chunk 4), live dashboard on broken-app data: desktop performance, accessibility, best practices, SEO all 100; mobile performance 89 (simulated slow 4G), the rest 100. Measured through a local proxy that drops only COOP (Lighthouse cannot trace the COOP process swap) and blocks the never-ending SSE stream (it stalls Lighthouse's network-idle wait).
 - CI runs all of them on every PR, plus `pnpm knip`, `pnpm audit:prod`, `pnpm scan:secrets:history` and Semgrep (`--metrics=off`). `COVERAGE.md` maps the master checklist to tests.

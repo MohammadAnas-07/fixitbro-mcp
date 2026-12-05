@@ -4,7 +4,6 @@ import { defineConfig, devices } from '@playwright/test';
 // Every test runs in both themes (tests/e2e/theme.ts reads metadata.theme).
 export default defineConfig({
   testDir: 'tests/e2e',
-  globalSetup: './tests/e2e/global-setup.ts',
   fullyParallel: false,
   workers: 1,
   timeout: 60_000,

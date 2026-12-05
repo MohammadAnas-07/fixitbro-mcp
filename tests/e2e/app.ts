@@ -52,3 +52,15 @@ export async function startApp(): Promise<E2eApp> {
     },
   };
 }
+
+/**
+ * startApp, then act as an AI client would: collect console errors and ask for a fix suggestion
+ * (so the diff view has data). Each spec file and theme project gets its own fresh instance.
+ */
+export async function startSeededApp(): Promise<E2eApp> {
+  const e2e = await startApp();
+  const consoleIssues = await e2e.app.session.collectBrowser({ reload: true, waitMs: 1500 });
+  const typeError = consoleIssues.find((i) => i.title.includes("reading 'name'"));
+  if (typeError !== undefined) await e2e.app.session.readForFix(typeError.id);
+  return e2e;
+}

@@ -1,12 +1,20 @@
 import AxeBuilder from '@axe-core/playwright';
+import { startSeededApp, type E2eApp } from './app.js';
 import { expect, test, type Page } from './theme.js';
 
 const SECRET = 'FAKE_API_KEY_EXAMPLE_123456';
 
+// A fresh seeded instance per theme project, so the scan test sees new issues in both runs.
+let e2e: E2eApp;
+test.beforeAll(async () => {
+  e2e = await startSeededApp();
+});
+test.afterAll(async () => {
+  await e2e.close();
+});
+
 function dashboardUrl(): string {
-  const url = process.env.DASHBOARD_URL;
-  if (url === undefined) throw new Error('DASHBOARD_URL not set by global setup');
-  return url;
+  return e2e.url;
 }
 
 async function open(page: Page, path = '/'): Promise<void> {
@@ -82,7 +90,7 @@ test('detail panel: location, redacted evidence, diff; assisted issues explain t
 test('ignore hides an issue; un-ignore brings it back', async ({ page }) => {
   await open(page, '/issues');
   const first = page.locator('[data-issue-row]').first();
-  const title = (await first.locator('span.font-medium').innerText()).trim();
+  const title = (await first.getByTestId('issue-title').innerText()).trim();
   const id = await first.getAttribute('data-issue-row');
   await first.click();
   await page.getByRole('button', { name: 'More' }).click();
