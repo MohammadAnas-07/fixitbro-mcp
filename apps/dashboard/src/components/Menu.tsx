@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Button } from './Button';
+import { Button, type ButtonProps } from './Button';
 import { Icon } from './Icon';
 
 export interface MenuItem {
@@ -7,10 +7,25 @@ export interface MenuItem {
   label: ReactNode;
   onSelect: () => void;
   disabled?: boolean;
+  /** Marks the page the user is on (navigation menus). */
+  current?: boolean;
 }
 
 /** "More" menu: arrow keys move, Escape closes and returns focus to the trigger. */
-export function Menu({ label, items }: { label: string; items: readonly MenuItem[] }) {
+export function Menu({
+  label,
+  items,
+  align = 'start',
+  variant,
+  className,
+}: {
+  label: string;
+  items: readonly MenuItem[];
+  /** Which trigger edge the list lines up with; "end" keeps it on screen at the right edge. */
+  align?: 'start' | 'end';
+  variant?: ButtonProps['variant'];
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -50,6 +65,8 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
     >
       <Button
         ref={trigger}
+        variant={variant}
+        className={className}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={id}
@@ -67,7 +84,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
           role="menu"
           aria-label={label}
           onKeyDown={onKeyDown}
-          className="anim-pop absolute bottom-full left-0 z-30 mb-1 flex min-w-menu flex-col rounded-card border border-line-strong bg-panel p-1"
+          className={`anim-pop absolute bottom-full z-30 mb-1 flex min-w-menu flex-col rounded-card border border-line-strong bg-panel p-1 ${align === 'end' ? 'right-0' : 'left-0'}`}
         >
           {items.map((item) => (
             <li key={item.id} role="none">
@@ -75,11 +92,12 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
                 type="button"
                 role="menuitem"
                 disabled={item.disabled}
+                aria-current={item.current === true ? 'page' : undefined}
                 onClick={() => {
                   close(true);
                   item.onSelect();
                 }}
-                className="flex min-h-11 w-full items-center gap-2 rounded-pill px-3 text-left text-sm hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60"
+                className={`flex min-h-11 w-full items-center gap-2 rounded-pill px-3 text-left text-sm hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60 ${item.current === true ? 'bg-raised font-medium' : ''}`}
               >
                 {item.label}
               </button>

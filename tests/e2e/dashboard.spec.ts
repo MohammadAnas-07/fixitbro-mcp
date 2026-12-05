@@ -115,6 +115,38 @@ test('search, no results and Clear all', async ({ page }) => {
   await expect(page.getByLabel('Search')).toHaveValue('');
 });
 
+test('mobile: filters behind a toggle, Clear all only when narrowed, four tabs plus More', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await open(page, '/issues');
+  const clear = page.getByRole('button', { name: 'Clear all filters' });
+  await expect(clear).toHaveCount(0);
+  await expect(page.getByLabel('Severity')).toBeHidden();
+  const toggle = page.getByRole('button', { name: /^Filters/ });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.getByLabel('Severity').selectOption('critical');
+  await expect(toggle).toHaveText('Filters (1)');
+  expect(await axe(page)).toEqual([]);
+  await clear.click();
+  await expect(clear).toHaveCount(0);
+  await expect(page.getByLabel('Search')).toBeFocused();
+
+  const nav = page.getByRole('navigation', { name: 'Sections' });
+  await expect(nav.getByRole('link')).toHaveCount(4);
+  // Four tabs and More fit: no sideways scrolling.
+  expect(await nav.locator('ul').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await nav.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await nav.getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Settings' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
 test('theme switches instantly and survives a reload without flashing', async ({ page, theme }) => {
   await open(page);
   const html = page.locator('html');
