@@ -31,6 +31,8 @@ The first npm release is published by hand from the maintainer's laptop, so it h
 
 Flags: `--yes` accepts the detected settings, `--target http://localhost:<port>` sets the address (needed for plain Node/Express apps), `--print` only prints the `claude mcp add-json` command and the raw JSON, quoted for `--shell powershell|cmd|bash` (detected; PowerShell by default on Windows). Remove it with `claude mcp remove fixitbro`.
 
+**Global install (optional).** `npm i -g fixitbro`, then run `fixitbro init`. A global or local install has a stable path, so `init` registers `node <that path>`. Run through `npx` instead, `init` sees it is inside npm's temporary npx cache (which can be pruned, leaving the MCP with `CONNECTION_CLOSED`) and registers `npx -y fixitbro@<version> serve` (`cmd /c npx ...` on Windows). `init` prints which mode it used.
+
 ## Supported clients
 
 - **Claude Code**: `init` registers it for you (local scope: only this project folder).
