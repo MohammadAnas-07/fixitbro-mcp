@@ -10,6 +10,7 @@ import { FixItBroError, TargetUnreachableError } from '../errors.js';
 import { isExternalHttpUrl } from './external.js';
 import { redactQuery } from '../collectors/network.js';
 import { TargetBreaker } from './breaker.js';
+import { resolveTarget, type Resolved } from './reach.js';
 
 const LAUNCH_TIMEOUT = 30_000;
 const NAV_TIMEOUT = 15_000;
@@ -38,7 +39,9 @@ export class BrowserDriver {
   private ownsPage = false;
   private crashed = false;
   private loadsOnPage = 0;
-  private readonly targetOrigin: string;
+  /** The configured URL, moved to the loopback address that answers (see probe()). */
+  private activeUrl: string;
+  private targetOrigin: string;
   private readonly breaker: TargetBreaker;
   private readonly navTimeoutMs: number;
   private readonly onRetry: () => void;
@@ -59,6 +62,7 @@ export class BrowserDriver {
       recycleEvery?: number;
     } = {},
   ) {
+    this.activeUrl = config.targetUrl;
     this.targetOrigin = new URL(config.targetUrl).origin;
     this.breaker =
       opts.breaker ?? new TargetBreaker({ threshold: 3, baseMs: 5_000, maxMs: 60_000 });
@@ -85,11 +89,31 @@ export class BrowserDriver {
    * Loads TARGET_URL fresh (reload when already there). Behind the target circuit breaker. A
    * crashed tab or browser is restarted once (launch mode); in attach mode it is a clear error.
    */
-  load(): Promise<void> {
+  async load(): Promise<void> {
+    await this.probe();
     return this.breaker.run(async () => {
       await this.recycleIfDue();
       await this.loadOnce(true);
     });
+  }
+
+  /** The target URL on the address that last answered (TARGET_URL until one does). */
+  get targetUrl(): string {
+    return this.activeUrl;
+  }
+
+  /**
+   * Finds the loopback address the dev server answers on (a server may listen on ::1 only, or
+   * 127.0.0.1 only) and points the driver at it. An answer also closes the breaker immediately.
+   */
+  async probe(): Promise<Resolved> {
+    const found = await resolveTarget(this.config.targetUrl);
+    if (found.url !== null) {
+      this.activeUrl = found.url;
+      this.targetOrigin = new URL(found.url).origin;
+      this.breaker.reset();
+    }
+    return found;
   }
 
   /** Launch mode: every `recycleEvery` loads, close the page's context so the next load starts fresh. */
@@ -146,7 +170,7 @@ export class BrowserDriver {
       );
     } else {
       await this.withReachability(() =>
-        page.goto(this.config.targetUrl, { waitUntil: 'load', timeout: this.navTimeoutMs }),
+        page.goto(this.activeUrl, { waitUntil: 'load', timeout: this.navTimeoutMs }),
       );
     }
   }
@@ -272,10 +296,14 @@ export class BrowserDriver {
           );
         }
         const refused = /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_EMPTY_RESPONSE/.test(text);
+        const before = this.activeUrl;
+        const found = refused ? await this.probe() : null;
+        // The server answers on another address than the one just tried: retry there at once.
+        if (this.activeUrl !== before) continue;
         if (!refused || Date.now() > deadline) {
           this.logger.warn('target navigation failed', { error });
           throw new TargetUnreachableError(
-            'Target is not reachable at TARGET_URL. Is the dev server running?',
+            found?.message || 'Target is not reachable at TARGET_URL. Is the dev server running?',
           );
         }
         await new Promise((r) => setTimeout(r, 300));
