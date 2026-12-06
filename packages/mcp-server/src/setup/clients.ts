@@ -1,4 +1,4 @@
-import { join, sep } from 'node:path';
+import { join } from 'node:path';
 import { z } from 'zod';
 
 export const ClientSchema = z.enum(['claude-code', 'claude-desktop', 'cursor', 'vscode']);
@@ -15,24 +15,37 @@ export interface ServerEntry {
   env: Record<string, string>;
 }
 
+export interface Launch {
+  command: string;
+  args: string[];
+  /** Chosen because the running script is in the npx cache. */
+  cached: boolean;
+}
+
+/** True when the path is inside npm's npx cache (`_npx` folder or `npm-cache`), on any OS. */
+export function isNpxCachePath(scriptPath: string): boolean {
+  return /[\\/](_npx|npm-cache)[\\/]/.test(scriptPath);
+}
+
 /**
- * How an MCP client starts this server. From an npx cache the path is temporary, so use npx with
- * the pinned version; otherwise (global, local or tarball install) run this script with this Node.
+ * How an MCP client starts this server. From an npx cache the path is temporary and can be pruned,
+ * so use npx with the pinned version; otherwise (global, local or tarball install) run this script
+ * with this Node. `cached` says which one was chosen.
  */
 export function launchCommand(
   scriptPath: string,
   version: string,
   platform: NodeJS.Platform,
   nodePath: string,
-): { command: string; args: string[] } {
-  if (scriptPath.includes(`${sep}_npx${sep}`) || scriptPath.includes('/_npx/')) {
-    const npx = ['npx', '-y', `fixitbro@${version}`];
+): Launch {
+  if (isNpxCachePath(scriptPath)) {
+    const npx = ['npx', '-y', `fixitbro@${version}`, 'serve'];
     // MCP clients spawn without a shell; on Windows npx is a .cmd shim that needs cmd.
     return platform === 'win32'
-      ? { command: 'cmd', args: ['/c', ...npx] }
-      : { command: 'npx', args: npx.slice(1) };
+      ? { command: 'cmd', args: ['/c', ...npx], cached: true }
+      : { command: 'npx', args: npx.slice(1), cached: true };
   }
-  return { command: nodePath, args: [scriptPath] };
+  return { command: nodePath, args: [scriptPath], cached: false };
 }
 
 /** `claude mcp add-json` arguments. Passed as an array, never through a shell. */

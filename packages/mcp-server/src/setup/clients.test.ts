@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { claudeAddCommandLine, detectShell, type ServerEntry } from './clients.js';
+import {
+  claudeAddCommandLine,
+  detectShell,
+  isNpxCachePath,
+  launchCommand,
+  type ServerEntry,
+} from './clients.js';
 
 const entry = (root: string): ServerEntry => ({
   command: 'node',
@@ -39,9 +45,9 @@ describe('claudeAddCommandLine', () => {
   });
 
   it('cmd: doubles backslashes that end up before a quote', () => {
-    const line = claudeAddCommandLine({ command: 'C:\\x\\', args: [], env: {} }, 'cmd');
+    const line = claudeAddCommandLine({ command: 'C:\\\\x\\\\', args: [], env: {} }, 'cmd');
     const arg = line.slice('claude mcp add-json fixitbro '.length);
-    expect(JSON.parse(msvcrtArg(arg))).toMatchObject({ command: 'C:\\x\\' });
+    expect(JSON.parse(msvcrtArg(arg))).toMatchObject({ command: 'C:\\\\x\\\\' });
   });
 });
 
@@ -55,5 +61,55 @@ describe('detectShell', () => {
   });
   it('defaults to powershell on Windows', () => {
     expect(detectShell('win32', {})).toBe('powershell');
+  });
+});
+
+describe('isNpxCachePath', () => {
+  it.each([
+    'C:\\Users\\bob\\AppData\\Local\\npm-cache\\_npx\\abc123\\node_modules\\fixitbro\\dist\\fixitbro.js',
+    'C:\\Users\\bob\\AppData\\Local\\npm-cache\\x\\fixitbro.js',
+    '/home/bob/.npm/_npx/abc123/node_modules/fixitbro/dist/fixitbro.js',
+    '/home/bob/.cache/npm-cache/x/fixitbro.js',
+  ])('cache: %s', (p) => {
+    expect(isNpxCachePath(p)).toBe(true);
+  });
+
+  it.each([
+    'C:\\Users\\bob\\AppData\\Roaming\\npm\\node_modules\\fixitbro\\dist\\fixitbro.js',
+    '/usr/local/lib/node_modules/fixitbro/dist/fixitbro.js',
+    '/home/bob/app/node_modules/fixitbro/dist/fixitbro.js',
+    '/home/bob/my_npx_tools/fixitbro.js',
+  ])('stable: %s', (p) => {
+    expect(isNpxCachePath(p)).toBe(false);
+  });
+});
+
+describe('launchCommand', () => {
+  const cached = '/home/bob/.npm/_npx/abc/node_modules/fixitbro/dist/fixitbro.js';
+  const stable = '/usr/lib/node_modules/fixitbro/dist/fixitbro.js';
+
+  it('npx cache on POSIX: pinned npx serve, no cache path', () => {
+    expect(launchCommand(cached, '0.2.2', 'linux', '/usr/bin/node')).toEqual({
+      command: 'npx',
+      args: ['-y', 'fixitbro@0.2.2', 'serve'],
+      cached: true,
+    });
+  });
+
+  it('npx cache on Windows: cmd /c npx', () => {
+    const win = 'C:\\Users\\bob\\AppData\\Local\\npm-cache\\_npx\\abc\\fixitbro.js';
+    expect(launchCommand(win, '0.2.2', 'win32', 'C:\\node.exe')).toEqual({
+      command: 'cmd',
+      args: ['/c', 'npx', '-y', 'fixitbro@0.2.2', 'serve'],
+      cached: true,
+    });
+  });
+
+  it('stable path: node + that path', () => {
+    expect(launchCommand(stable, '0.2.2', 'linux', '/usr/bin/node')).toEqual({
+      command: '/usr/bin/node',
+      args: [stable],
+      cached: false,
+    });
   });
 });
