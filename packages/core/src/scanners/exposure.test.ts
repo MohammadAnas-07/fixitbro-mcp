@@ -18,6 +18,33 @@ function recorder(respond: (url: URL) => Response): { calls: Call[]; fetchFn: Fe
 }
 
 describe('exposure probes', () => {
+  it('next dev server (Turbopack HMR client loaded): skips source maps and says why', async () => {
+    const origin = 'http://127.0.0.1:4400';
+    const hmr = `${origin}/_next/static/chunks/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_0e27.js`;
+    const ctx = testContext({
+      fetchFn: (url) =>
+        Promise.resolve(
+          url.endsWith('.map')
+            ? new Response('{"version":3}', { status: 200 })
+            : new Response('not found', { status: 404 }),
+        ),
+      page: () =>
+        Promise.resolve(
+          snapshot(
+            { scriptSrcs: [hmr, `${origin}/_next/static/chunks/app_page.js`] },
+            {
+              responses: [
+                { url: hmr, status: 200, resourceType: 'script', headers: {}, size: 1, body: '' },
+              ],
+            },
+          ),
+        ),
+    });
+    const found = await exposureScanner.scan(ctx);
+    expect(found.filter((d) => d.title.startsWith('Source map'))).toEqual([]);
+    expect(ctx.notes.join(' ')).toMatch(/Next.js dev server detected/);
+  });
+
   it('only GETs the fixed path list (+ .map of loaded same-origin scripts) on the target origin, never following redirects', async () => {
     const { calls, fetchFn } = recorder((url) =>
       url.pathname === '/admin'

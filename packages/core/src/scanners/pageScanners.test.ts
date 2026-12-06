@@ -295,6 +295,22 @@ describe('assets scanner', () => {
 });
 
 describe('prod-risk scanner', () => {
+  it('ignores TODOs inside Turbopack runtime chunks (framework code, not the app)', async () => {
+    const { titles } = await run(
+      prodRiskScanner,
+      snapshot(
+        {},
+        {
+          responses: [
+            script('/_next/static/chunks/turbopack-_0s0pk1o31ix7q._.js', '// TODO: runtime'),
+            script('/_next/static/chunks/%5Bturbopack%5D_b0j2p6._.js', '// TODO: runtime'),
+          ],
+        },
+      ),
+    );
+    expect(titles.filter((t) => t.startsWith('TODO'))).toEqual([]);
+  });
+
   it('finds debugger statements, data-like console.log and dev warnings', async () => {
     const { titles } = await run(
       prodRiskScanner,

@@ -156,15 +156,35 @@ export interface PageSnapshot {
   document: RecordedResponse | null;
 }
 
+/** Next's dev HMR client: Turbopack's hmr-client chunk, or webpack's react-refresh / webpack-hmr. */
+const NEXT_DEV =
+  /^\/_next\/(?:webpack-hmr|static\/chunks\/(?:react-refresh\.js|[^/]{0,200}hmr-client))/;
+
 /**
- * True when the page is served by Vite's dev server (it loaded /@vite/client). A dev server always
- * serves source maps and project files, so findings about those say nothing about production.
+ * The dev server serving the page, from the HMR client it loaded (/@vite/client, Next's HMR chunk).
+ * A dev server always serves source maps and dev bundles, so findings about those say nothing
+ * about production.
  */
-export function isViteDevServer(snap: PageSnapshot): boolean {
-  return snap.responses.some(
-    (r) => URL.canParse(r.url) && new URL(r.url).pathname === '/@vite/client',
-  );
+export function devServer(snap: PageSnapshot): DevServer | null {
+  for (const r of snap.responses) {
+    if (!URL.canParse(r.url)) continue;
+    const path = new URL(r.url).pathname;
+    if (path === '/@vite/client') return DEV_SERVERS.vite;
+    if (NEXT_DEV.test(path)) return DEV_SERVERS.next;
+  }
+  return null;
 }
+
+export interface DevServer {
+  name: string;
+  /** How to serve a production build locally. */
+  prodCommand: string;
+}
+
+const DEV_SERVERS = {
+  vite: { name: 'Vite', prodCommand: 'vite build && vite preview' },
+  next: { name: 'Next.js', prodCommand: 'next build && next start' },
+} satisfies Record<string, DevServer>;
 
 /** Reads DOM, storage and globals in one evaluate call, plus everything the recorder saw. */
 export async function takeSnapshot(page: Page, recorder: PageRecorder): Promise<PageSnapshot> {

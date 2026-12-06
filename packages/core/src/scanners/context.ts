@@ -97,7 +97,7 @@ export function shortUrl(url: string, origin: string): string {
 
 /** Scripts served by dev tooling or dependencies, not the app's own code. */
 export function isVendorUrl(url: string): boolean {
-  return /\/(?:node_modules|@vite|@react-refresh|@id\/|__vite|_next\/static\/chunks\/(?:webpack|framework|main|polyfills)|webpack-dev-server|sockjs-node)/.test(
+  return /\/(?:node_modules|@vite|@react-refresh|@id\/|__vite|_next\/static\/chunks\/(?:webpack|framework|main|polyfills|turbopack-|%5Bturbopack%5D|\[turbopack\])|webpack-dev-server|sockjs-node)/.test(
     url,
   );
 }

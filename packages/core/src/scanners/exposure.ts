@@ -1,12 +1,12 @@
 import type { IssueDraft } from '../issues/build.js';
 import { finding, shortUrl, type FindingInput, type ScanContext, type Scanner } from './context.js';
 import type { FetchResult } from './fetcher.js';
-import { isViteDevServer } from './snapshot.js';
+import { devServer, type DevServer } from './snapshot.js';
 
 /** Checks a dev server always fails by design; run against a production build instead. */
 const DEV_SERVER_ONLY = new Set(['/package.json']);
-const DEV_NOTE =
-  'exposure: Vite dev server detected. It always serves source maps and project files such as package.json, so those checks are skipped; run a scan against a production build (vite build && vite preview) to check them.';
+const devNote = (dev: DevServer): string =>
+  `exposure: ${dev.name} dev server detected. It always serves source maps and project files such as package.json, so those checks are skipped; run a scan against a production build (${dev.prodCommand}) to check them.`;
 
 /** The only paths probed (plus `<loaded same-origin script>.map`). GET only, no fuzzing. */
 export const PROBE_PATHS = [
@@ -133,20 +133,21 @@ export const exposureScanner: Scanner = {
     const results = await Promise.all(
       PROBE_PATHS.map(async (path) => ({ path, res: await ctx.fetch.get(path) })),
     );
-    const dev = isViteDevServer(await ctx.page());
-    if (dev) ctx.notes.push(DEV_NOTE);
+    const dev = devServer(await ctx.page());
+    if (dev !== null) ctx.notes.push(devNote(dev));
     const out: IssueDraft[] = [];
     for (const { path, res } of results) {
       if (res === null) continue;
       const probe = { path, fallback };
-      const hit = dev && DEV_SERVER_ONLY.has(path) ? null : (CHECKS[path]?.(res, probe) ?? null);
+      const hit =
+        dev !== null && DEV_SERVER_ONLY.has(path) ? null : (CHECKS[path]?.(res, probe) ?? null);
       if (hit !== null) out.push(make(path, res, hit));
       if (isListing(res)) out.push(make(`listing|${path}`, res, listingFinding(path)));
       if (res.status >= 400 && STACK_TRACE.test(res.body)) {
         out.push(make(`stack|${path}`, res, stackFinding(path, res.status)));
       }
     }
-    if (!dev) out.push(...(await sourceMaps(ctx)));
+    if (dev === null) out.push(...(await sourceMaps(ctx)));
     return out;
   },
 };
