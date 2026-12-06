@@ -2,6 +2,10 @@
 
 One entry per chunk. Not published to npm.
 
+## v0.2.1 (2026-12-06), fix: .fixitbro ignores itself
+
+- Fixed: `.fixitbro/` showed up as untracked and could be committed with its backups (original files, possibly with secrets). FixItBro now writes `.fixitbro/.gitignore` containing `*` when it creates the folder, and adds it to an existing folder that lacks it. An existing file is kept. Your own `.gitignore` is never edited.
+
 ## v0.2.0 (2026-12-05), chunk 9: easy install
 
 - Publishable `fixitbro` package (esbuild bundle + built dashboard, `files` allowlist). Not published yet.

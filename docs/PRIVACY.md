@@ -17,7 +17,7 @@ The scan browser loads your app as your own browser would. If your app loads Goo
 
 ## What is stored
 
-Only in `PROJECT_ROOT/.fixitbro/` (it ignores itself in git). Details: `docs/database.md`.
+Only in `PROJECT_ROOT/.fixitbro/`. FixItBro writes `.fixitbro/.gitignore` (a single `*`) whenever it creates or opens the folder and the file is missing, so nothing in it (backups hold your original files, possibly with secrets) shows up in `git status` or gets committed. Your own `.gitignore` is never edited. Details: `docs/database.md`.
 
 - Runs, issues, fixes, up to 5 evidence samples per issue. All redacted before they are written.
 - Backups of files before each fix (needed for undo). These are **not** redacted: they are your original files.
