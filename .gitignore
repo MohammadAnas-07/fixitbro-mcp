@@ -43,3 +43,5 @@ CLAUDE.md
 .agents/
 .claude/skills/
 skills-lock.json
+*.tgz
+.claude/worktrees/
