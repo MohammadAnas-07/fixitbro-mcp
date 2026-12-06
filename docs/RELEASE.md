@@ -42,4 +42,41 @@ To hide the email: set `git config user.email <id>+<user>@users.noreply.github.c
 
 ## 5. Dry runs (2026-12-06, version 0.2.0)
 
-Filled in below from `npm pack --dry-run` and `npm publish --dry-run`.
+- `npm pack --dry-run`: `fixitbro-0.2.0.tgz`, 32 files, 666.1 kB packed, 2.4 MB unpacked. No source maps, sources, tests or fixtures (`pnpm smoke:pack` checks this and runs the installed bin).
+- `npm publish --dry-run`: `+ fixitbro@0.2.0`, tag `latest`. It first warned `bin[fixitbro] script name dist/fixitbro.js was invalid and removed`: the published package would have had no `fixitbro` command. Fixed by writing the bin path without `./`; the warning is gone. The `prepare` hook (`simple-git-hooks`) runs on publish; it is harmless but needs a git checkout.
+- Root `devDependencies` with `workspace:*` are not a problem: npm ignores devDependencies of the published package.
+
+```text
+1.1kB LICENSE
+5.0kB README.md
+1.7MB dist/fixitbro.js
+1.8kB dist/ui/assets/Badges-DXSmF4Vc.js
+3.8kB dist/ui/assets/DiffView-DM1rYXwY.js
+3.4kB dist/ui/assets/FixActions-BHqbWTiL.js
+7.4kB dist/ui/assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2
+15.1kB dist/ui/assets/geist-cyrillic-wght-normal-BEAKL7Jp.woff2
+16.5kB dist/ui/assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2
+29.4kB dist/ui/assets/geist-latin-wght-normal-BgDaEnEv.woff2
+6.2kB dist/ui/assets/geist-mono-cyrillic-ext-wght-normal-X_5orZeX.woff2
+12.9kB dist/ui/assets/geist-mono-cyrillic-wght-normal-DiZS0aHC.woff2
+14.7kB dist/ui/assets/geist-mono-latin-ext-wght-normal-Bwz-egvJ.woff2
+23.1kB dist/ui/assets/geist-mono-latin-wght-normal-XN7g48iV.woff2
+5.8kB dist/ui/assets/geist-mono-symbols2-wght-normal-CO5SzqOn.woff2
+7.7kB dist/ui/assets/geist-mono-vietnamese-wght-normal-DadHysG0.woff2
+8.0kB dist/ui/assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2
+3.8kB dist/ui/assets/HistoryPage-C7WBjFnp.js
+395.2kB dist/ui/assets/index-BYYSjJ_K.js
+29.1kB dist/ui/assets/index-CxHiEuzB.css
+18.3kB dist/ui/assets/instrument-serif-latin-400-normal-BVbkICAY.woff
+21.0kB dist/ui/assets/instrument-serif-latin-400-normal-DnYpCC2O.woff2
+11.6kB dist/ui/assets/instrument-serif-latin-ext-400-normal-C2je3j2s.woff2
+9.9kB dist/ui/assets/instrument-serif-latin-ext-400-normal-CFCUzsTy.woff
+10.5kB dist/ui/assets/IssuesPage-Dbz98ceH.js
+388B dist/ui/assets/NotFoundPage-BL_njyWS.js
+3.4kB dist/ui/assets/OverviewPage-k6Z5SxT8.js
+1.2kB dist/ui/assets/SettingsPage-BqW7Yhct.js
+241B dist/ui/favicon.svg
+638B dist/ui/index.html
+286B dist/ui/theme.js
+2.8kB package.json
+```
