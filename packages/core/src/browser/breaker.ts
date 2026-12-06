@@ -30,13 +30,19 @@ export class TargetBreaker {
     }
     try {
       const result = await fn();
-      this.failures = 0;
-      this.backoffMs = this.opts.baseMs;
+      this.reset();
       return result;
     } catch (error) {
       if (error instanceof TargetUnreachableError) this.trip();
       throw error;
     }
+  }
+
+  /** Closes the breaker now (the target was seen answering). */
+  reset(): void {
+    this.failures = 0;
+    this.openUntil = 0;
+    this.backoffMs = this.opts.baseMs;
   }
 
   private trip(): void {

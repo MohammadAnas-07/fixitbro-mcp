@@ -36,4 +36,13 @@ describe('TargetBreaker', () => {
     await expect(b.run(() => Promise.reject(new Error('bug')))).rejects.toThrow('bug');
     expect(b.open).toBe(false);
   });
+
+  it('reset() closes an open breaker immediately', async () => {
+    const b = new TargetBreaker({ threshold: 1, baseMs: 60_000, maxMs: 60_000 });
+    await expect(b.run(down)).rejects.toThrow('down');
+    expect(b.open).toBe(true);
+    b.reset();
+    expect(b.open).toBe(false);
+    await expect(b.run(() => Promise.resolve('up'))).resolves.toBe('up');
+  });
 });
