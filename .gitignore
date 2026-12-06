@@ -38,3 +38,8 @@ docs/design-reference.md.md
 
 # local agent instructions
 CLAUDE.md
+
+# locally installed agent skills
+.agents/
+.claude/skills/
+skills-lock.json
