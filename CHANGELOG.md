@@ -4,6 +4,7 @@ One entry per chunk. Not published to npm.
 
 ## v0.2.2 (2026-12-06), fixes: ::1 dev servers, SEO noise, .fixitbro ignores itself
 
+- Fixed: `init` run through `npx` registered a path inside npm's temporary npx cache, which can be pruned, so the MCP later failed with `CONNECTION_CLOSED`. It now detects the cache (`_npx` or `npm-cache` in the path) and registers `npx -y fixitbro@<version> serve` (`cmd /c npx ...` on Windows). A global or local install still registers `node` plus its stable path. `init` and `--print` show which mode was used. New `fixitbro serve` command runs the MCP server over stdio (no command still does too). README documents `npm i -g fixitbro`.
 - Fixed: a dev server listening only on `::1` (Vite on Windows) was reported offline because only `127.0.0.1` was tried. The reachability check, the browser and the scanners now try `127.0.0.1`, `[::1]` and the host as given, and use the address that answers. Still localhost only.
 - The offline message names the addresses tried and suggests `--host 127.0.0.1` for Vite.
 - A successful check closes the circuit breaker at once instead of waiting out the backoff.

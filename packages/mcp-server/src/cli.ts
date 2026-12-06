@@ -20,7 +20,8 @@ Commands:
   doctor      Check the setup; prints one fix per problem
   dashboard   Open the live dashboard
   clean       Delete this project's .fixitbro data
-  (none)      Run the MCP server over stdio (what Claude Code starts)
+  serve       Run the MCP server over stdio (what Claude Code starts)
+  (none)      Same as serve
 
 Options:
   -y, --yes          Accept the detected settings
@@ -116,6 +117,7 @@ async function main(): Promise<void> {
   const claudePath = findOnPath('claude');
   switch (command) {
     case undefined:
+    case 'serve':
       return mcp();
     case 'clean':
       return clean(values.yes);
