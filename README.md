@@ -23,6 +23,8 @@ Then do steps 2 and 3 below, using `node /path/to/fixitbro-mcp/dist/fixitbro.js`
 
 ### With npx (after the npm release)
 
+The first npm release is published by hand from the maintainer's laptop, so it has no npm provenance statement. Publishing from CI with `--provenance` is planned for a later release ([Release](docs/RELEASE.md)).
+
 1. In your project folder, run `npx fixitbro init`. It finds your dev command and port, asks you to confirm, and registers FixItBro with Claude Code.
 2. Restart Claude Code.
 3. Start your dev server, then say "open the fixitbro dashboard" (or run `npx fixitbro dashboard`).

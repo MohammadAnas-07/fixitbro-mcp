@@ -20,7 +20,7 @@ To hide the email: set `git config user.email <id>+<user>@users.noreply.github.c
 
 - The npm package is an allow-list (`files` in `package.json`): `dist/fixitbro.js`, `dist/ui/**`, `README.md`, `LICENSE`, `package.json`. Source maps are excluded. Nothing else ships, whatever is in the folder.
 - Never commit: `.env*` (except `.env.example`), `.fixitbro/`, `.tmp/`, `*.pem`, `*.key`, `CLAUDE.md`, `docs/design-reference.md*` (all in `.gitignore`).
-- Not ignored yet, keep out of commits: `.claude/worktrees/` (local agent worktrees), and the locally installed agent skill `.agents/`, `.claude/skills/`, `skills-lock.json` (add them to `.gitignore` or commit them on purpose).
+- Also ignored: the locally installed agent skills `.agents/`, `.claude/skills/`, `skills-lock.json`. Not ignored yet, keep out of commits: `.claude/worktrees/` (local agent worktrees).
 
 ## 3. Publish (manual, by you)
 
@@ -29,9 +29,11 @@ To hide the email: set `git config user.email <id>+<user>@users.noreply.github.c
 3. `pnpm install && pnpm build && pnpm bundle && pnpm smoke:pack`.
 4. `npm pack --dry-run`: check the file list below.
 5. `npm login` (account with 2FA on, "auth and writes").
-6. `npm publish --provenance --access public` (asks for the 2FA code). `--provenance` only works from a CI provider with OIDC (GitHub Actions with `permissions: id-token: write`); from a laptop npm refuses it, so either publish from a workflow or drop the flag locally.
+6. `npm publish --access public` (asks for the 2FA code). The first release is published from the laptop **without** `--provenance`: that flag only works from a CI provider with OIDC (GitHub Actions with `permissions: id-token: write`), and npm refuses it locally.
 7. Only after the publish succeeds: `git tag v<version> && git push origin v<version>`.
 8. Check: `npm view fixitbro`, then `npx fixitbro@<version> init --print` in a fresh app.
+
+Later improvement: publish from a GitHub Actions release workflow with `npm publish --provenance --access public`, so each version carries a signed provenance statement linking it to its commit and build.
 
 ## 4. Rollback
 
