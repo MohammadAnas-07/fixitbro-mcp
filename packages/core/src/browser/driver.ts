@@ -295,7 +295,11 @@ export class BrowserDriver {
             `Target did not finish loading within ${String(Math.round(this.navTimeoutMs / 1000))}s (slow or stuck dev server).`,
           );
         }
-        const refused = /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_EMPTY_RESPONSE/.test(text);
+        // After a refused load the tab sits on Chromium's error page; a goto racing it is interrupted.
+        const refused =
+          /ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_EMPTY_RESPONSE|interrupted by another navigation to "chrome-error:/.test(
+            text,
+          );
         const before = this.activeUrl;
         const found = refused ? await this.probe() : null;
         // The server answers on another address than the one just tried: retry there at once.
