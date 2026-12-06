@@ -61,6 +61,33 @@ describe('Session scan lifecycle', () => {
     expect(types.indexOf('scan.progress')).toBeLessThan(types.indexOf('issue.found'));
   });
 
+  it('scans a dev server that listens only on ::1 when TARGET_URL says localhost', async () => {
+    const paths: string[] = [];
+    const v6 = createHttpServer((req, res) => {
+      paths.push(req.url ?? '');
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end('<!doctype html><title>v6</title><p>hi</p>');
+    });
+    await new Promise<void>((r) => v6.listen(0, '::1', r));
+    const port = String((v6.address() as { port: number }).port);
+    const other = new Session(
+      loadConfig({
+        TARGET_URL: `http://localhost:${port}/`,
+        PROJECT_ROOT: root,
+        LOG_LEVEL: 'error',
+      }),
+      createLogger({ level: 'error', write: () => undefined }),
+    );
+    try {
+      await other.start();
+      await other.scan('seo', { confirm: false });
+      expect(paths).toContain('/robots.txt'); // the HTTP probes reached ::1 too, not just the browser
+    } finally {
+      await other.close();
+      await new Promise((r) => v6.close(r));
+    }
+  }, 60_000);
+
   it('emits target.offline and a failed scan.finished when the target is down', async () => {
     await expect(session.scan('seo', { confirm: false })).rejects.toThrow(/not reachable/);
     const finished = events.find((e) => e.type === 'scan.finished');
