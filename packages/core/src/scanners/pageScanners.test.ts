@@ -237,6 +237,37 @@ describe('assets scanner', () => {
     );
   });
 
+  it('create-vite template: alt="" and a small @2x image are not reported', async () => {
+    // 343x361 PNG (13 KB) shown at 170x179 with alt="", as in the stock React template.
+    const hero: RecordedResponse = {
+      url: `${URL0}hero.png`,
+      status: 200,
+      resourceType: 'image',
+      headers: {},
+      size: 13_057,
+      body: null,
+    };
+    const { titles } = await run(
+      assetsScanner,
+      snapshot(
+        {
+          images: [
+            image({
+              src: `${URL0}hero.png`,
+              alt: '',
+              naturalWidth: 343,
+              naturalHeight: 361,
+              displayWidth: 170,
+              displayHeight: 179,
+            }),
+          ],
+        },
+        { responses: [hero] },
+      ),
+    );
+    expect(titles.filter((t) => t.includes('/hero.png'))).toEqual([]);
+  });
+
   it('does not report a request the browser blocked on purpose as a broken asset', async () => {
     const { found } = await run(
       assetsScanner,
