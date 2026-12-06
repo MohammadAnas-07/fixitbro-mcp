@@ -27,4 +27,16 @@ describe('report helpers', () => {
     const noise = makeIssue({ type: 'console', severity: 'medium' });
     expect(productionRisks([noise, risky]).map((i) => i.id)).toEqual([risky.id]);
   });
+  it('shows only medium and above, most severe first', () => {
+    const low = makeIssue({ type: 'seo', severity: 'low' });
+    const info = makeIssue({ type: 'seo', severity: 'info' });
+    const med = makeIssue({ type: 'seo', severity: 'medium' });
+    const crit = makeIssue({ type: 'secret', severity: 'critical' });
+    const high = makeIssue({ type: 'exposure', severity: 'high' });
+    expect(productionRisks([low, med, info, high, crit]).map((x) => x.id)).toEqual([
+      crit.id,
+      high.id,
+      med.id,
+    ]);
+  });
 });

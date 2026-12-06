@@ -1,3 +1,4 @@
+import { SEVERITIES } from './filters';
 import { redact, type DashboardState, type Issue, type Severity } from '@fixitbro/shared/wire';
 
 const WEIGHT: Record<Severity, number> = { critical: 25, high: 10, medium: 5, low: 2, info: 0 };
@@ -14,14 +15,16 @@ export function healthScore(counts: DashboardState['counts']): number {
 const RISK_TYPES = new Set(['secret', 'exposure', 'asset', 'seo', 'dev_prod']);
 const CLOSED = new Set(['verified', 'ignored']);
 
-/** What would hurt in production: leaks, broken assets, missing meta, indexing blockers. */
+/** What would hurt in production (medium and above): leaks, broken assets, missing meta, indexing blockers. Most severe first. */
 export function productionRisks(issues: readonly Issue[]): Issue[] {
-  return issues.filter(
-    (i) =>
-      !CLOSED.has(i.status) &&
-      RISK_TYPES.has(i.type) &&
-      (i.severity === 'critical' || i.severity === 'high' || i.type === 'seo'),
-  );
+  return issues
+    .filter(
+      (i) =>
+        !CLOSED.has(i.status) &&
+        RISK_TYPES.has(i.type) &&
+        SEVERITIES.indexOf(i.severity) <= SEVERITIES.indexOf('medium'),
+    )
+    .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
 }
 
 /** Compact prompt for an AI tool. Redacted again in case anything slipped through. */
