@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,7 @@ const opts = (over: Partial<InitOptions> = {}): InitOptions => ({
   print: false,
   target: undefined,
   client: 'claude-code',
+  shell: 'bash',
   ...over,
 });
 
@@ -67,6 +68,25 @@ describe('runInit', () => {
     // --yes keeps the opt-in dev command off.
     expect(lines.join('\n')).not.toContain('DEV_COMMAND');
     expect(lines.slice(-3).map((l) => l.split(':')[0])).toEqual(['Set up', 'Open', 'Remove']);
+  });
+
+  it('--print --shell cmd prints the cmd-quoted command', async () => {
+    expect(await runInit(opts({ print: true, shell: 'cmd' }), deps())).toBe(0);
+    expect(lines).toContain('Run this in cmd, in your project folder:');
+    expect(
+      lines.find((l) => l.startsWith('claude mcp add-json fixitbro "{\\"type\\"')),
+    ).toBeDefined();
+  });
+
+  it('--print on powershell/cmd warns when the path has characters cmd would misread', async () => {
+    const odd = join(root, 'R&D app');
+    mkdirSync(odd);
+    writeFileSync(join(odd, 'package.json'), JSON.stringify({ scripts: { dev: 'vite' } }));
+    expect(await runInit(opts({ print: true, shell: 'powershell' }), deps({ cwd: odd }))).toBe(0);
+    expect(lines.join('\n')).toContain('cmd may misread');
+    lines = [];
+    expect(await runInit(opts({ print: true, shell: 'bash' }), deps({ cwd: odd }))).toBe(0);
+    expect(lines.join('\n')).not.toContain('cmd may misread');
   });
 
   it('registers with claude mcp add-json as an args array in the project folder', async () => {

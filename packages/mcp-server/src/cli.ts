@@ -7,7 +7,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { cleanStore, terminalAsk } from './clean.js';
 import { dashboardCommand } from './dashboardCli.js';
 import { createFixItBro, VERSION } from './server.js';
-import { ClientSchema, launchCommand } from './setup/clients.js';
+import { ClientSchema, detectShell, launchCommand, ShellSchema } from './setup/clients.js';
 import { detectProject, readProject } from './setup/detect.js';
 import { httpReachable, runDoctor } from './setup/doctor.js';
 import { runInit } from './setup/init.js';
@@ -27,6 +27,7 @@ Options:
   --target <url>     Dev server URL (localhost only)
   --print            Print the registration instead of running it
   --client <name>    claude-code (default), claude-desktop, cursor or vscode (print only)
+  --shell <name>     powershell, cmd or bash: how --print quotes the command (default: detected)
   --no-open          dashboard: do not open the browser
   -h, --help         Show this help
 `;
@@ -95,6 +96,7 @@ function parseCli(args: string[]) {
         print: { type: 'boolean', default: false },
         target: { type: 'string' },
         client: { type: 'string', default: 'claude-code' },
+        shell: { type: 'string' },
         'no-open': { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -124,8 +126,19 @@ async function main(): Promise<void> {
     case 'init': {
       const client = ClientSchema.safeParse(values.client);
       if (!client.success) throw new ConfigError(`Unknown --client ${values.client}.\n\n${HELP}`);
+      const shell = ShellSchema.safeParse(
+        values.shell ?? detectShell(process.platform, process.env),
+      );
+      if (!shell.success)
+        throw new ConfigError(`Unknown --shell ${String(values.shell)}.\n\n${HELP}`);
       process.exitCode = await runInit(
-        { yes: values.yes, print: values.print, target: values.target, client: client.data },
+        {
+          yes: values.yes,
+          print: values.print,
+          target: values.target,
+          client: client.data,
+          shell: shell.data,
+        },
         {
           cwd: process.cwd(),
           ask: terminalAsk(),
