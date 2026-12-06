@@ -214,6 +214,7 @@ export class Session {
     return this.exclusive(async () => {
       const started = Date.now();
       const networkAudit = this.config.allowNetworkAudit && opts.confirm;
+      await this.driver.probe(); // Scanners probe the address the dev server answers on.
       const ctx = this.scanContext(networkAudit);
       const names = scannersFor(group, networkAudit);
       const run = await this.startRun();
@@ -251,10 +252,10 @@ export class Session {
   private scanContext(networkAudit: boolean): ScanContext {
     let snapshot: Promise<PageSnapshot> | null = null;
     return {
-      targetUrl: this.config.targetUrl,
+      targetUrl: this.driver.targetUrl,
       projectRoot: this.config.projectRoot,
       page: () => (snapshot ??= this.loadSnapshot()),
-      fetch: new LocalFetcher(this.config.targetUrl),
+      fetch: new LocalFetcher(this.driver.targetUrl),
       networkAudit,
       run: this.run,
       notes: [],

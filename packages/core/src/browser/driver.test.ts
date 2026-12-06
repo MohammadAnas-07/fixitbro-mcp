@@ -124,6 +124,64 @@ describe('BrowserDriver resilience', () => {
     }
   }, 60_000);
 
+  it('localhost with a dev server only on ::1: loads, and exposes the address that answered', async () => {
+    const v6 = createServer((_q, res) => res.end('<!doctype html><title>v6</title>'));
+    await new Promise<void>((r) => v6.listen(0, '::1', r));
+    const port = String((v6.address() as AddressInfo).port);
+    const d = launch(`http://localhost:${port}/`);
+    try {
+      await d.load();
+      expect(d.targetUrl).toBe(`http://[::1]:${port}/`);
+      expect(d.isOnTarget()).toBe(true);
+    } finally {
+      await d.close();
+      await new Promise((r) => v6.close(r));
+    }
+  }, 60_000);
+
+  it('offline: names the addresses tried and suggests --host 127.0.0.1', async () => {
+    const probe = createServer();
+    await new Promise<void>((r) => probe.listen(0, '127.0.0.1', r));
+    const port = String((probe.address() as AddressInfo).port);
+    await new Promise((r) => probe.close(r));
+    const d = launch(`http://localhost:${port}/`);
+    try {
+      await expect(d.load()).rejects.toThrow(/\[::1\].*--host 127\.0\.0\.1/s);
+    } finally {
+      await d.close();
+    }
+  }, 60_000);
+
+  it('an answering target resets an open breaker at once, without waiting out the backoff', async () => {
+    const probe = createServer((_q, res) => res.end('<!doctype html><title>up</title>'));
+    await new Promise<void>((r) => probe.listen(0, '127.0.0.1', r));
+    const port = (probe.address() as AddressInfo).port;
+    await new Promise((r) => probe.close(r));
+    const t = 0;
+    const d = new BrowserDriver(
+      {
+        browserMode: 'launch',
+        cdpUrl: null,
+        headless: true,
+        targetUrl: `http://127.0.0.1:${String(port)}/`,
+        blockExternal: false,
+      },
+      noSession,
+      logger,
+      { breaker: new TargetBreaker({ threshold: 1, baseMs: 60_000, maxMs: 60_000 }, () => t) },
+    );
+    try {
+      await expect(d.load()).rejects.toBeInstanceOf(TargetUnreachableError);
+      await expect(d.load()).rejects.toThrow(/Target unavailable/);
+      await new Promise<void>((r) => probe.listen(port, '127.0.0.1', r)); // dev server starts
+      await d.load(); // clock never advanced: only a successful check can have closed the breaker
+      expect(d.isOnTarget()).toBe(true);
+    } finally {
+      await d.close();
+      await new Promise((r) => probe.close(r));
+    }
+  }, 60_000);
+
   it('BLOCK_EXTERNAL: aborts non-local requests in the browser and reports none as failures', async () => {
     const network = new NetworkCollector(() => undefined);
     const d = new BrowserDriver(

@@ -1,6 +1,7 @@
 export const CORE_PACKAGE = '@fixitbro/core';
 
 export { BrowserDriver } from './browser/driver.js';
+export { resolveTarget } from './browser/reach.js';
 export { ConsoleCollector } from './collectors/console.js';
 export { NetworkCollector, redactQuery } from './collectors/network.js';
 export {

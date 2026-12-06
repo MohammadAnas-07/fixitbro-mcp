@@ -2,6 +2,12 @@
 
 One entry per chunk. Not published to npm.
 
+## v0.2.2 (2026-12-06), fix: Vite on ::1 showed "Target offline"
+
+- Fixed: a dev server listening only on `::1` (Vite on Windows) was reported offline because only `127.0.0.1` was tried. The reachability check, the browser and the scanners now try `127.0.0.1`, `[::1]` and the host as given, and use the address that answers. Still localhost only.
+- The offline message names the addresses tried and suggests `--host 127.0.0.1` for Vite.
+- A successful check closes the circuit breaker at once instead of waiting out the backoff.
+
 ## v0.2.1 (2026-12-06), fix: .fixitbro ignores itself
 
 - Fixed: `.fixitbro/` showed up as untracked and could be committed with its backups (original files, possibly with secrets). FixItBro now writes `.fixitbro/.gitignore` containing `*` when it creates the folder, and adds it to an existing folder that lacks it. An existing file is kept. Your own `.gitignore` is never edited.

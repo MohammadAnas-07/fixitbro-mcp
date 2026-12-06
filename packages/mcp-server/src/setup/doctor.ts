@@ -1,4 +1,5 @@
 import { existsSync, statSync } from 'node:fs';
+import { resolveTarget } from '@fixitbro/core';
 import { isLocalTargetUrl } from '@fixitbro/shared';
 import { SERVER_NAME } from './clients.js';
 import type { Runner } from './system.js';
@@ -114,12 +115,7 @@ function isDirectory(path: string): boolean {
   return existsSync(path) && statSync(path).isDirectory();
 }
 
-/** Any HTTP answer within 3 s counts; errors and timeouts do not. */
+/** The dev server accepts connections on 127.0.0.1, [::1] or the host as given. */
 export async function httpReachable(url: string): Promise<boolean> {
-  try {
-    await fetch(url, { signal: AbortSignal.timeout(3000), redirect: 'manual' });
-    return true;
-  } catch {
-    return false; // Refused, timed out or not HTTP.
-  }
+  return (await resolveTarget(url)).url !== null;
 }
