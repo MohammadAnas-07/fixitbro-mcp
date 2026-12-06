@@ -1,7 +1,7 @@
 import { redact } from '@fixitbro/shared';
 import type { IssueDraft } from '../issues/build.js';
 import { finding, isVendorUrl, shortUrl, type ScanContext, type Scanner } from './context.js';
-import { isViteDevServer } from './snapshot.js';
+import { devServer } from './snapshot.js';
 
 const DEV_BANNER =
   /\b(?:development mode|dev(?:elopment)? build|NODE_ENV\s*[:=]\s*["']?development|this is a development (?:server|build)|not for production)\b/i;
@@ -41,7 +41,7 @@ export const prodRiskScanner: Scanner = {
         }),
       );
     }
-    const dev = isViteDevServer(snap);
+    const dev = devServer(snap) !== null;
     const devWarnings = snap.console.filter(
       (c) => FRAMEWORK_DEV_WARNING.test(c.text) && !(dev && DEV_MODE_BANNER.test(c.text)),
     );

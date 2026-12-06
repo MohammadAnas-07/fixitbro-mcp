@@ -4,13 +4,11 @@ An MCP server for debugging the app you run on localhost. It collects browser co
 
 Version 0.2.0 · MIT · Node 22+ · pnpm 12
 
-## Quick start
+## Install
 
-Needs Node 22+ and Claude Code. Same steps on Windows, macOS and Linux.
+Needs Node 22+ and an MCP client. Works on Windows, macOS and Linux: the same commands everywhere, run from your project folder. On Windows, PowerShell, cmd and Git Bash all work.
 
-### Install from source (until the npm release)
-
-`npx fixitbro` does not work yet: the package is not published. Build it once, then run `init` from your project folder:
+### From source (until the npm release)
 
 ```sh
 git clone https://github.com/MohammadAnas-07/fixitbro-mcp.git
@@ -21,56 +19,57 @@ cd /path/to/your-app
 node /path/to/fixitbro-mcp/dist/fixitbro.js init
 ```
 
-Then do steps 2 and 3 below. Use `node /path/to/fixitbro-mcp/dist/fixitbro.js` wherever the steps say `npx fixitbro`.
+Then do steps 2 and 3 below, using `node /path/to/fixitbro-mcp/dist/fixitbro.js` wherever they say `npx fixitbro`.
 
-### With npx (after npm release)
+### With npx (after the npm release)
+
+The first npm release is published by hand from the maintainer's laptop, so it has no npm provenance statement. Publishing from CI with `--provenance` is planned for a later release ([Release](docs/RELEASE.md)).
 
 1. In your project folder, run `npx fixitbro init`. It finds your dev command and port, asks you to confirm, and registers FixItBro with Claude Code.
 2. Restart Claude Code.
 3. Start your dev server, then say "open the fixitbro dashboard" (or run `npx fixitbro dashboard`).
 
-Flags: `--yes` accepts the detected settings, `--target http://localhost:<port>` sets the address, `--print` only prints the `claude mcp add-json` command. Remove it with `claude mcp remove fixitbro`.
+Flags: `--yes` accepts the detected settings, `--target http://localhost:<port>` sets the address (needed for plain Node/Express apps), `--print` only prints the `claude mcp add-json` command and the raw JSON, quoted for `--shell powershell|cmd|bash` (detected; PowerShell by default on Windows). Remove it with `claude mcp remove fixitbro`.
 
-Other clients (`init` only prints the snippet and the file it belongs in; it writes nothing):
+## Supported clients
 
-- Claude Desktop: `npx fixitbro init --client claude-desktop`. Paste into `claude_desktop_config.json`, then restart the app.
-- Cursor: `npx fixitbro init --client cursor`. Paste into `.cursor/mcp.json` in your project, then reload Cursor.
-- VS Code: `npx fixitbro init --client vscode`. Paste into `.vscode/mcp.json` in your project, then start the server from that file.
+- **Claude Code**: `init` registers it for you (local scope: only this project folder).
+- **Claude Desktop**: `npx fixitbro init --client claude-desktop`, paste into `claude_desktop_config.json`, restart the app.
+- **Cursor**: `npx fixitbro init --client cursor`, paste into `.cursor/mcp.json`, reload Cursor.
+- **VS Code**: `npx fixitbro init --client vscode`, paste into `.vscode/mcp.json`, start the server from that file.
+
+For the last three, `init` only prints the snippet and the file it belongs in; it writes nothing.
 
 ## Troubleshooting
 
-Run `npx fixitbro doctor` in your project folder. It checks the items below and prints one fix for each failure. It exits with code 1 if anything fails.
+Run `npx fixitbro doctor` in your project folder. It prints one fix per failed check and exits 1 if anything fails.
 
 - Node too old: install Node 22 or newer.
 - Chromium missing: `npx playwright install chromium`.
 - Dev server not reachable: start it, or pass `--target http://localhost:<port>`.
-- `claude` not found: install Claude Code, or use `npx fixitbro init --print` and run the printed command yourself.
-- Printed command fails in PowerShell or cmd ("not a JSON object"): those shells strip the inner quotes. Run plain `npx fixitbro init` instead, or paste the command in Git Bash.
+- `claude` not found: install Claude Code, or run `npx fixitbro init --print` and paste the printed command.
+- Printed command fails ("not a JSON object"): print it for your shell, e.g. `--print --shell cmd`. PowerShell gets a `cmd /c '...'` line because it strips inner quotes. If your path has `& | < > ^ % !`, use plain `npx fixitbro init`.
 - Not registered or not connected: re-run `npx fixitbro init`, then `claude mcp get fixitbro`.
 
 ## What it checks
 
-- Console errors, uncaught exceptions, unhandled rejections, mapped to source file and line.
-- Failed network calls (4xx/5xx, CORS, timeouts, connection refused) with a likely cause.
-- Dev-server log errors (stack traces, port in use, missing modules).
-- Secrets in project files, page source, bundles and browser storage; `.env` not git-ignored.
-- Security headers, cookies, CORS, exposed files, local URLs in bundles, debug code.
+- Console errors and uncaught exceptions (mapped to file and line), failed network calls with a likely cause, dev-server log errors.
+- Secrets in project files, page source, bundles and storage; `.env` not git-ignored.
+- Security headers, cookies, CORS, exposed files, debug code; Vite and Next.js dev-server output (source maps, dev bundles) is skipped.
 - SEO (title, description, canonical, Open Graph, lang) and assets (broken, oversized, unsized, missing alt).
-- Dependencies (lockfile, loose ranges; `npm audit` only when you opt in).
-- Third-party requests the page makes (listed as info; `BLOCK_EXTERNAL=true` blocks them).
+- Dependencies (lockfile, loose ranges; `npm audit` only when you opt in) and third-party requests (info).
 
 ## What it fixes
 
-- **Auto-fix** (backup, dry-run diff, verify, undo): missing title, description, lang, Open Graph and Twitter tags, canonical, alt text, lazy-loading, `debugger` statements, `.env` in `.gitignore`, production source maps, and security headers in Express/Vite configs.
-- **Assisted**: code bugs. FixItBro gives the file, line and context; your AI client writes the edit and sends it through `apply_fix` (diff first, at most 5 files and 200 lines).
-- **Manual**: everything that needs a person, such as server errors, CORS policy, and every leaked secret (rotate it).
+- **Auto-fix** (dry-run diff, backup, re-check, undo): meta, Open Graph and Twitter tags, canonical, lang, alt text, lazy-loading, `debugger`, `.env` in `.gitignore`, production source maps, security headers in Express/Vite configs.
+- **Assisted**: code bugs. FixItBro gives file, line and context; your AI client writes the edit through `apply_fix` (diff first, at most 5 files and 200 lines).
+- **Manual**: server errors, CORS policy, and every leaked secret (rotate it).
 
 ## What it never does
 
-- Never edits, moves or "fixes" a leaked secret. It tells you to rotate it and never prints the value.
-- Never runs a git command that writes, and never commits, pushes or installs packages.
-- Never touches files outside `PROJECT_ROOT`, or protected files (`.env*`, lockfiles, `.git`, `node_modules`).
-- Never scans anything other than localhost / 127.0.0.1 / ::1, and never sends telemetry.
+- Never edits or prints a leaked secret, never commits, pushes, runs a writing git command or installs packages.
+- Never touches files outside `PROJECT_ROOT` or protected files (`.env*`, lockfiles, `.git`, `node_modules`).
+- Never scans anything but localhost / 127.0.0.1 / ::1, and never sends telemetry.
 
 ## Limits
 
@@ -78,8 +77,8 @@ Run `npx fixitbro doctor` in your project folder. It checks the items below and 
 - A hard kill (Task Manager, `kill -9`) can leave dev-command child processes running.
 - Backups in `.fixitbro/backups` are plain copies, kept 7 days or up to 50 MB.
 - Assisted fixes are only as good as your AI client.
-- Tested on Windows locally and Linux in CI. macOS is not tested.
+- Tested on Windows locally and Linux in CI. macOS should work (same Node code paths) but is not tested.
 
 ## Docs
 
-[PRD](docs/prd.md) · [Architecture](docs/architecture.md) · [Build](docs/build.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md) · [Tests](docs/test.md) · [Final report](docs/FINAL_REPORT.md) · [Changelog](CHANGELOG.md)
+[PRD](docs/prd.md) · [Architecture](docs/architecture.md) · [Build](docs/build.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md) · [Tests](docs/test.md) · [Final report](docs/FINAL_REPORT.md) · [Release](docs/RELEASE.md) · [Changelog](CHANGELOG.md)

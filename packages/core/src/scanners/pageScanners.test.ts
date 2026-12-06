@@ -105,6 +105,21 @@ describe('headers scanner', () => {
       expect(d?.prod_risk.length).toBeGreaterThan(10);
     }
   });
+
+  it('reports X-Powered-By as low with a hint to disable it, and not when absent', async () => {
+    const withHeader = await run(
+      headersScanner,
+      snapshot({}, { document: doc({ 'x-powered-by': 'Express' }) }),
+    );
+    const d = withHeader.found.find(
+      (x) => x.title === 'X-Powered-By header reveals the server stack',
+    );
+    expect(d?.severity).toBe('low');
+    expect(d?.evidence).toContain('X-Powered-By: Express');
+    expect(d?.fix_hint).toMatch(/disable/i);
+    const without = await run(headersScanner, snapshot({}, { document: doc({}) }));
+    expect(without.titles).not.toContain('X-Powered-By header reveals the server stack');
+  });
 });
 
 describe('third-party requests', () => {
@@ -237,6 +252,37 @@ describe('assets scanner', () => {
     );
   });
 
+  it('create-vite template: alt="" and a small @2x image are not reported', async () => {
+    // 343x361 PNG (13 KB) shown at 170x179 with alt="", as in the stock React template.
+    const hero: RecordedResponse = {
+      url: `${URL0}hero.png`,
+      status: 200,
+      resourceType: 'image',
+      headers: {},
+      size: 13_057,
+      body: null,
+    };
+    const { titles } = await run(
+      assetsScanner,
+      snapshot(
+        {
+          images: [
+            image({
+              src: `${URL0}hero.png`,
+              alt: '',
+              naturalWidth: 343,
+              naturalHeight: 361,
+              displayWidth: 170,
+              displayHeight: 179,
+            }),
+          ],
+        },
+        { responses: [hero] },
+      ),
+    );
+    expect(titles.filter((t) => t.includes('/hero.png'))).toEqual([]);
+  });
+
   it('does not report a request the browser blocked on purpose as a broken asset', async () => {
     const { found } = await run(
       assetsScanner,
@@ -264,6 +310,22 @@ describe('assets scanner', () => {
 });
 
 describe('prod-risk scanner', () => {
+  it('ignores TODOs inside Turbopack runtime chunks (framework code, not the app)', async () => {
+    const { titles } = await run(
+      prodRiskScanner,
+      snapshot(
+        {},
+        {
+          responses: [
+            script('/_next/static/chunks/turbopack-_0s0pk1o31ix7q._.js', '// TODO: runtime'),
+            script('/_next/static/chunks/%5Bturbopack%5D_b0j2p6._.js', '// TODO: runtime'),
+          ],
+        },
+      ),
+    );
+    expect(titles.filter((t) => t.startsWith('TODO'))).toEqual([]);
+  });
+
   it('finds debugger statements, data-like console.log and dev warnings', async () => {
     const { titles } = await run(
       prodRiskScanner,

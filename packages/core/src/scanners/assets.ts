@@ -7,6 +7,8 @@ import type { PageImage, PageSnapshot } from './snapshot.js';
 const HUGE_BYTES = 300 * 1024;
 /** Natural pixels vs displayed pixels (both axes multiplied) above this is "far larger than shown". */
 const OVERSIZE_RATIO = 4;
+/** Below this a too-large image wastes too little to report (a @2x 13 KB icon is fine). */
+const MIN_OVERSIZE_BYTES = 50 * 1024;
 const MIN_MEANINGFUL_PX = 48;
 const LEGACY_FORMAT = /\.(?:png|jpe?g|gif|bmp)(?:$|[?#])/i;
 const CRITICAL_TYPES = new Set(['stylesheet', 'script', 'font']);
@@ -72,13 +74,14 @@ function imageChecks(
     !img.decorative &&
     img.displayWidth >= MIN_MEANINGFUL_PX &&
     img.displayHeight >= MIN_MEANINGFUL_PX;
-  if (meaningful && (img.alt === null || img.alt.trim() === '')) {
+  // alt="" is the author marking the image decorative (as axe and Lighthouse read it).
+  if (meaningful && img.alt === null) {
     out.push(
       asset({
         severity: 'medium',
         key: `alt|${route}`,
         title: `Image without alt text: ${route}`,
-        evidence: `<img src="${route}"${img.alt === null ? '' : ' alt=""'}> shown at ${String(img.displayWidth)}x${String(img.displayHeight)}`,
+        evidence: `<img src="${route}"> shown at ${String(img.displayWidth)}x${String(img.displayHeight)}`,
         file: route,
         fixKind: 'autofix',
         fixHint: 'Add alt text describing the image (alt="" only for purely decorative images).',
@@ -104,7 +107,11 @@ function imageChecks(
   const shown = Math.max(1, img.displayWidth) * Math.max(1, img.displayHeight);
   // An SVG scales without loss: its natural size says nothing about wasted bytes.
   const ratio = isSvg(img.src, res) ? 0 : (img.naturalWidth * img.naturalHeight) / shown;
-  if ((bytes !== null && bytes > HUGE_BYTES) || (img.displayWidth > 0 && ratio > OVERSIZE_RATIO)) {
+  const wasteful = bytes === null || bytes > MIN_OVERSIZE_BYTES;
+  if (
+    (bytes !== null && bytes > HUGE_BYTES) ||
+    (img.displayWidth > 0 && ratio > OVERSIZE_RATIO && wasteful)
+  ) {
     out.push(
       asset({
         severity: 'medium',

@@ -5,9 +5,11 @@ import {
   claudeAddArgs,
   claudeAddCommandLine,
   clientConfig,
+  cmdUnsafe,
   SERVER_NAME,
   type Client,
   type ServerEntry,
+  type Shell,
 } from './clients.js';
 import { detectProject, readProject, type Detected } from './detect.js';
 import type { Runner } from './system.js';
@@ -19,6 +21,8 @@ export interface InitOptions {
   print: boolean;
   target: string | undefined;
   client: Client;
+  /** Shell the printed command is quoted for. */
+  shell: Shell;
 }
 
 export interface InitDeps {
@@ -150,11 +154,13 @@ async function registerClaudeCode(
   const { out, claudePath } = deps;
   if (opts.print || claudePath === null) {
     if (claudePath === null && !opts.print) out('Claude Code CLI (`claude`) not found.');
-    // PowerShell and cmd strip the inner quotes when calling claude.cmd; bash shells keep them.
-    out(
-      'Run this in your project folder (bash, zsh or Git Bash; on PowerShell use `npx fixitbro init`):',
-    );
-    out(claudeAddCommandLine(entry));
+    out(`Run this in ${opts.shell}, in your project folder:`);
+    out(claudeAddCommandLine(entry, opts.shell));
+    if (opts.shell !== 'bash' && cmdUnsafe(entry)) {
+      out(
+        'Warning: the path has & | < > ^ % or !, which cmd may misread. Prefer `npx fixitbro init`.',
+      );
+    }
     out(`JSON: ${JSON.stringify({ type: 'stdio', ...entry })}`);
     return 'printed';
   }
@@ -172,8 +178,8 @@ async function registerClaudeCode(
   const added = await deps.run(claudePath, claudeAddArgs(entry), { cwd: root });
   if (added.code !== 0) {
     out(`claude mcp add-json failed: ${(added.stderr || added.stdout).trim()}`);
-    out('Run it yourself:');
-    out(claudeAddCommandLine(entry));
+    out(`Run it yourself (${opts.shell}):`);
+    out(claudeAddCommandLine(entry, opts.shell));
     return 'failed';
   }
   return 'registered';

@@ -5,7 +5,7 @@
   "description": "MCP server for localhost debugging: console, network, server logs, security, SEO and asset checks with live dashboard and one-command fixes.",
   "type": "module",
   "bin": {
-    "fixitbro": "./dist/fixitbro.js"
+    "fixitbro": "dist/fixitbro.js"
   },
   "files": [
     "dist/fixitbro.js",

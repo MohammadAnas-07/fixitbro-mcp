@@ -4,6 +4,9 @@ import { z } from 'zod';
 export const ClientSchema = z.enum(['claude-code', 'claude-desktop', 'cursor', 'vscode']);
 export type Client = z.infer<typeof ClientSchema>;
 
+export const ShellSchema = z.enum(['powershell', 'cmd', 'bash']);
+export type Shell = z.infer<typeof ShellSchema>;
+
 export const SERVER_NAME = 'fixitbro';
 
 export interface ServerEntry {
@@ -37,10 +40,43 @@ export function claudeAddArgs(entry: ServerEntry): string[] {
   return ['mcp', 'add-json', SERVER_NAME, JSON.stringify({ type: 'stdio', ...entry })];
 }
 
-/** Copy-paste form of claudeAddArgs for --print (POSIX shell quoting). */
-export function claudeAddCommandLine(entry: ServerEntry): string {
-  const json = JSON.stringify({ type: 'stdio', ...entry }).replace(/'/g, `'\\''`);
-  return `claude mcp add-json ${SERVER_NAME} '${json}'`;
+/** Git Bash / MSYS set MSYSTEM; any other Windows terminal is taken as PowerShell. */
+export function detectShell(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): Shell {
+  if (platform !== 'win32') return 'bash';
+  return env.MSYSTEM === undefined ? 'powershell' : 'bash';
+}
+
+/**
+ * Copy-paste form of claudeAddArgs for --print. cmd: one MSVCRT-quoted argument, which claude.exe
+ * and node parse back exactly. PowerShell (5.1, and 7 calling claude.cmd) strips the inner quotes
+ * of native arguments, so it hands the cmd line to cmd /c instead.
+ */
+export function claudeAddCommandLine(entry: ServerEntry, shell: Shell): string {
+  const json = JSON.stringify({ type: 'stdio', ...entry });
+  if (shell === 'bash')
+    return `claude mcp add-json ${SERVER_NAME} '${json.replace(/'/g, `'\\''`)}'`;
+  const cmd = `claude mcp add-json ${SERVER_NAME} ${windowsArg(json)}`;
+  return shell === 'cmd' ? cmd : `cmd /c '${cmd.replace(/'/g, "''")}'`;
+}
+
+/** Characters cmd acts on between the quote marks the inner \" escapes toggle. */
+export function cmdUnsafe(entry: ServerEntry): boolean {
+  return /[&|<>^%!]/.test(JSON.stringify(entry));
+}
+
+/** MSVCRT quoting: backslashes before a quote (or the closing quote) double; quotes become \". */
+function windowsArg(value: string): string {
+  let out = '"';
+  let slashes = 0;
+  for (const ch of value) {
+    if (ch === '\\') {
+      slashes += 1;
+      continue;
+    }
+    out += '\\'.repeat(ch === '"' ? slashes * 2 + 1 : slashes) + ch;
+    slashes = 0;
+  }
+  return `${out}${'\\'.repeat(slashes * 2)}"`;
 }
 
 /** Where another client keeps its MCP config, and the snippet to add. Nothing is written. */
