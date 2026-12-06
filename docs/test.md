@@ -97,3 +97,11 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 - Screenshots: `SCREENSHOTS=1 pnpm test:e2e -g screens --project dark` rewrites `docs/screens/redesign/*.png` (both themes, plus palette, offline, error and mobile). `docs/screens/*.png` are the pre-redesign "before" set.
 - Lighthouse (manual, chunk 4), live dashboard on broken-app data: desktop performance, accessibility, best practices, SEO all 100; mobile performance 89 (simulated slow 4G), the rest 100. Measured through a local proxy that drops only COOP (Lighthouse cannot trace the COOP process swap) and blocks the never-ending SSE stream (it stalls Lighthouse's network-idle wait). Chunk 8 (redesign), same method, desktop, 3 runs with Chrome: performance 99/100/100, accessibility, best practices and SEO 100 in every run.
 - CI runs all of them on every PR, plus `pnpm knip`, `pnpm audit:prod`, `pnpm scan:secrets:history` and Semgrep (`--metrics=off`). `COVERAGE.md` maps the master checklist to tests.
+
+## 8. Real-app check (chunk 10, manual, Windows, temp folder outside the repo)
+
+- Apps: fresh `create-vite` (react), `create-next-app` 16 (Turbopack) and a 6-line Express static server. Flow: `init --print`, `run_full_scan`, `fix_all` dry run (wrote nothing) then confirm, `check_if_fixed`, `undo_fix({runId})` (the run-level undo). Undo restored every file byte for byte in all three.
+- Vite: 16 issues, 5 auto-fixed and verified (`.gitignore`, meta, canonical, Open Graph, Twitter). False positives fixed: `alt=""` reported as missing alt, and a 13 KB @2x image reported oversized.
+- Next.js: 27 -> 13 issues after fixing false positives: 11 dev source maps and 2 "TODO shipped" in Turbopack runtime chunks (Next dev is now detected like Vite dev). `fix_all` fixes nothing here: metadata lives in `layout.tsx` (assisted).
+- Express: 15 issues, 9 auto-fixed (headers in `server.js`, meta, `.gitignore`). `init` cannot detect the port of plain Node (by design; asks, or `--target`).
+- Kept as noise: HSTS on plain-http localhost, and missing headers that a dev server never sets. Misses: `X-Powered-By` (Express, Next) is not reported.
