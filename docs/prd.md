@@ -62,7 +62,7 @@ FixItBro is an MCP server that watches a localhost app, collects every error and
 - **Exposure:** fixed GET-only probe list: `/.env*`, `/.git/config`, `/.git/HEAD`, `.map` of loaded scripts, `/package.json`, `/debug`, `/admin`, GraphQL introspection, stack traces in errors, directory listing. No brute force.
 - **Assets:** broken images, missing alt, no width/height, > 300 KB or far larger than shown, no lazy-loading below the fold, WebP/AVIF hint, 404 fonts/scripts/styles, favicon.
 - **SEO:** missing or bad `<title>`, meta description, canonical, Open Graph, `robots` meta and robots.txt, sitemap, viewport, `lang`, image alt text, `noindex` left on.
-- **Headers:** CSP, HSTS (low, prod hint), X-Content-Type-Options, X-Frame-Options / frame-ancestors, Referrer-Policy, Permissions-Policy, CORS `*` (+ credentials), cookie HttpOnly/Secure (low on http)/SameSite, mixed content.
+- **Headers:** CSP, HSTS (low, prod hint), X-Content-Type-Options, X-Frame-Options / frame-ancestors, Referrer-Policy, Permissions-Policy, X-Powered-By (low, disable it), CORS `*` (+ credentials), cookie HttpOnly/Secure (low on http)/SameSite, mixed content.
 - **Dependencies:** lockfile missing, unpinned ranges; known vulnerable packages via the package manager audit (opt-in, contacts the registry).
 - **Dev vs prod:** things that work in dev but break in prod: hardcoded `localhost` URLs, dev-only env vars used in client code, case-sensitive import paths, missing build-time env, `console.log` of sensitive data.
 
