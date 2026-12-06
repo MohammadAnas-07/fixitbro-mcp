@@ -81,7 +81,7 @@ Fake secrets only. Provider-format values are derived at runtime from a hash see
 - Verify failure (bad edit / failing `VERIFY_COMMAND` / new High issue) -> rolled back byte-identical.
 - Undo restores byte-identical content; undo after a later edit -> conflict, nothing changed.
 - One test per autofixer on broken-app: found -> applied -> re-check clears it.
-- End to end: scan -> `fix_all(confirm)` -> fewer issues -> `undo_run` -> byte-identical.
+- End to end: scan -> `fix_all(confirm)` -> fewer issues -> `undo_fix({runId})` -> byte-identical.
 - Playwright: single fix (diff first), Fix all keyboard-only with confirm dialog, progress, announcements, Undo toast, History; axe on each.
 
 ## 6. What we do not test
