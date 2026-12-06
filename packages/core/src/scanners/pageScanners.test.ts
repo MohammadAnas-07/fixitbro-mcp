@@ -105,6 +105,21 @@ describe('headers scanner', () => {
       expect(d?.prod_risk.length).toBeGreaterThan(10);
     }
   });
+
+  it('reports X-Powered-By as low with a hint to disable it, and not when absent', async () => {
+    const withHeader = await run(
+      headersScanner,
+      snapshot({}, { document: doc({ 'x-powered-by': 'Express' }) }),
+    );
+    const d = withHeader.found.find(
+      (x) => x.title === 'X-Powered-By header reveals the server stack',
+    );
+    expect(d?.severity).toBe('low');
+    expect(d?.evidence).toContain('X-Powered-By: Express');
+    expect(d?.fix_hint).toMatch(/disable/i);
+    const without = await run(headersScanner, snapshot({}, { document: doc({}) }));
+    expect(without.titles).not.toContain('X-Powered-By header reveals the server stack');
+  });
 });
 
 describe('third-party requests', () => {
