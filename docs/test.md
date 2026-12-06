@@ -36,6 +36,8 @@ Small apps that start on a random localhost port, each with planted bugs and a k
 | `/api/data` returns 500                                     | `network` 500 + `server_log` error | high          |
 | Fetch to another port without CORS headers                  | `network` CORS                     | high          |
 
+SEO length rules: title 20-70 and description 50-165 characters; a missing robots.txt or sitemap.xml is Info. The Overview risk list shows Medium and above, most severe first (`apps/dashboard/src/lib/report.test.ts`).
+
 `clean-app` is the false-positive guard: it has all security headers, robots, sitemap, favicon, sized images and benign look-alikes (`pk_test_` key, anon JWT, SRI hash, hashed bundle name, password input, the word "token"). A full scan must report no High or Critical issue.
 
 Fake secrets only. Provider-format values are derived at runtime from a hash seed, never committed as literals.
