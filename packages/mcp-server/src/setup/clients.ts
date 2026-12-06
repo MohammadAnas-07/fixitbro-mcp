@@ -64,9 +64,19 @@ export function cmdUnsafe(entry: ServerEntry): boolean {
   return /[&|<>^%!]/.test(JSON.stringify(entry));
 }
 
+/** MSVCRT quoting: backslashes before a quote (or the closing quote) double; quotes become \". */
 function windowsArg(value: string): string {
-  const escaped = value.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1');
-  return `"${escaped}"`;
+  let out = '"';
+  let slashes = 0;
+  for (const ch of value) {
+    if (ch === '\\') {
+      slashes += 1;
+      continue;
+    }
+    out += '\\'.repeat(ch === '"' ? slashes * 2 + 1 : slashes) + ch;
+    slashes = 0;
+  }
+  return `${out}${'\\'.repeat(slashes * 2)}"`;
 }
 
 /** Where another client keeps its MCP config, and the snippet to add. Nothing is written. */
