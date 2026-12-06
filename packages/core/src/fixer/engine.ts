@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -15,6 +15,7 @@ import {
 import { FixBusyError, FixItBroError, FixRefusedError } from '../errors.js';
 import type { EventBus } from '../events/bus.js';
 import { SEVERITY_RANK } from '../scanners/context.js';
+import { ensureIgnored } from '../store/ignore.js';
 import { MAX_FIXES, type JsonStore } from '../store/jsonStore.js';
 import { applyEdits, unifiedDiff, type TextEdit } from './edits.js';
 import { atomicWriteFile, backupFile, readBackup } from './files.js';
@@ -574,12 +575,6 @@ function hashOf(abs: string): string {
 async function restore(abs: string, original: Buffer | null): Promise<void> {
   if (original === null) await rm(abs, { force: true });
   else await atomicWriteFile(abs, original);
-}
-
-/** `.fixitbro/` ignores itself, so backups never get committed in the user's project. */
-function ensureIgnored(dir: string): void {
-  const ignore = join(dir, '.gitignore');
-  if (!existsSync(ignore)) writeFileSync(ignore, '*\n', { mode: 0o600 });
 }
 
 function verifyFailure(r: VerifyResult, needsRestart: boolean): string | null {

@@ -160,3 +160,35 @@ describe('JsonStore: .fixitbro must be a real folder', () => {
     }
   });
 });
+
+describe('JsonStore: .fixitbro ignores itself in git', () => {
+  const mk = (): string => mkdtempSync(join(tmpdir(), 'fixitbro-ignore-'));
+  const open = (root: string): Promise<void> =>
+    new JsonStore(join(root, '.fixitbro'), createLogger({ level: 'error' })).load();
+
+  it('writes .fixitbro/.gitignore with "*" when it creates the folder, and leaves the project .gitignore alone', async () => {
+    const root = mk();
+    try {
+      writeFileSync(join(root, '.gitignore'), 'dist\n');
+      await open(root);
+      expect(readFileSync(join(root, '.fixitbro', '.gitignore'), 'utf8')).toBe('*\n');
+      expect(readFileSync(join(root, '.gitignore'), 'utf8')).toBe('dist\n');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('adds it to a folder that already exists without it, and keeps an existing one', async () => {
+    const root = mk();
+    try {
+      mkdirSync(join(root, '.fixitbro'));
+      await open(root);
+      expect(readFileSync(join(root, '.fixitbro', '.gitignore'), 'utf8')).toBe('*\n');
+      writeFileSync(join(root, '.fixitbro', '.gitignore'), 'custom\n');
+      await open(root);
+      expect(readFileSync(join(root, '.fixitbro', '.gitignore'), 'utf8')).toBe('custom\n');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

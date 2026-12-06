@@ -1,5 +1,6 @@
 import { readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ensureIgnored } from '@fixitbro/core';
 import { z } from 'zod';
 import { HOST } from './server.js';
 
@@ -18,6 +19,7 @@ const InfoSchema = z.object({
 export async function writeDashboardInfo(projectRoot: string, url: string): Promise<void> {
   const dir = join(projectRoot, '.fixitbro');
   await mkdir(dir, { recursive: true });
+  ensureIgnored(dir);
   await writeFile(join(dir, FILE), JSON.stringify({ url, pid: process.pid }), { mode: 0o600 });
 }
 

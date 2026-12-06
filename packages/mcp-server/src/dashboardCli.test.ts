@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLogger, loadConfig, type Config } from '@fixitbro/shared';
@@ -31,6 +39,9 @@ describe('pnpm dashboard', () => {
     expect(first.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#token=[\w-]{43}$/);
     expect(lines[0]).toContain(first.url);
     expect(open).toHaveBeenCalledWith(first.url);
+
+    // The folder holding the token file ignores itself in git.
+    expect(readFileSync(join(root, '.fixitbro', '.gitignore'), 'utf8')).toBe('*\n');
 
     // The token-bearing handoff file is private to the user.
     if (process.platform !== 'win32') {

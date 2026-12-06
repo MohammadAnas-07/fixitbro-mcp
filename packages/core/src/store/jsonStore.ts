@@ -18,6 +18,7 @@ import {
 import { z } from 'zod';
 import { FixItBroError } from '../errors.js';
 import { renameWithRetry } from '../files/rename.js';
+import { ensureIgnored } from './ignore.js';
 import { BACKUP_MIN_AGE_MS, enforceRetention, MAX_STORE_BYTES } from './retention.js';
 
 const MAX_RUNS = 20;
@@ -58,6 +59,7 @@ export class JsonStore {
     await mkdir(this.dir, { recursive: true });
     await assertRealFolder(this.dir);
     await assertRealFolder(join(this.dir, 'backups'));
+    ensureIgnored(this.dir);
     this.runs = new Map((await this.read('runs', RunSchema)).map((r) => [r.id, r]));
     this.issues = new Map((await this.read('issues', IssueSchema)).map((i) => [i.id, i]));
     this.evidence = new Map(

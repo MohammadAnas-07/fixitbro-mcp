@@ -32,6 +32,7 @@ export {
   type ScanOptions,
   type ScanReport,
 } from './session.js';
+export { ensureIgnored } from './store/ignore.js';
 export { JsonStore } from './store/jsonStore.js';
 export {
   AUDIT_SKIPPED,
