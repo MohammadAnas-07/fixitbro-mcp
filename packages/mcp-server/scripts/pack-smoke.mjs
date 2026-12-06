@@ -1,6 +1,6 @@
 // Packs the fixitbro tarball, installs it in a temp folder outside the repo and checks that it
 // runs: --help, init --print --yes, and the MCP server (started from init's own JSON) lists tools.
-// Needs `pnpm build && pnpm bundle` first.
+// Needs `pnpm build` first (it also bundles).
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,6 +43,21 @@ try {
   check(
     extra.length === 0,
     `no source maps, tests, fixtures or sources (${extra.join(', ') || 'none'})`,
+  );
+
+  // The packed bundle must carry the current SEO thresholds (guards against a stale dist).
+  const unpacked = join(work, 'unpacked');
+  mkdirSync(unpacked);
+  // Relative names with cwd: a drive-letter path makes some tar builds look for a remote host.
+  const tar = spawn.sync('tar', ['-xzf', `../${packed.filename}`], {
+    cwd: unpacked,
+    stdio: 'inherit',
+  });
+  if (tar.status !== 0) throw new Error('tar extract failed');
+  const bundle = readFileSync(join(unpacked, 'package', 'dist', 'fixitbro.js'), 'utf8');
+  check(
+    bundle.includes('aim for 20-70') && bundle.includes('aim for 50-165'),
+    'tarball bundle has the current SEO thresholds (aim for 20-70, 50-165)',
   );
 
   const app = join(work, 'app');
