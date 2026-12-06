@@ -75,7 +75,20 @@ export function OverviewPage() {
           Production risk
         </h2>
         {risks.length === 0 ? (
-          <p className="text-sm text-muted">No leaks, broken assets or indexing blockers found.</p>
+          <p className="text-sm text-muted">
+            No production risks found.{' '}
+            <a
+              href="/issues"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                e.preventDefault();
+                navigate('/issues');
+              }}
+              className="text-fg underline"
+            >
+              All issues
+            </a>
+          </p>
         ) : (
           <ul className="flex flex-col rounded-card border border-line bg-panel">
             {risks.map((issue) => {

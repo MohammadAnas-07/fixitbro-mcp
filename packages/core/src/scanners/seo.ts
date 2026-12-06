@@ -65,18 +65,18 @@ function headChecks(snap: PageSnapshot): IssueDraft[] {
         fixKind: 'autofix',
         title: 'Page has no <title>',
         evidence: '<title> missing or empty',
-        fixHint: 'Add a unique <title> of 30-60 characters describing the page.',
+        fixHint: 'Add a unique <title> of 20-70 characters describing the page.',
         prodRisk: 'Search results and browser tabs show a bare URL, so fewer people click.',
       }),
     );
-  } else if (title.length < 30 || title.length > 60) {
+  } else if (title.length < 20 || title.length > 70) {
     out.push(
       seo({
         severity: 'low',
         key: 'title_length',
-        title: `Title is ${String(title.length)} characters (aim for 30-60)`,
+        title: `Title is ${String(title.length)} characters (aim for 20-70)`,
         evidence: `<title>${title}</title>`,
-        fixHint: 'Rewrite the title to 30-60 characters.',
+        fixHint: 'Rewrite the title to 20-70 characters.',
         prodRisk: 'Short titles waste ranking signal; long ones are cut off in results.',
       }),
     );
@@ -90,18 +90,18 @@ function headChecks(snap: PageSnapshot): IssueDraft[] {
         fixKind: 'autofix',
         title: 'No meta description',
         evidence: '<meta name="description"> missing or empty',
-        fixHint: 'Add <meta name="description" content="..."> with 70-160 characters.',
+        fixHint: 'Add <meta name="description" content="..."> with 50-165 characters.',
         prodRisk: 'Search engines invent a snippet from random page text.',
       }),
     );
-  } else if (desc.length < 70 || desc.length > 160) {
+  } else if (desc.length < 50 || desc.length > 165) {
     out.push(
       seo({
         severity: 'low',
         key: 'description_length',
-        title: `Meta description is ${String(desc.length)} characters (aim for 70-160)`,
+        title: `Meta description is ${String(desc.length)} characters (aim for 50-165)`,
         evidence: desc,
-        fixHint: 'Rewrite the description to 70-160 characters.',
+        fixHint: 'Rewrite the description to 50-165 characters.',
         prodRisk: 'Snippets that are too short or cut off get fewer clicks.',
       }),
     );
@@ -278,7 +278,7 @@ async function robotsAndSitemap(ctx: ScanContext): Promise<IssueDraft[]> {
   if (!robotsOk) {
     out.push(
       seo({
-        severity: 'low',
+        severity: 'info',
         key: 'robots_missing',
         title: 'No robots.txt',
         evidence: `GET /robots.txt -> ${robots === null ? 'no response' : String(robots.status)}`,
@@ -307,7 +307,7 @@ async function robotsAndSitemap(ctx: ScanContext): Promise<IssueDraft[]> {
   if (sitemap === null || sitemap.status !== 200 || /<html/i.test(sitemap.body)) {
     out.push(
       seo({
-        severity: 'low',
+        severity: 'info',
         key: 'sitemap_missing',
         title: `No sitemap at ${sitemapPath}`,
         evidence: `GET ${sitemapPath} -> ${sitemap === null ? 'no response' : String(sitemap.status)}`,
