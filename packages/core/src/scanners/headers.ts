@@ -14,6 +14,8 @@ interface HeaderRule {
   present: (h: Record<string, string>) => boolean;
   fixHint: string;
   prodRisk: string;
+  /** Evidence text; default says the protection header is missing. */
+  evidence?: (h: Record<string, string>) => string;
 }
 
 const HEADER_RULES: HeaderRule[] = [
@@ -71,6 +73,15 @@ const HEADER_RULES: HeaderRule[] = [
     prodRisk:
       'On HTTPS in production, users can be downgraded to plain HTTP on first visit without HSTS.',
   },
+  {
+    key: 'powered_by',
+    severity: 'low',
+    title: 'X-Powered-By header reveals the server stack',
+    present: (h) => !('x-powered-by' in h),
+    fixHint: "Disable X-Powered-By (Express: app.disable('x-powered-by')).",
+    prodRisk: 'Attackers learn the framework and can target its known vulnerabilities.',
+    evidence: (h) => `Main document response sends X-Powered-By: ${h['x-powered-by'] ?? ''}`,
+  },
 ];
 
 /** Security headers of the main document, CORS, cookie flags, mixed content and hardcoded localhost URLs. */
@@ -83,7 +94,7 @@ export const headersScanner: Scanner = {
     const doc = snap.document?.headers ?? (await ctx.fetch.get(ctx.targetUrl))?.headers ?? null;
     const out: IssueDraft[] = [];
     if (doc !== null) {
-      for (const rule of HEADER_RULES) if (!rule.present(doc)) out.push(headerFinding(rule));
+      for (const rule of HEADER_RULES) if (!rule.present(doc)) out.push(headerFinding(rule, doc));
     }
     const all = snap.document === null ? snap.responses : [snap.document, ...snap.responses];
     const sameOrigin = [...new Set(all)].filter(
@@ -144,13 +155,13 @@ function thirdPartyFindings(snap: PageSnapshot): IssueDraft[] {
   );
 }
 
-function headerFinding(rule: HeaderRule): IssueDraft {
+function headerFinding(rule: HeaderRule, h: Record<string, string>): IssueDraft {
   return finding('headers', {
     type: 'header',
     severity: rule.severity,
     key: `header|${rule.key}`,
     title: rule.title,
-    evidence: `Main document response has no ${rule.key} protection header.`,
+    evidence: rule.evidence?.(h) ?? `Main document response has no ${rule.key} protection header.`,
     fixKind: 'assisted',
     fixHint: rule.fixHint,
     prodRisk: rule.prodRisk,
