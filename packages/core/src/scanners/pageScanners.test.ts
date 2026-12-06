@@ -190,6 +190,44 @@ describe('seo scanner', () => {
     );
   });
 
+  it('flags titles only outside 20-70 characters and descriptions outside 50-165', async () => {
+    const lengths = async (title: number, description: number) =>
+      (
+        await run(
+          seoScanner,
+          snapshot(
+            {
+              title: 't'.repeat(title),
+              metas: [{ key: 'description', content: 'd'.repeat(description) }],
+            },
+            { document: doc() },
+          ),
+        )
+      ).found.map((d) => d.details.rule);
+    expect(await lengths(20, 50)).not.toContain('title_length');
+    expect(await lengths(20, 50)).not.toContain('description_length');
+    expect(await lengths(70, 165)).not.toContain('title_length');
+    expect(await lengths(70, 165)).not.toContain('description_length');
+    expect(await lengths(19, 49)).toEqual(
+      expect.arrayContaining(['title_length', 'description_length']),
+    );
+    expect(await lengths(71, 166)).toEqual(
+      expect.arrayContaining(['title_length', 'description_length']),
+    );
+  });
+
+  it('reports a missing robots.txt and sitemap as info, with the fix hint', async () => {
+    const { found } = await run(
+      seoScanner,
+      snapshot({ title: 't'.repeat(40) }, { document: doc() }),
+    );
+    for (const rule of ['robots_missing', 'sitemap_missing']) {
+      const d = found.find((f) => f.details.rule === rule);
+      expect(d).toMatchObject({ severity: 'info' });
+      expect(d?.fix_hint).toMatch(/robots|sitemap/i);
+    }
+  });
+
   it('checks title length and heading order', async () => {
     const { titles } = await run(
       seoScanner,
@@ -204,7 +242,7 @@ describe('seo scanner', () => {
         { document: doc() },
       ),
     );
-    expect(titles).toContain('Title is 5 characters (aim for 30-60)');
+    expect(titles).toContain('Title is 5 characters (aim for 20-70)');
     expect(titles).toContain('Heading level skips from h1 to h3');
   });
 });

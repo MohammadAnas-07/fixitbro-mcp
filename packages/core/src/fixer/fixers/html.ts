@@ -5,7 +5,7 @@ import { spliceEdit, type TextEdit } from '../edits.js';
 import { htmlEntry } from './project.js';
 import { editsFor, matchRule, readExisting, type Fixer, type PlanDraft } from './types.js';
 
-/** Placeholders pass the scanner's own length rules (title 30-60, description 70-160). */
+/** Placeholders pass the scanner's own length rules (title 20-70, description 50-165). */
 const TITLE_PLACEHOLDER = 'TODO: page title for search results (FixItBro)';
 const DESCRIPTION_PLACEHOLDER =
   'TODO: describe this page in one or two sentences for search results. Placeholder added by FixItBro.';
