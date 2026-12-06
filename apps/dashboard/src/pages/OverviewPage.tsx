@@ -11,7 +11,7 @@ export function OverviewPage() {
   const state = useLoadedDashboard();
   const { dispatch } = useUi();
   const score = healthScore(state.counts);
-  const risks = productionRisks(state.issues).slice(0, 8);
+  const risks = productionRisks(state.issues);
   const lastRun = state.runs.find((r) => r.finished_at !== null);
   const open = (id: string) => {
     dispatch({ type: 'select', id });

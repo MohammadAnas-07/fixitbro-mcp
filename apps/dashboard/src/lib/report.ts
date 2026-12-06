@@ -12,17 +12,14 @@ export function healthScore(counts: DashboardState['counts']): number {
   return Math.max(0, 100 - cost);
 }
 
-const RISK_TYPES = new Set(['secret', 'exposure', 'asset', 'seo', 'dev_prod']);
 const CLOSED = new Set(['verified', 'ignored']);
 
-/** What would hurt in production (medium and above): leaks, broken assets, missing meta, indexing blockers. Most severe first. */
+/** Every open issue at medium or above, from any category. Most severe first. */
 export function productionRisks(issues: readonly Issue[]): Issue[] {
   return issues
     .filter(
       (i) =>
-        !CLOSED.has(i.status) &&
-        RISK_TYPES.has(i.type) &&
-        SEVERITIES.indexOf(i.severity) <= SEVERITIES.indexOf('medium'),
+        !CLOSED.has(i.status) && SEVERITIES.indexOf(i.severity) <= SEVERITIES.indexOf('medium'),
     )
     .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
 }

@@ -22,10 +22,15 @@ describe('report helpers', () => {
     expect(healthScore(s.counts)).toBe(73);
   });
 
-  it('lists production risks: leaks, broken assets, missing meta, indexing blockers', () => {
-    const risky = makeIssue({ type: 'secret', severity: 'critical' });
-    const noise = makeIssue({ type: 'console', severity: 'medium' });
-    expect(productionRisks([noise, risky]).map((i) => i.id)).toEqual([risky.id]);
+  it('lists every open medium+ issue from every category, not just a few types', () => {
+    const header = makeIssue({ type: 'header', severity: 'medium' });
+    const consoleHigh = makeIssue({ type: 'console', severity: 'high' });
+    const closed = makeIssue({ type: 'header', severity: 'high', status: 'ignored' });
+    const low = makeIssue({ type: 'header', severity: 'low' });
+    expect(productionRisks([low, header, closed, consoleHigh]).map((i) => i.id)).toEqual([
+      consoleHigh.id,
+      header.id,
+    ]);
   });
   it('shows only medium and above, most severe first', () => {
     const low = makeIssue({ type: 'seo', severity: 'low' });
