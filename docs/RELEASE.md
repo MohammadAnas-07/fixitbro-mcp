@@ -26,7 +26,7 @@ To hide the email: set `git config user.email <id>+<user>@users.noreply.github.c
 
 1. `git checkout main && git pull`, with the release PR merged and CI green.
 2. Version: set `version` in `package.json` and `VERSION`, update `CHANGELOG.md`, commit.
-3. `pnpm install && pnpm build && pnpm bundle && pnpm smoke:pack`.
+3. `pnpm install && pnpm build && pnpm smoke:pack`.
 4. `npm pack --dry-run`: check the file list below.
 5. `npm login` (account with 2FA on, "auth and writes").
 6. `npm publish --access public` (asks for the 2FA code). The first release is published from the laptop **without** `--provenance`: that flag only works from a CI provider with OIDC (GitHub Actions with `permissions: id-token: write`), and npm refuses it locally.

@@ -54,7 +54,6 @@ jobs:
       - run: pnpm exec playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium
       - run: pnpm build # Integration tests start dist/cli.js.
       - run: pnpm test
-      - run: pnpm bundle
       - run: pnpm smoke:pack
 
   semgrep:

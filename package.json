@@ -24,7 +24,8 @@
   },
   "scripts": {
     "dev": "pnpm -r --parallel --if-present dev",
-    "build": "tsc -b && pnpm --filter @fixitbro/dashboard build",
+    "build": "tsc -b && pnpm --filter @fixitbro/dashboard build && node scripts/bundle.mjs",
+    "prepack": "pnpm build",
     "typecheck": "tsc -b && pnpm --filter @fixitbro/dashboard typecheck && tsc -p tests/e2e",
     "lint": "eslint --max-warnings=0 . && prettier --check .",
     "format": "prettier --write .",
@@ -40,7 +41,6 @@
     "test:e2e": "playwright test",
     "dashboard": "pnpm build && pnpm --filter @fixitbro/mcp-server dashboard",
     "clean": "pnpm build && node packages/mcp-server/dist/cli.js clean",
-    "bundle": "node scripts/bundle.mjs",
     "smoke:pack": "node packages/mcp-server/scripts/pack-smoke.mjs"
   },
   "simple-git-hooks": {

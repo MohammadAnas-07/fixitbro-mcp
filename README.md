@@ -14,7 +14,7 @@ Needs Node 22+ and an MCP client. Works on Windows, macOS and Linux: the same co
 git clone https://github.com/MohammadAnas-07/fixitbro-mcp.git
 cd fixitbro-mcp
 pnpm install
-pnpm build && pnpm bundle
+pnpm build
 cd /path/to/your-app
 node /path/to/fixitbro-mcp/dist/fixitbro.js init
 ```
