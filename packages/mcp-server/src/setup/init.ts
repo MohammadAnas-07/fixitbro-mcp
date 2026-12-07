@@ -8,6 +8,7 @@ import {
   cmdUnsafe,
   SERVER_NAME,
   type Client,
+  type Launch,
   type ServerEntry,
   type Shell,
 } from './clients.js';
@@ -33,7 +34,7 @@ export interface InitDeps {
   /** Path of the `claude` CLI, or null. */
   claudePath: string | null;
   run: Runner;
-  launch: { command: string; args: string[] };
+  launch: Launch;
   chromiumInstalled: () => boolean;
   installChromium: (cwd: string) => Promise<boolean>;
   home: string;
@@ -94,7 +95,13 @@ export async function runInit(opts: InitOptions, deps: InitDeps): Promise<number
     out(error.message);
     return 1;
   }
-  const entry: ServerEntry = { ...deps.launch, env };
+  const { cached, ...command } = deps.launch;
+  const entry: ServerEntry = { ...command, env };
+  out(
+    cached
+      ? 'Mode:        npx (running from the npx cache, which can be pruned, so it registers `npx -y fixitbro@<version> serve`)'
+      : 'Mode:        node (stable install, registers this node and script path)',
+  );
   if (opts.client !== 'claude-code') return printOtherClient(opts.client, entry, root, deps);
   const registered = await registerClaudeCode(entry, root, opts, deps);
   if (registered === 'failed') return 1;

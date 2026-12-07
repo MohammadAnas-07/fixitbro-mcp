@@ -23,7 +23,7 @@ function deps(over: Partial<InitDeps> = {}): InitDeps {
     out: (line) => lines.push(line),
     claudePath: '/bin/claude',
     run: vi.fn(() => Promise.resolve({ code: 1, stdout: '', stderr: '' })),
-    launch: { command: 'node', args: ['/opt/fixitbro/dist/fixitbro.js'] },
+    launch: { command: 'node', args: ['/opt/fixitbro/dist/fixitbro.js'], cached: false },
     chromiumInstalled: () => true,
     installChromium: () => Promise.resolve(true),
     home: '/home/u',
@@ -68,6 +68,26 @@ describe('runInit', () => {
     // --yes keeps the opt-in dev command off.
     expect(lines.join('\n')).not.toContain('DEV_COMMAND');
     expect(lines.slice(-3).map((l) => l.split(':')[0])).toEqual(['Set up', 'Open', 'Remove']);
+  });
+
+  it('--print in npx-cache mode registers pinned npx serve and says why', async () => {
+    const launch = { command: 'npx', args: ['-y', 'fixitbro@0.2.2', 'serve'], cached: true };
+    expect(await runInit(opts({ print: true }), deps({ launch }))).toBe(0);
+    const line = lines.find((l) => l.startsWith('JSON: '));
+    expect(JSON.parse(line?.slice(6) ?? 'null')).toMatchObject({
+      type: 'stdio',
+      command: 'npx',
+      args: launch.args,
+    });
+    expect(line).not.toContain('"cached"');
+    expect(lines.join('\n')).toContain('Mode:        npx');
+    expect(lines.join('\n')).toContain('npx cache');
+  });
+
+  it('stable install reports node mode and keeps the path', async () => {
+    expect(await runInit(opts({ print: true }), deps())).toBe(0);
+    expect(lines.join('\n')).toContain('Mode:        node');
+    expect(lines.find((l) => l.startsWith('JSON: '))).not.toContain('"cached"');
   });
 
   it('--print --shell cmd prints the cmd-quoted command', async () => {

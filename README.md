@@ -18,7 +18,7 @@ Flags: `--yes` accepts the detected settings, `--target http://localhost:<port>`
 
 ### Global install
 
-`npm i -g fixitbro`, then use `fixitbro init` and `fixitbro dashboard` instead of `npx fixitbro ...`.
+`npm i -g fixitbro`, then use `fixitbro init` and `fixitbro dashboard` instead of `npx fixitbro ...`. A global or local install has a stable path, so `init` registers `node <that path>`. Run through `npx`, `init` sees it is inside npm's temporary npx cache (which can be pruned, leaving the MCP with `CONNECTION_CLOSED`) and registers `npx -y fixitbro@<version> serve` (`cmd /c npx ...` on Windows). `init` prints which mode it used.
 
 ### From source
 
