@@ -5,22 +5,30 @@ import { useLoadedDashboard } from '../hooks/useDashboard';
 import { navigate } from '../hooks/useRoute';
 import { SEVERITIES } from '../lib/filters';
 import { timeAgo, where } from '../lib/format';
-import { healthScore, productionRisks } from '../lib/report';
+import { productionRisks, scoreIssues, scanStatus } from '../lib/report';
 
 export function OverviewPage() {
   const state = useLoadedDashboard();
   const { dispatch } = useUi();
-  const score = healthScore(state.counts);
+  const status = scanStatus(state);
+  const scanned = status === 'done';
+  const score = scoreIssues(state.issues);
   const risks = productionRisks(state.issues);
   const lastRun = state.runs.find((r) => r.finished_at !== null);
   const open = (id: string) => {
     dispatch({ type: 'select', id });
     navigate('/issues');
   };
-  const grade = score >= 90 ? 'Healthy' : score >= 60 ? 'Needs attention' : 'At risk';
+  const grade = !scanned
+    ? 'No data'
+    : score >= 90
+      ? 'Healthy'
+      : score >= 60
+        ? 'Needs attention'
+        : 'At risk';
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6 p-6">
+    <div className="mx-auto flex w-full max-w-300 flex-col gap-6 p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="font-display text-title">Overview</h1>
         <p className="font-mono text-xs text-muted">
@@ -37,8 +45,8 @@ export function OverviewPage() {
             Health score
           </h2>
           <p className="font-display text-score" data-testid="health">
-            {score}
-            <span className="font-sans text-base text-muted"> / 100</span>
+            {scanned ? score : '—'}
+            {scanned && <span className="font-sans text-base text-muted"> / 100</span>}
           </p>
           <p className="text-sm text-muted">{grade}</p>
         </section>
@@ -49,8 +57,10 @@ export function OverviewPage() {
           <h2 id="open" className="label-mono">
             Open issues
           </h2>
-          <p className="text-xl font-medium tabular-nums">{state.counts.open}</p>
-          <p className="text-sm text-muted">{state.counts.by_status.ignored} ignored</p>
+          <p className="text-xl font-medium tabular-nums">{scanned ? state.counts.open : '—'}</p>
+          <p className="text-sm text-muted">
+            {scanned ? state.counts.by_status.ignored : '—'} ignored
+          </p>
         </section>
         <section className="flex flex-col gap-3 p-6 md:col-span-2" aria-labelledby="sev">
           <h2 id="sev" className="label-mono">
@@ -63,7 +73,7 @@ export function OverviewPage() {
                   <SeverityBadge severity={s} />
                 </span>
                 <span className="text-right font-mono text-sm tabular-nums">
-                  {state.counts.by_severity[s]}
+                  {scanned ? state.counts.by_severity[s] : '—'}
                 </span>
               </li>
             ))}
@@ -74,7 +84,11 @@ export function OverviewPage() {
         <h2 id="risk" className="label-mono">
           Production risk
         </h2>
-        {risks.length === 0 ? (
+        {!scanned ? (
+          <p className="text-sm text-muted">
+            {status === 'offline' ? 'Could not scan: target offline' : 'Not scanned yet'}
+          </p>
+        ) : risks.length === 0 ? (
           <p className="text-sm text-muted">
             No production risks found.{' '}
             <a

@@ -2,6 +2,15 @@
 
 One entry per chunk. Not published to npm.
 
+## v0.2.3 (2026-12-07), fixes: no-data state, dashboard flags, dev-server headers
+
+- Overview shows "—" / "No data" and "Could not scan: target offline" (or "Not scanned yet") until a scan completes on a reachable target.
+- `fixitbro dashboard` accepts `--target` and `--root`; with nothing configured it prints one line: run `fixitbro init` first or pass `--target`.
+- Dev-server (Vite, Next dev, webpack/CRA) header findings are capped at Low, get a "set this in production" note and are left out of the health score.
+- README and docs/build.md: npx first, global install, header tip, "Target offline" troubleshooting; "after npm release" notes removed.
+- Overview content is centered (max-width 1200px).
+- Versions bumped to 0.2.3.
+
 ## v0.2.2 (2026-12-06), fixes: ::1 dev servers, SEO noise, .fixitbro ignores itself
 
 - Fixed: a dev server listening only on `::1` (Vite on Windows) was reported offline because only `127.0.0.1` was tried. The reachability check, the browser and the scanners now try `127.0.0.1`, `[::1]` and the host as given, and use the address that answers. Still localhost only.

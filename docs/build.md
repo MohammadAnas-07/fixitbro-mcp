@@ -88,7 +88,7 @@ Restart Claude Desktop after editing.
 2. Bump version in root and package `package.json` files.
 3. Update `CHANGELOG.md`.
 4. Tag `vX.Y.Z` and push the tag; CI builds the release.
-5. Publishing to npm is decided later; until then, install from source or from a tarball (below).
+5. Publish to npm from the maintainer's machine; users install with `npx fixitbro init` or `npm i -g fixitbro`.
 
 ## 7. The `fixitbro` package
 
@@ -97,6 +97,11 @@ The root `package.json` is the publishable package `fixitbro`. `pnpm build` (its
 - `fixitbro` with no command: the MCP server over stdio (what clients start).
 - `fixitbro init [--yes] [--target <url>] [--print] [--client claude-code|claude-desktop|cursor|vscode]`: detects the dev script (dev, start, serve) and port (script flags, `vite.config`, framework defaults), refuses non-local targets and validates with the same config rules as the server. For Claude Code it runs `claude mcp add-json fixitbro <json>` (args array, no shell, local scope, nothing written to the project). For other clients, or if `claude` is missing, it prints the command or snippet. Never starts the dev server; `DEV_COMMAND` and the Chromium download are opt-in prompts that `--yes` declines.
 - `fixitbro doctor`: Node, Chromium, project folder, target reachable, `claude` found, registered and connected. Exit code 1 on any failure.
-- `fixitbro dashboard [--no-open]`: same as `pnpm dashboard`, with `PROJECT_ROOT` defaulting to the current folder and `TARGET_URL` to the detected port.
+- `fixitbro dashboard [--no-open] [--target <url>] [--root <dir>]`: same as `pnpm dashboard`, with `PROJECT_ROOT` defaulting to the current folder and `TARGET_URL` to the detected port. With no flags, env or detectable project it prints "Run `fixitbro init` first, or pass --target http://localhost:<port>".
+
+### Troubleshooting
+
+- Target offline: start the dev server. On Windows `localhost` can be IPv6; FixItBro tries `127.0.0.1`, `[::1]` and the host as given.
+- Tip: check security headers against a production-like build (e.g. `vite preview`). Dev-server header findings are Low and not scored.
 
 Check the package without publishing: `pnpm build && pnpm smoke:pack`. It packs the tarball, installs it into a temp folder outside the repo, runs `--help` and `init --print --yes`, then starts the server from the printed JSON and lists the tools. CI runs it on ubuntu, windows and macos.

@@ -13,7 +13,7 @@ import { FIX_TOOLS } from './fixTools.js';
 import { TOOLS, type ToolContext } from './tools.js';
 import { cleanText, UNTRUSTED_NOTE, untrusted } from './untrusted.js';
 
-export const VERSION = '0.2.2';
+export const VERSION = '0.2.3';
 /** Hard cap on one tool response, in characters. */
 export const MAX_OUTPUT_CHARS = 24_000;
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { copyForAi, healthScore, productionRisks } from './report';
-import { makeIssue, makeState } from './testing';
+import { initialLive } from '../state/live';
+import { copyForAi, healthScore, productionRisks, scanStatus, scoreIssues } from './report';
+import { makeIssue, makeRun, makeState } from './testing';
 
 describe('report helpers', () => {
   it('builds a compact prompt and redacts any secret that slipped through', () => {
@@ -20,6 +21,24 @@ describe('report helpers', () => {
     expect(healthScore(makeState().counts)).toBe(100);
     const s = makeState([makeIssue({ severity: 'critical' }), makeIssue({ severity: 'low' })]);
     expect(healthScore(s.counts)).toBe(73);
+  });
+
+  it('scoreIssues ignores dev-server header findings', () => {
+    const dev = makeIssue({ severity: 'low', details: { dev_server: true } });
+    expect(scoreIssues([dev, makeIssue({ severity: 'low' })])).toBe(98);
+  });
+
+  it('scanStatus: none before a completed scan, offline when the target is down, else done', () => {
+    const done = makeRun({ status: 'done', finished_at: new Date().toISOString() });
+    const failed = makeRun({ status: 'failed', finished_at: new Date().toISOString() });
+    const live = { ...makeState(), live: initialLive };
+    expect(scanStatus(live)).toBe('none');
+    expect(scanStatus({ ...live, runs: [makeRun()] })).toBe('none');
+    expect(scanStatus({ ...live, runs: [failed] })).toBe('offline');
+    expect(scanStatus({ ...live, runs: [done] })).toBe('done');
+    expect(scanStatus({ ...live, runs: [done], live: { ...initialLive, offline: true } })).toBe(
+      'offline',
+    );
   });
 
   it('lists every open medium+ issue from every category, not just a few types', () => {
