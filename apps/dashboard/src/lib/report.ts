@@ -1,3 +1,4 @@
+import type { LiveState } from '../state/live';
 import { SEVERITIES } from './filters';
 import { redact, type DashboardState, type Issue, type Severity } from '@fixitbro/shared/wire';
 
@@ -10,6 +11,16 @@ export function healthScore(counts: DashboardState['counts']): number {
     cost += WEIGHT[severity as Severity] * n;
   }
   return Math.max(0, 100 - cost);
+}
+
+/**
+ * Whether the numbers can be trusted: `none` before any scan finished, `offline` when the target
+ * is unreachable, `done` after a completed scan. Runs are newest first.
+ */
+export function scanStatus(state: Pick<LiveState, 'runs' | 'live'>): 'none' | 'offline' | 'done' {
+  const last = state.runs.find((r) => r.status === 'done' || r.status === 'failed');
+  if (last === undefined) return 'none';
+  return last.status === 'failed' || state.live.offline ? 'offline' : 'done';
 }
 
 const CLOSED = new Set(['verified', 'ignored']);
