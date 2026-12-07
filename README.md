@@ -1,89 +1,131 @@
 # FixItBro
 
-An MCP server for debugging the app you run on localhost. It collects browser console errors, failed network calls, dev-server logs, leaked secrets, security headers, SEO and asset problems. It shows them live in a local dashboard, fixes the safe ones with backup and undo, and re-checks the result. Everything runs on your machine.
+FixItBro is an MCP server that lets your AI coding tool debug the app you run on localhost.
 
-Version 0.2.3 · MIT · Node 22+ · pnpm 12
+[![npm](https://img.shields.io/npm/v/fixitbro)](https://www.npmjs.com/package/fixitbro)
+[![CI](https://github.com/MohammadAnas-07/fixitbro-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/MohammadAnas-07/fixitbro-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Install
+## The problem
 
-Needs Node 22+ and an MCP client. Works on Windows, macOS and Linux: the same commands everywhere, run from your project folder. On Windows, PowerShell, cmd and Git Bash all work.
+Your AI tool cannot see your browser console, your failed requests or your dev server logs. So you copy errors by hand.
 
-### With npx
+FixItBro gives it that data. It also finds leaked keys and SEO problems, and it fixes the safe ones.
 
-1. In your project folder, run `npx fixitbro init`. It finds your dev command and port, asks you to confirm, and registers FixItBro with Claude Code.
-2. Restart Claude Code.
-3. Start your dev server, then say "open the fixitbro dashboard" (or run `npx fixitbro dashboard`).
+## What you get
 
-Flags: `--yes` accepts the detected settings, `--target http://localhost:<port>` sets the address (needed for plain Node/Express apps), `--print` only prints the `claude mcp add-json` command and the raw JSON, quoted for `--shell powershell|cmd|bash` (detected; PowerShell by default on Windows). Remove it with `claude mcp remove fixitbro`.
+![FixItBro dashboard overview](docs/screens/redesign/overview-dark.png)
 
-### Global install
+- Console errors and uncaught exceptions, with file and line (`get_console_errors`).
+- Failed network calls with a likely cause (`get_network_errors`).
+- Dev server log errors (`get_server_logs`).
+- Leaked keys in project files, page source, bundles and localStorage, and a `.env` that git does not ignore (`scan_security`).
+- Security headers, cookies and CORS (`scan_security`).
+- SEO and meta tags (`scan_seo`), and broken or oversized images (`scan_assets`).
+- Dependency checks, only when you ask (`scan_dependencies`).
+- A live dashboard (`get_dashboard_url`).
+- One-command fix with a backup and undo (`fix_all`, `undo_fix`).
 
-`npm i -g fixitbro`, then use `fixitbro init` and `fixitbro dashboard` instead of `npx fixitbro ...`. A global or local install has a stable path, so `init` registers `node <that path>`. Run through `npx`, `init` sees it is inside npm's temporary npx cache (which can be pruned, leaving the MCP with `CONNECTION_CLOSED`) and registers `npx -y fixitbro@<version> serve` (`cmd /c npx ...` on Windows). `init` prints which mode it used.
+## Quick start
 
-### From source
+You need Node 22 or newer, an MCP client and your app's dev server.
+
+1. Start your dev server, for example `npm run dev`.
+2. In your project folder, run:
+
+   ```sh
+   npx fixitbro init
+   ```
+
+   FixItBro shows the dev command and port it found, and asks you to confirm. The first run may ask to download Chromium. Answer `y`. Then it registers itself with Claude Code.
+
+3. Restart Claude Code.
+4. Say "open the fixitbro dashboard". Your browser opens the dashboard.
+5. Say "run full scan". You get counts by severity and the top issues.
+6. Say "fix all". FixItBro shows a dry run first, so you see every change before it writes.
+
+## Use it with other tools
+
+`init` prints the config and the file it belongs in. It writes nothing for these clients.
+
+```sh
+npx fixitbro init --client cursor
+npx fixitbro init --client vscode
+npx fixitbro init --client claude-desktop
+```
+
+| Client         | Paste the config into                                   |
+| -------------- | ------------------------------------------------------- |
+| Cursor         | `.cursor/mcp.json` in your project                      |
+| VS Code        | `.vscode/mcp.json`, then start the server from the file |
+| Claude Desktop | `claude_desktop_config.json`, then restart the app      |
+
+Merge the printed block with any servers already in the file.
+
+## What it will and will not do
+
+- It edits a file only after it makes a backup.
+- You can undo any fix with `undo_fix`.
+- It never runs git commands.
+- It never auto-fixes a leaked secret. You rotate the key yourself.
+- It only talks to localhost, 127.0.0.1 and ::1.
+- It sends no telemetry.
+
+Details: [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Commands
+
+CLI (`npx fixitbro <command>`):
+
+| Command     | What it does                                           |
+| ----------- | ------------------------------------------------------ |
+| `init`      | Sets up FixItBro for this project.                     |
+| `doctor`    | Checks the setup and prints one fix per problem.       |
+| `dashboard` | Opens the live dashboard.                              |
+| `serve`     | Runs the MCP server over stdio. Your AI tool starts it |
+
+Useful flags: `--yes` accepts the detected settings, `--target <url>` sets the dev server address, `--print` prints the registration instead of running it, `--shell powershell|cmd|bash` sets the quoting for `--print`.
+
+MCP tools:
+
+| Tool                                              | Purpose                                          |
+| ------------------------------------------------- | ------------------------------------------------ |
+| `run_full_scan`                                   | Runs the security, SEO and asset checks.         |
+| `get_console_errors`                              | Browser console errors with file and line.       |
+| `get_network_errors`                              | Failed requests, grouped by path.                |
+| `get_server_logs`                                 | Recent dev server log lines and detected errors. |
+| `scan_security`, `scan_seo`, `scan_assets`        | One scanner each.                                |
+| `scan_dependencies`                               | Lockfile and loose version ranges.               |
+| `get_dashboard_url`                               | Starts the dashboard and returns its link.       |
+| `preview_fix`, `apply_fix`, `fix_all`, `undo_fix` | Show, write, batch and revert fixes.             |
+| `read_file_and_fix`, `check_if_fixed`             | Give context for a code bug, then re-check it.   |
+
+## Troubleshooting
+
+Run `npx fixitbro doctor` first. It exits 1 if a check fails.
+
+**Target offline.** FixItBro cannot reach your app. Start the dev server, or pass `--target http://localhost:<port>`. On Windows, `localhost` can mean `::1`. FixItBro tries `127.0.0.1`, `[::1]` and the host you gave.
+
+**CONNECTION_CLOSED.** The registered command no longer exists, often a pruned npx cache. Run `npx fixitbro doctor`, then run `npx fixitbro init` again.
+
+**The printed command fails on Windows.** Your shell stripped the quotes. Run `npx fixitbro init --print --shell cmd` (or `powershell`, `bash`) to get a command quoted for your shell.
+
+**Port not detected.** `init` could not find your port, which is common for plain Node apps. Run `npx fixitbro init --target http://localhost:3000` with your real port.
+
+**Playwright browser missing.** FixItBro needs Chromium. Run `npx playwright install chromium`.
+
+## Run from source and contribute
 
 ```sh
 git clone https://github.com/MohammadAnas-07/fixitbro-mcp.git
 cd fixitbro-mcp
 pnpm install
 pnpm build
-cd /path/to/your-app
-node /path/to/fixitbro-mcp/dist/fixitbro.js init
+node dist/fixitbro.js init
 ```
 
-Then do steps 2 and 3 below, using `node /path/to/fixitbro-mcp/dist/fixitbro.js` wherever they say `npx fixitbro`.
+Run the last command inside your own app's folder. Architecture, tests and design are in [docs/](docs/): [architecture](docs/architecture.md), [build](docs/build.md), [tests](docs/test.md), [design](docs/design.md).
 
-## Supported clients
+## Security and license
 
-- **Claude Code**: `init` registers it for you (local scope: only this project folder).
-- **Claude Desktop**: `npx fixitbro init --client claude-desktop`, paste into `claude_desktop_config.json`, restart the app.
-- **Cursor**: `npx fixitbro init --client cursor`, paste into `.cursor/mcp.json`, reload Cursor.
-- **VS Code**: `npx fixitbro init --client vscode`, paste into `.vscode/mcp.json`, start the server from that file.
-
-For the last three, `init` only prints the snippet and the file it belongs in; it writes nothing.
-
-Tip: check security headers against a production-like build (e.g. `vite preview`), not the dev server.
-
-## Troubleshooting
-
-Run `npx fixitbro doctor` in your project folder. It prints one fix per failed check and exits 1 if anything fails.
-
-- Node too old: install Node 22 or newer.
-- Chromium missing: `npx playwright install chromium`.
-- Target offline: start your dev server, or pass `--target http://localhost:<port>`. On Windows `localhost` can be IPv6 (`::1`); FixItBro tries `127.0.0.1`, `[::1]` and the host as given.
-- Missing security headers on a dev server are shown as Low and left out of the health score. Check headers against a production-like build (e.g. `vite preview`).
-- `claude` not found: install Claude Code, or run `npx fixitbro init --print` and paste the printed command.
-- Printed command fails ("not a JSON object"): print it for your shell, e.g. `--print --shell cmd`. PowerShell gets a `cmd /c '...'` line because it strips inner quotes. If your path has `& | < > ^ % !`, use plain `npx fixitbro init`.
-- Not registered or not connected: re-run `npx fixitbro init`, then `claude mcp get fixitbro`.
-
-## What it checks
-
-- Console errors and uncaught exceptions (mapped to file and line), failed network calls with a likely cause, dev-server log errors.
-- Secrets in project files, page source, bundles and storage; `.env` not git-ignored.
-- Security headers, cookies, CORS, exposed files, debug code; Vite and Next.js dev-server output (source maps, dev bundles) is skipped.
-- SEO (title, description, canonical, Open Graph, lang) and assets (broken, oversized, unsized, missing alt).
-- Dependencies (lockfile, loose ranges; `npm audit` only when you opt in) and third-party requests (info).
-
-## What it fixes
-
-- **Auto-fix** (dry-run diff, backup, re-check, undo): meta, Open Graph and Twitter tags, canonical, lang, alt text, lazy-loading, `debugger`, `.env` in `.gitignore`, production source maps, security headers in Express/Vite configs.
-- **Assisted**: code bugs. FixItBro gives file, line and context; your AI client writes the edit through `apply_fix` (diff first, at most 5 files and 200 lines).
-- **Manual**: server errors, CORS policy, and every leaked secret (rotate it).
-
-## What it never does
-
-- Never edits or prints a leaked secret, never commits, pushes, runs a writing git command or installs packages.
-- Never touches files outside `PROJECT_ROOT` or protected files (`.env*`, lockfiles, `.git`, `node_modules`).
-- Never scans anything but localhost / 127.0.0.1 / ::1, and never sends telemetry.
-
-## Limits
-
-- One developer, one machine. The dashboard listens on 127.0.0.1 only and needs a one-session token.
-- A hard kill (Task Manager, `kill -9`) can leave dev-command child processes running.
-- Backups in `.fixitbro/backups` are plain copies, kept 7 days or up to 50 MB.
-- Assisted fixes are only as good as your AI client.
-- Tested on Windows locally and Linux in CI. macOS should work (same Node code paths) but is not tested.
-
-## Docs
-
-[PRD](docs/prd.md) · [Architecture](docs/architecture.md) · [Build](docs/build.md) · [Privacy](docs/PRIVACY.md) · [Security](SECURITY.md) · [Tests](docs/test.md) · [Final report](docs/FINAL_REPORT.md) · [Release](docs/RELEASE.md) · [Changelog](CHANGELOG.md)
+Report vulnerabilities as described in [SECURITY.md](SECURITY.md). FixItBro is released under the [MIT license](LICENSE).
