@@ -94,7 +94,10 @@ export const headersScanner: Scanner = {
     const doc = snap.document?.headers ?? (await ctx.fetch.get(ctx.targetUrl))?.headers ?? null;
     const out: IssueDraft[] = [];
     if (doc !== null) {
-      for (const rule of HEADER_RULES) if (!rule.present(doc)) out.push(headerFinding(rule, doc));
+      const dev = await isDevServer(snap, ctx);
+      for (const rule of HEADER_RULES) {
+        if (!rule.present(doc)) out.push(headerFinding(rule, doc, dev));
+      }
     }
     const all = snap.document === null ? snap.responses : [snap.document, ...snap.responses];
     const sameOrigin = [...new Set(all)].filter(
@@ -155,17 +158,32 @@ function thirdPartyFindings(snap: PageSnapshot): IssueDraft[] {
   );
 }
 
-function headerFinding(rule: HeaderRule, h: Record<string, string>): IssueDraft {
+const DEV_SERVER_NOTE = 'Dev server: set this in your production hosting or server code';
+// Paths only a Vite, Next dev or webpack/CRA dev server serves.
+const DEV_SERVER_PATHS = ['/@vite/client', '/_next/webpack-hmr', '/static/js/bundle.js'];
+
+/** Dev servers do not send production headers, so a missing one says nothing about production. */
+async function isDevServer(snap: PageSnapshot, ctx: ScanContext): Promise<boolean> {
+  const urls = [...snap.responses, ...(snap.document ? [snap.document] : [])].map((r) => r.url);
+  const scripts = [...urls, ...snap.dom.scriptSrcs];
+  const loaded = scripts.some((u) => DEV_SERVER_PATHS.some((p) => u.includes(p)));
+  if (loaded) return true;
+  // vite preview answers every path with index.html, so require a script, not the SPA fallback.
+  const probe = await ctx.fetch.get('/@vite/client');
+  return probe?.status === 200 && /javascript/i.test(probe.headers['content-type'] ?? '');
+}
+
+function headerFinding(rule: HeaderRule, h: Record<string, string>, dev: boolean): IssueDraft {
   return finding('headers', {
     type: 'header',
-    severity: rule.severity,
+    severity: dev ? 'low' : rule.severity,
     key: `header|${rule.key}`,
     title: rule.title,
     evidence: rule.evidence?.(h) ?? `Main document response has no ${rule.key} protection header.`,
     fixKind: 'assisted',
-    fixHint: rule.fixHint,
+    fixHint: dev ? `${rule.fixHint} ${DEV_SERVER_NOTE}` : rule.fixHint,
     prodRisk: rule.prodRisk,
-    details: { rule: rule.key },
+    details: dev ? { rule: rule.key, dev_server: true } : { rule: rule.key },
   });
 }
 

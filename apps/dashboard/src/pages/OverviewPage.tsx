@@ -5,14 +5,14 @@ import { useLoadedDashboard } from '../hooks/useDashboard';
 import { navigate } from '../hooks/useRoute';
 import { SEVERITIES } from '../lib/filters';
 import { timeAgo, where } from '../lib/format';
-import { healthScore, productionRisks, scanStatus } from '../lib/report';
+import { productionRisks, scoreIssues, scanStatus } from '../lib/report';
 
 export function OverviewPage() {
   const state = useLoadedDashboard();
   const { dispatch } = useUi();
   const status = scanStatus(state);
   const scanned = status === 'done';
-  const score = healthScore(state.counts);
+  const score = scoreIssues(state.issues);
   const risks = productionRisks(state.issues);
   const lastRun = state.runs.find((r) => r.finished_at !== null);
   const open = (id: string) => {

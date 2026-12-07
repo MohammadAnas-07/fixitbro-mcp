@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialLive } from '../state/live';
-import { copyForAi, healthScore, productionRisks, scanStatus } from './report';
+import { copyForAi, healthScore, productionRisks, scanStatus, scoreIssues } from './report';
 import { makeIssue, makeRun, makeState } from './testing';
 
 describe('report helpers', () => {
@@ -21,6 +21,11 @@ describe('report helpers', () => {
     expect(healthScore(makeState().counts)).toBe(100);
     const s = makeState([makeIssue({ severity: 'critical' }), makeIssue({ severity: 'low' })]);
     expect(healthScore(s.counts)).toBe(73);
+  });
+
+  it('scoreIssues ignores dev-server header findings', () => {
+    const dev = makeIssue({ severity: 'low', details: { dev_server: true } });
+    expect(scoreIssues([dev, makeIssue({ severity: 'low' })])).toBe(98);
   });
 
   it('scanStatus: none before a completed scan, offline when the target is down, else done', () => {
