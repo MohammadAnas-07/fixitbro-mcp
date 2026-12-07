@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { z } from 'zod';
 
 type Framework = 'vite' | 'next' | 'cra' | 'node';
@@ -66,6 +66,19 @@ export function readProject(root: string): { packageJson: unknown; files: Projec
   const vite = VITE_CONFIGS.find((file) => existsSync(join(root, file)));
   const viteConfig = vite === undefined ? null : readFileSync(join(root, vite), 'utf8');
   return { packageJson, files: { lockfiles, viteConfig } };
+}
+
+/** PROJECT_ROOT: --root, env, then cwd. TARGET_URL: --target, env, then the detected port. */
+export function projectEnv(
+  env: NodeJS.ProcessEnv,
+  cwd: string,
+  flags: { target?: string | undefined; root?: string | undefined },
+): NodeJS.ProcessEnv {
+  const root = flags.root === undefined ? (env.PROJECT_ROOT ?? cwd) : resolve(cwd, flags.root);
+  const project = readProject(root);
+  const port = project === null ? null : detectProject(project.packageJson, project.files).port;
+  const detected = port === null ? undefined : `http://localhost:${String(port)}`;
+  return { ...env, PROJECT_ROOT: root, TARGET_URL: flags.target ?? env.TARGET_URL ?? detected };
 }
 
 function parseJson(text: string): unknown {

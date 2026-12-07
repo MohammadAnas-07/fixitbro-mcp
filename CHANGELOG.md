@@ -2,6 +2,15 @@
 
 One entry per chunk. Not published to npm.
 
+## v0.2.3 (2026-12-07), fixes: no-data state, dashboard flags, dev-server headers
+
+- Overview shows "—" / "No data" and "Could not scan: target offline" (or "Not scanned yet") until a scan completes on a reachable target.
+- `fixitbro dashboard` accepts `--target` and `--root`; with nothing configured it prints one line: run `fixitbro init` first or pass `--target`.
+- Dev-server (Vite, Next dev, webpack/CRA) header findings are capped at Low, get a "set this in production" note and are left out of the health score.
+- README and docs/build.md: npx first, global install, header tip, "Target offline" troubleshooting; "after npm release" notes removed.
+- Overview content is centered (max-width 1200px).
+- Versions bumped to 0.2.3.
+
 ## v0.2.2 (2026-12-06), fixes: ::1 dev servers, SEO noise, .fixitbro ignores itself
 
 - Fixed: `init` run through `npx` registered a path inside npm's temporary npx cache, which can be pruned, so the MCP later failed with `CONNECTION_CLOSED`. It now detects the cache (`_npx` or `npm-cache` in the path) and registers `npx -y fixitbro@<version> serve` (`cmd /c npx ...` on Windows). A global or local install still registers `node` plus its stable path. `init` and `--print` show which mode was used. New `fixitbro serve` command runs the MCP server over stdio (no command still does too). README documents `npm i -g fixitbro`.

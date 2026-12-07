@@ -8,7 +8,7 @@ import { cleanStore, terminalAsk } from './clean.js';
 import { dashboardCommand } from './dashboardCli.js';
 import { createFixItBro, VERSION } from './server.js';
 import { ClientSchema, detectShell, launchCommand, ShellSchema } from './setup/clients.js';
-import { detectProject, readProject } from './setup/detect.js';
+import { projectEnv } from './setup/detect.js';
 import { httpReachable, runDoctor } from './setup/doctor.js';
 import { runInit } from './setup/init.js';
 import { chromiumInstalled, findOnPath, installChromium, runCommand } from './setup/system.js';
@@ -29,6 +29,7 @@ Options:
   --print            Print the registration instead of running it
   --client <name>    claude-code (default), claude-desktop, cursor or vscode (print only)
   --shell <name>     powershell, cmd or bash: how --print quotes the command (default: detected)
+  --root <dir>       dashboard, doctor: project folder (default: current folder)
   --no-open          dashboard: do not open the browser
   -h, --help         Show this help
 `;
@@ -74,19 +75,6 @@ async function clean(yes: boolean): Promise<void> {
   process.exit(code);
 }
 
-/** PROJECT_ROOT defaults to this folder; TARGET_URL to --target, then the detected port. */
-function projectEnv(target: string | undefined): NodeJS.ProcessEnv {
-  const root = process.env.PROJECT_ROOT ?? process.cwd();
-  const project = readProject(root);
-  const port = project === null ? null : detectProject(project.packageJson, project.files).port;
-  const detected = port === null ? undefined : `http://localhost:${String(port)}`;
-  return {
-    ...process.env,
-    PROJECT_ROOT: root,
-    TARGET_URL: target ?? process.env.TARGET_URL ?? detected,
-  };
-}
-
 function parseCli(args: string[]) {
   try {
     return parseArgs({
@@ -96,6 +84,7 @@ function parseCli(args: string[]) {
         yes: { type: 'boolean', short: 'y', default: false },
         print: { type: 'boolean', default: false },
         target: { type: 'string' },
+        root: { type: 'string' },
         client: { type: 'string', default: 'claude-code' },
         shell: { type: 'string' },
         'no-open': { type: 'boolean', default: false },
@@ -122,7 +111,13 @@ async function main(): Promise<void> {
     case 'clean':
       return clean(values.yes);
     case 'dashboard': {
-      const config = loadConfig(projectEnv(values.target));
+      const env = projectEnv(process.env, process.cwd(), values);
+      if (env.TARGET_URL === undefined) {
+        throw new ConfigError(
+          'Run `fixitbro init` first, or pass --target http://localhost:<port>',
+        );
+      }
+      const config = loadConfig(env);
       return dashboardCommand(config, createLogger({ level: config.logLevel }), values['no-open']);
     }
     case 'init': {
@@ -163,7 +158,7 @@ async function main(): Promise<void> {
       return;
     }
     case 'doctor': {
-      const env = projectEnv(values.target);
+      const env = projectEnv(process.env, process.cwd(), values);
       process.exitCode = await runDoctor({
         nodeVersion: process.versions.node,
         projectRoot: env.PROJECT_ROOT ?? process.cwd(),

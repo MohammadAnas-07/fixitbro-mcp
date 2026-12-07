@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { detectProject } from './detect.js';
+import { detectProject, projectEnv } from './detect.js';
 
 const noFiles = { lockfiles: [], viteConfig: null };
 
@@ -53,5 +56,25 @@ describe('detectProject', () => {
     const none = { script: null, devCommand: null, framework: null, port: null };
     expect(detectProject({ name: 'x' }, noFiles)).toEqual(none);
     expect(detectProject(null, noFiles)).toEqual(none);
+  });
+});
+
+describe('projectEnv', () => {
+  it('uses --root and --target over env, and leaves TARGET_URL unset when nothing is found', () => {
+    const empty = mkdtempSync(join(tmpdir(), 'fixitbro-env-'));
+    try {
+      expect(projectEnv({}, empty, {}).TARGET_URL).toBeUndefined();
+      const env = { PROJECT_ROOT: '/a', TARGET_URL: 'http://localhost:1' };
+      expect(projectEnv(env, empty, { root: empty, target: 'http://localhost:2' })).toMatchObject({
+        PROJECT_ROOT: empty,
+        TARGET_URL: 'http://localhost:2',
+      });
+      expect(projectEnv(env, empty, {})).toMatchObject({
+        PROJECT_ROOT: '/a',
+        TARGET_URL: 'http://localhost:1',
+      });
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
   });
 });

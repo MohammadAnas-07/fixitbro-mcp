@@ -122,6 +122,44 @@ describe('headers scanner', () => {
   });
 });
 
+describe('headers scanner on a dev server', () => {
+  const NOTE = 'Dev server: set this in your production hosting or server code';
+
+  it('caps header findings at low, adds the dev note and flags them for the health score', async () => {
+    const vite = script(`${URL0}@vite/client`, '');
+    const { found } = await run(
+      headersScanner,
+      snapshot({}, { document: doc({ 'x-powered-by': 'Express' }), responses: [vite] }),
+    );
+    const headers = found.filter((x) => x.type === 'header');
+    expect(headers.length).toBeGreaterThan(3);
+    for (const d of headers) {
+      expect(d.severity).toBe('low');
+      expect(d.fix_hint).toContain(NOTE);
+      expect(d.details).toMatchObject({ dev_server: true });
+    }
+  });
+
+  it('detects Next dev and webpack/CRA dev servers', async () => {
+    for (const path of ['_next/webpack-hmr', 'static/js/bundle.js']) {
+      const { found } = await run(
+        headersScanner,
+        snapshot({}, { document: doc({}), responses: [script(`${URL0}${path}`, '')] }),
+      );
+      expect(found.find((x) => x.title === 'No Content-Security-Policy header')?.severity).toBe(
+        'low',
+      );
+    }
+  });
+
+  it('keeps full severity on a non-dev target', async () => {
+    const { found } = await run(headersScanner, snapshot({}, { document: doc({}) }));
+    const csp = found.find((x) => x.title === 'No Content-Security-Policy header');
+    expect(csp?.severity).toBe('medium');
+    expect(csp?.fix_hint).not.toContain(NOTE);
+  });
+});
+
 describe('third-party requests', () => {
   const ext = (url: string, resourceType = 'script'): RecordedResponse => ({
     url,

@@ -2,13 +2,25 @@
 
 An MCP server for debugging the app you run on localhost. It collects browser console errors, failed network calls, dev-server logs, leaked secrets, security headers, SEO and asset problems. It shows them live in a local dashboard, fixes the safe ones with backup and undo, and re-checks the result. Everything runs on your machine.
 
-Version 0.2.0 · MIT · Node 22+ · pnpm 12
+Version 0.2.3 · MIT · Node 22+ · pnpm 12
 
 ## Install
 
 Needs Node 22+ and an MCP client. Works on Windows, macOS and Linux: the same commands everywhere, run from your project folder. On Windows, PowerShell, cmd and Git Bash all work.
 
-### From source (until the npm release)
+### With npx
+
+1. In your project folder, run `npx fixitbro init`. It finds your dev command and port, asks you to confirm, and registers FixItBro with Claude Code.
+2. Restart Claude Code.
+3. Start your dev server, then say "open the fixitbro dashboard" (or run `npx fixitbro dashboard`).
+
+Flags: `--yes` accepts the detected settings, `--target http://localhost:<port>` sets the address (needed for plain Node/Express apps), `--print` only prints the `claude mcp add-json` command and the raw JSON, quoted for `--shell powershell|cmd|bash` (detected; PowerShell by default on Windows). Remove it with `claude mcp remove fixitbro`.
+
+### Global install
+
+`npm i -g fixitbro`, then use `fixitbro init` and `fixitbro dashboard` instead of `npx fixitbro ...`. A global or local install has a stable path, so `init` registers `node <that path>`. Run through `npx`, `init` sees it is inside npm's temporary npx cache (which can be pruned, leaving the MCP with `CONNECTION_CLOSED`) and registers `npx -y fixitbro@<version> serve` (`cmd /c npx ...` on Windows). `init` prints which mode it used.
+
+### From source
 
 ```sh
 git clone https://github.com/MohammadAnas-07/fixitbro-mcp.git
@@ -21,18 +33,6 @@ node /path/to/fixitbro-mcp/dist/fixitbro.js init
 
 Then do steps 2 and 3 below, using `node /path/to/fixitbro-mcp/dist/fixitbro.js` wherever they say `npx fixitbro`.
 
-### With npx (after the npm release)
-
-The first npm release is published by hand from the maintainer's laptop, so it has no npm provenance statement. Publishing from CI with `--provenance` is planned for a later release ([Release](docs/RELEASE.md)).
-
-1. In your project folder, run `npx fixitbro init`. It finds your dev command and port, asks you to confirm, and registers FixItBro with Claude Code.
-2. Restart Claude Code.
-3. Start your dev server, then say "open the fixitbro dashboard" (or run `npx fixitbro dashboard`).
-
-Flags: `--yes` accepts the detected settings, `--target http://localhost:<port>` sets the address (needed for plain Node/Express apps), `--print` only prints the `claude mcp add-json` command and the raw JSON, quoted for `--shell powershell|cmd|bash` (detected; PowerShell by default on Windows). Remove it with `claude mcp remove fixitbro`.
-
-**Global install (optional).** `npm i -g fixitbro`, then run `fixitbro init`. A global or local install has a stable path, so `init` registers `node <that path>`. Run through `npx` instead, `init` sees it is inside npm's temporary npx cache (which can be pruned, leaving the MCP with `CONNECTION_CLOSED`) and registers `npx -y fixitbro@<version> serve` (`cmd /c npx ...` on Windows). `init` prints which mode it used.
-
 ## Supported clients
 
 - **Claude Code**: `init` registers it for you (local scope: only this project folder).
@@ -42,13 +42,16 @@ Flags: `--yes` accepts the detected settings, `--target http://localhost:<port>`
 
 For the last three, `init` only prints the snippet and the file it belongs in; it writes nothing.
 
+Tip: check security headers against a production-like build (e.g. `vite preview`), not the dev server.
+
 ## Troubleshooting
 
 Run `npx fixitbro doctor` in your project folder. It prints one fix per failed check and exits 1 if anything fails.
 
 - Node too old: install Node 22 or newer.
 - Chromium missing: `npx playwright install chromium`.
-- Dev server not reachable: start it, or pass `--target http://localhost:<port>`.
+- Target offline: start your dev server, or pass `--target http://localhost:<port>`. On Windows `localhost` can be IPv6 (`::1`); FixItBro tries `127.0.0.1`, `[::1]` and the host as given.
+- Missing security headers on a dev server are shown as Low and left out of the health score. Check headers against a production-like build (e.g. `vite preview`).
 - `claude` not found: install Claude Code, or run `npx fixitbro init --print` and paste the printed command.
 - Printed command fails ("not a JSON object"): print it for your shell, e.g. `--print --shell cmd`. PowerShell gets a `cmd /c '...'` line because it strips inner quotes. If your path has `& | < > ^ % !`, use plain `npx fixitbro init`.
 - Not registered or not connected: re-run `npx fixitbro init`, then `claude mcp get fixitbro`.
