@@ -96,7 +96,7 @@ CLI (`npx fixitbro <command>`):
 
 Useful flags: `--yes` accepts the detected settings, `--target <url>` sets the dev server address, `--print` prints the registration instead of running it, `--shell powershell|cmd|bash` sets the quoting for `--print`.
 
-MCP tools:
+MCP tools (17):
 
 | Tool                                              | Purpose                                        |
 | ------------------------------------------------- | ---------------------------------------------- |
@@ -106,12 +106,13 @@ MCP tools:
 | `get_server_logs`                                 | Detected errors and recent distinct log lines. |
 | `scan_security`, `scan_seo`, `scan_assets`        | One scanner each. `detail: "full"` for more.   |
 | `get_finding`                                     | Full detail of one finding by id.              |
+| `get_fix_prompt`                                  | A ready fix prompt built from your findings.   |
 | `scan_dependencies`                               | Lockfile and loose version ranges.             |
 | `get_dashboard_url`                               | Opens the dashboard and returns its link.      |
 | `preview_fix`, `apply_fix`, `fix_all`, `undo_fix` | Show, write, batch and revert fixes.           |
 | `read_file_and_fix`, `check_if_fixed`             | Give context for a code bug, then re-check it. |
 
-Tool output is short text to save tokens; the dashboard keeps the full detail. In Claude Code the server also adds the prompts `/mcp__fixitbro__scan`, `/mcp__fixitbro__fix` and `/mcp__fixitbro__dashboard`.
+Tool output is short text to save tokens; the dashboard keeps the full detail. In Claude Code the server also adds the prompts `/mcp__fixitbro__scan`, `/mcp__fixitbro__fix`, `/mcp__fixitbro__dashboard` and `/mcp__fixitbro__prompt` (a fix prompt for the top category).
 
 ## Troubleshooting
 

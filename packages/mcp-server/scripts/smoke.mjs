@@ -123,6 +123,12 @@ try {
   );
   const finding = (await call('get_finding', { id: rows(full)[0][0] })).text;
   check('get_finding', /^risk: /m.test(finding), finding.split('\n')[1]);
+  const prompt = (await call('get_fix_prompt', { kind: 'security' })).text;
+  check(
+    'get_fix_prompt',
+    prompt.includes(rows(full)[0][0]) && !/\{\{\w+\}\}/.test(prompt),
+    `${prompt.length} chars`,
+  );
   // Fix tools: dry run only, so the smoke never writes to the fixture copy.
   const plan = (await call('fix_all')).text;
   const planned = /^dry run: (\d+) fixes, (\d+) files$/m.exec(plan);
