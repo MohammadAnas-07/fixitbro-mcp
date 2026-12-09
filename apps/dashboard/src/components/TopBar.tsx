@@ -113,11 +113,12 @@ export function TopBar({
           disabledReason={fixAll.blocked}
         >
           <Icon name="wrench" />
-          {state.fixing ? 'Fixing' : 'Fix all'}
+          {/* Icon only on phones so the bar fits a phone; the name stays for screen readers. */}
+          <span className="max-sm:sr-only">{state.fixing ? 'Fixing' : 'Fix all'}</span>
         </Button>
         <Button
           variant={scanPrimary ? 'primary' : 'secondary'}
-          className="w-32"
+          className="sm:w-32"
           onClick={scan.start}
           loading={scan.pending}
           disabled={scanBlocked !== null}
@@ -174,8 +175,10 @@ export function TopBar({
           <Icon name="command" />
           <kbd className="font-mono text-xs max-xl:hidden">Ctrl K</kbd>
         </Button>
+        {/* On phones the theme lives in Settings (and the palette), so the bar fits. */}
         <Button
           variant="ghost"
+          className="max-sm:hidden"
           onClick={toggle}
           aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
           title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
