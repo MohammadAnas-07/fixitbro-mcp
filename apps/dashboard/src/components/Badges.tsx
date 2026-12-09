@@ -14,7 +14,7 @@ const SEVERITY_CLASS: Record<Severity, string> = {
 export function SeverityBadge({ severity }: { severity: Severity }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-xs font-medium ${SEVERITY_CLASS[severity]}`}
+      className={`inline-flex shrink-0 items-center gap-1 rounded-tag px-2 py-1 text-xs font-medium ${SEVERITY_CLASS[severity]}`}
     >
       <Icon name={SEVERITY_ICON[severity]} className="size-3.5" />
       {SEVERITY_LABEL[severity]}

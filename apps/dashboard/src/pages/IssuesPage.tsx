@@ -5,6 +5,7 @@ import { DetailPanel } from '../components/DetailPanel';
 import { Feed } from '../components/Feed';
 import { FiltersBar } from '../components/FiltersBar';
 import { PromptButton } from '../components/PromptButton';
+import { Icon } from '../components/Icon';
 import { NAV } from '../components/Sidebar';
 import { StateBox } from '../components/States';
 import { useUi } from '../hooks/context';
@@ -100,7 +101,8 @@ export function IssuesPage({
               dispatch({ type: 'clearFilters' });
             }}
           >
-            Clear filters
+            <Icon name="close" />
+            Clear all filters
           </Button>
         }
       >
@@ -114,7 +116,8 @@ export function IssuesPage({
         role="status"
         title="No issues found"
         action={
-          <Button onClick={onRescan} disabled={scanDisabled}>
+          <Button variant="primary" onClick={onRescan} disabled={scanDisabled}>
+            <Icon name="refresh" />
             Scan now
           </Button>
         }

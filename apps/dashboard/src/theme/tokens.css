@@ -144,10 +144,12 @@
 
   --tracking-label: 0.1em;
 
-  /* Shape: pills for buttons, chips, filters and badges; 8px for cards, inputs, panels, diff. */
+  /* Shape: pills only for clickable controls; 4px tags for badges (plain text never looks like a
+     button); 8px for cards, inputs, panels, diff. */
   --radius-*: initial;
   --radius-pill: 9999px;
   --radius-card: 8px;
+  --radius-tag: 4px;
 
   /*
    * Layers on the page are separated by borders and surface steps. The one shadow is a soft one

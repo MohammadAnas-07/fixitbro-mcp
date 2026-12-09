@@ -225,11 +225,6 @@ function Shell({ state }: { state: LiveState }) {
       applyFilters(state.issues, { ...EMPTY_FILTERS, section: s }).length,
     ]),
   );
-  // One filled button per screen: the detail panel's fix action while it is open, the first-run
-  // screen's Scan now before any scan; otherwise the top bar's Scan now.
-  const detailOpen =
-    route.startsWith('/issues') && state.issues.some((i) => i.id === ui.selectedId);
-  const firstRun = section !== null && state.runs.length === 0 && state.issues.length === 0;
 
   return (
     <div className="flex min-h-dvh max-md:pb-bottom-nav">
@@ -244,7 +239,6 @@ function Shell({ state }: { state: LiveState }) {
             state={state}
             connection={connection}
             scan={scan}
-            scanPrimary={!detailOpen && !firstRun}
             fixAll={{ open: fixAll.open, loading: fixAll.loading, blocked: fixAllBlocked }}
             data={{ refresh, refreshing: query.isRefetching, paused, togglePause }}
             onPalette={() => {

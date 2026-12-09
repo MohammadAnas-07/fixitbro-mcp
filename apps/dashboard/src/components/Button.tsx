@@ -1,11 +1,23 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
-type Variant = 'primary' | 'secondary' | 'ghost';
+/**
+ * Three levels only (docs/design.md, Buttons). Primary: filled, at most one per area. Secondary:
+ * thin border, icon plus label. Tertiary: no border, underlined text with an icon, for
+ * low-priority actions such as More.
+ */
+export type Variant = 'primary' | 'secondary' | 'tertiary';
 
-const VARIANT: Record<Variant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-hover border-transparent',
-  secondary: 'bg-transparent text-fg border-line-control hover:bg-raised',
-  ghost: 'bg-transparent text-fg border-transparent hover:bg-raised',
+// Underline sits on the text itself: it does not reach into inline-flex children of the button.
+const UNDERLINE =
+  'underline decoration-line-control underline-offset-4 group-hover:decoration-current';
+
+/** Look and states of each level, without layout: custom-layout buttons reuse these. */
+export const BUTTON: Record<Variant, string> = {
+  primary:
+    'press cursor-pointer border border-transparent bg-accent text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60',
+  secondary:
+    'press cursor-pointer border border-line-control bg-transparent text-fg hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60',
+  tertiary: `group press cursor-pointer border border-transparent bg-transparent text-fg hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60 ${UNDERLINE}`,
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -33,10 +45,12 @@ export function Button({
       type={type}
       disabled={disabled === true || loading}
       aria-busy={loading || undefined}
-      className={`press relative inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-pill border px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${VARIANT[variant]} ${className}`}
+      className={`relative inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-pill px-4 text-sm font-medium ${BUTTON[variant]} ${className}`}
       {...rest}
     >
-      <span className={`inline-flex items-center gap-2 ${loading ? 'invisible' : ''}`}>
+      <span
+        className={`inline-flex items-center gap-2 ${variant === 'tertiary' ? UNDERLINE : ''} ${loading ? 'invisible' : ''}`}
+      >
         {children}
       </span>
       {loading && (

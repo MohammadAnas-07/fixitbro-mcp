@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { navigate } from '../hooks/useRoute';
+import { BUTTON } from './Button';
 import { Icon, type IconName } from './Icon';
 import { Menu } from './Menu';
 
@@ -57,7 +58,7 @@ export function Sidebar({
           onClick={() => {
             setCollapsed((c) => !c);
           }}
-          className="press grid size-11 shrink-0 place-items-center rounded-pill text-muted hover:bg-raised hover:text-fg"
+          className={`grid size-11 shrink-0 place-items-center rounded-pill ${BUTTON.secondary}`}
         >
           <Icon name="sidebar" />
         </button>
@@ -87,7 +88,7 @@ export function Sidebar({
                   e.preventDefault();
                   navigate(item.path);
                 }}
-                className={`flex min-h-11 items-center gap-2 rounded-pill px-4 text-sm max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-1 max-md:py-1 max-md:text-xs ${collapsed ? 'md:justify-center md:px-0' : ''} ${current ? 'bg-raised font-medium text-fg' : 'text-muted hover:bg-raised hover:text-fg'}`}
+                className={`flex min-h-11 items-center gap-2 rounded-pill px-4 text-sm max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-1 max-md:py-1 max-md:text-xs ${BUTTON.secondary} ${collapsed ? 'md:justify-center md:px-0' : ''} ${current ? 'bg-raised font-medium' : ''}`}
               >
                 {/* currentColor: in the collapsed sidebar the icon is the only visible mark, so it keeps text contrast. */}
                 <Icon name={item.icon} className="size-4" />
@@ -116,8 +117,8 @@ export function Sidebar({
           <Menu
             label="More"
             align="end"
-            variant="ghost"
-            className={`w-full max-md:gap-1 max-md:px-1 max-md:text-xs ${inMore ? 'max-md:bg-raised' : 'max-md:font-normal max-md:text-muted'}`}
+            variant="secondary"
+            className={`w-full max-md:gap-1 max-md:px-1 max-md:text-xs ${inMore ? 'max-md:bg-raised' : 'max-md:font-normal'}`}
             items={OVERFLOW.map((item) => ({
               id: item.path,
               label: item.label,

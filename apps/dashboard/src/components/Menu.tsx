@@ -17,7 +17,7 @@ export function Menu({
   items,
   align = 'start',
   side = 'top',
-  variant,
+  variant = 'tertiary',
   className,
 }: {
   label: string;

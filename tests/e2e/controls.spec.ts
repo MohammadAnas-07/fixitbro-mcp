@@ -234,7 +234,7 @@ const SCENES: Record<string, Scene> = {
   overview: {
     path: '/',
     scope: 'main',
-    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/, /^button\|Copy fix prompt/],
+    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/, /^button\|Get fix prompt/],
   },
   'issues: tabs, search, filters, sort, rows': {
     path: '/issues',
@@ -272,7 +272,7 @@ const SCENES: Record<string, Scene> = {
       await page.getByLabel('Search').fill('zz-no-match');
       await expect(page.getByText('No issues match these filters')).toBeVisible();
     },
-    expects: [/\|Clear all filters/, /\|Clear filters/],
+    expects: [/\|Clear all filters/, /\|Clear all filters/],
   },
   'detail panel': {
     path: '/issues',
@@ -556,7 +556,7 @@ test('Copy prompt with a blocked clipboard selects the text and says Ctrl+C', as
 test('Fix these first gives a prompt that fixes exactly those findings', async ({ page }) => {
   await installKey(page);
   await load(page, '/');
-  await page.getByRole('button', { name: 'Copy fix prompt' }).click();
+  await page.getByRole('button', { name: 'Get fix prompt' }).click();
   const text = page.getByRole('dialog', { name: 'Fix prompt' }).getByTestId('prompt-text');
   await expect(text).toHaveValue(/^Fix these findings in a /);
   const value = await text.inputValue();
