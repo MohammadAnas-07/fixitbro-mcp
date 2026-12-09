@@ -59,7 +59,7 @@ test('runs a scan; issues stream in and are announced', async ({ page }) => {
   await expect(rows.filter({ hasText: "reading 'name'" }).first()).toBeVisible();
   const before = await rows.count();
   expect(before).toBeGreaterThan(0);
-  const missingTitle = rows.filter({ hasText: /Missing <title>/ });
+  const missingTitle = rows.filter({ hasText: 'Page has no <title>' });
   await expect(missingTitle).toHaveCount(0);
   const rescan = page.getByRole('button', { name: /Scan now/ });
   await rescan.click();
