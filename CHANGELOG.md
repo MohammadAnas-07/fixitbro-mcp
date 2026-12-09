@@ -2,7 +2,13 @@
 
 One entry per chunk. Not published to npm.
 
-## Unreleased
+## v0.3.1 (2026-12-09), fix prompts and history hints
+
+- Fix prompts, history hints, copy feedback, clearer button names and contrast fixes (PR #28).
+- E2E: the fixture is copied without a local `.fixitbro` store.
+- Versions bumped to 0.3.1.
+
+Details:
 
 - New MCP tool `get_fix_prompt({kind, findingIds?, scope?, detail?})`: one ready prompt for seo, ui_ux, security, performance, errors, system_design (a review plan, no code changes) or top_issues (fix up to 5 listed findings, then check_if_fixed). It is built only on request, from real finding ids, severity, file:line and short evidence, plus the stack from package.json. Findings are wrapped as untrusted data, and secret values are never included. If a kind has no findings, you get the generic audit prompt.
 - Templates are plain text in `packages/core/src/prompts/` with `{{findings}}`, `{{stack}}` and `{{rules}}`.
