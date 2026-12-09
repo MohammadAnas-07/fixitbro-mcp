@@ -3,37 +3,22 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startHarness, unwrap, type Harness } from './test-helpers.js';
+import { parseScan, startHarness, type Harness, type Row } from './test-helpers.js';
 
 // Real Chromium against the fixture apps (spawned through DEV_COMMAND).
 
-interface Item {
-  id: string;
-  severity: string;
-  category: string;
-  title: string;
-  evidence: string;
-  fix_kind: string;
-  fix_hint: string;
-  prod_risk: string;
-}
 interface ScanOut {
-  run_id: string;
   total: number;
-  issues: Item[] | { items: Item[]; more: string };
-  notes?: string[];
-}
-interface FullOut {
-  run_id: string;
-  total: number;
-  duration_ms: number;
-  by_severity: { severity: string; count: number }[];
-  by_category: { category: string; count: number }[];
-  top: Item[];
-  notes?: string[];
+  rows: Row[];
+  notes: string[];
 }
 
-const items = (out: ScanOut): Item[] => (Array.isArray(out.issues) ? out.issues : out.issues.items);
+const notesOf = (text: string): string[] =>
+  text
+    .split('\n')
+    .filter((l) => l.startsWith('note: '))
+    .map((l) => l.slice(6));
+const items = (out: ScanOut): Row[] => out.rows;
 
 // Same derivation as tests/fixtures/broken-app/server.js: fake values, never committed as literals.
 const fake = (label: string, n: number) =>
@@ -59,11 +44,12 @@ function gitInit(root: string): void {
 describe('scanners against the broken fixture app', () => {
   let h: Harness;
   const outputs: string[] = [];
-  const scan = async (tool: string, args: Record<string, unknown> = {}) => {
-    const res = await h.call(tool, args);
+  /** Full detail, every row: the scanner tests check each finding. */
+  const scan = async (tool: string, args: Record<string, unknown> = {}): Promise<ScanOut> => {
+    const res = await h.call(tool, { detail: 'full', limit: 50, ...args });
     expect(res.isError, res.text).toBe(false);
     outputs.push(res.text);
-    return res.json as ScanOut;
+    return { ...parseScan(res.text), notes: notesOf(res.text) };
   };
 
   beforeAll(async () => {
@@ -74,24 +60,29 @@ describe('scanners against the broken fixture app', () => {
     await h.close();
   });
 
-  it('run_full_scan (cold: browser launch + first load) returns counts, top 10 and a run id within 20 s', async () => {
+  it('run_full_scan (cold: browser launch + first load) returns score, counts and the top 5 within 20 s', async () => {
     const started = Date.now();
     const res = await h.call('run_full_scan');
     const elapsed = Date.now() - started;
     outputs.push(res.text);
-    const out = res.json as FullOut;
+    const out = parseScan(res.text);
     process.stderr.write(`run_full_scan cold: ${String(elapsed)} ms
 `);
     expect(elapsed).toBeLessThan(20_000);
-    expect(out.run_id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(out.top).toHaveLength(10);
-    expect(out.top[0]?.severity).toBe('critical');
-    expect(out.by_severity.reduce((n, s) => n + s.count, 0)).toBe(out.total);
-    expect(out.by_category.map((c) => c.category)).toEqual(
+    expect(res.text).toMatch(/^run [0-9a-f]{8} \| score \d+\/100 \| \d+ issues: critical \d+/m);
+    expect(out.rows).toHaveLength(5);
+    expect(out.rows[0]?.severity).toBe('critical');
+    const counts = /issues: (.*)$/m.exec(res.text)?.[1] ?? '';
+    const sum = [...counts.matchAll(/\d+/g)].reduce((n, m) => n + Number(m[0]), 0);
+    expect(sum).toBe(out.total);
+    // detail "full" with no limit: every finding (up to 50) with its category.
+    const full = parseScan((await h.call('run_full_scan', { detail: 'full' })).text);
+    expect(full.rows).toHaveLength(Math.min(out.total, 50));
+    expect(full.rows.map((i) => i.type)).toEqual(
       expect.arrayContaining(['secret', 'exposure', 'header', 'seo', 'asset', 'dev_prod']),
     );
     // Dependencies are opt-in: not part of the full scan.
-    expect(out.by_category.map((c) => c.category)).not.toContain('dependency');
+    expect(full.rows.map((i) => i.type)).not.toContain('dependency');
   }, 30_000);
 
   it('scan_security finds the leaked key, the stored token, /.env, the source map, CORS, cookie flags and dev leftovers', async () => {
@@ -99,12 +90,17 @@ describe('scanners against the broken fixture app', () => {
     const byTitle = new Map(found.map((i) => [i.title, i]));
 
     const leaked = byTitle.get('Stripe secret key exposed in JS bundle (/assets/bundle.js)');
-    expect(leaked).toMatchObject({ severity: 'critical', category: 'secret', fix_kind: 'manual' });
-    expect(leaked?.fix_hint).toMatch(/rotate this key first/i);
+    expect(leaked).toMatchObject({
+      severity: 'critical',
+      type: 'secret',
+      fixKind: 'manual',
+      fixable: false,
+    });
+    expect(leaked?.hint).toMatch(/rotate this key first/i);
 
     const stored = found.find((i) => i.title.includes('localStorage'));
     expect(stored).toMatchObject({ severity: 'high' });
-    expect(stored?.fix_hint).toMatch(/move to HttpOnly Secure SameSite cookie/i);
+    expect(stored?.hint).toMatch(/move to HttpOnly Secure SameSite cookie/i);
 
     expect(byTitle.get('Environment file served at /.env')).toMatchObject({ severity: 'critical' });
     expect(
@@ -122,9 +118,10 @@ describe('scanners against the broken fixture app', () => {
     expect(byTitle.get('No .gitignore: .env files can be committed')).toBeDefined();
 
     for (const i of found) {
-      expect(['autofix', 'assisted', 'manual']).toContain(i.fix_kind);
-      expect(i.fix_hint.length).toBeGreaterThan(0);
-      expect(i.prod_risk.length).toBeGreaterThan(0);
+      expect(['autofix', 'assisted', 'manual']).toContain(i.fixKind);
+      expect(i.count).toBeGreaterThan(0);
+      expect(i.hint.length).toBeGreaterThan(0);
+      expect(i.risk.length).toBeGreaterThan(0);
     }
   }, 30_000);
 
@@ -174,7 +171,7 @@ describe('scanners against the broken fixture app', () => {
 
   it('scan_dependencies skips the network audit without opt-in', async () => {
     const out = await scan('scan_dependencies', { confirm: true });
-    expect(out.notes?.join(' ')).toMatch(/skipped, opt-in/);
+    expect(out.notes.join(' ')).toMatch(/skipped, opt-in/);
     expect(items(out).map((i) => i.title)).toContain(
       'No lockfile (package-lock.json / pnpm-lock.yaml / yarn.lock)',
     );
@@ -190,14 +187,12 @@ describe('scanners against the broken fixture app', () => {
   });
 
   it('keeps titles, hints, prod risk and notes readable (no masking by the output redactor)', () => {
-    const parsed = outputs.map((o) => unwrap(JSON.parse(o)) as Partial<ScanOut & FullOut>);
-    const all = parsed.flatMap((out) =>
-      out.issues === undefined ? (out.top ?? []) : items(out as ScanOut),
-    );
+    const parsed = outputs.map((o) => ({ ...parseScan(o), notes: notesOf(o) }));
+    const all = parsed.flatMap((out) => out.rows);
     expect(all.length).toBeGreaterThan(0);
     const texts = [
-      ...all.flatMap((i) => [i.title, i.fix_hint, i.prod_risk]),
-      ...parsed.flatMap((out) => out.notes ?? []),
+      ...all.flatMap((i) => [i.title, i.hint, i.risk].filter((t) => t !== '')),
+      ...parsed.flatMap((out) => out.notes),
     ];
     for (const text of texts) expect(text).not.toMatch(/\[REDACTED\]|\*{4}/);
   });
@@ -216,10 +211,10 @@ describe('scanners against the clean fixture app (false-positive guard)', () => 
   it('run_full_scan reports no High or Critical issue', async () => {
     const res = await h.call('run_full_scan');
     expect(res.isError, res.text).toBe(false);
-    const out = res.json as FullOut;
-    const serious = out.top.filter((i) => i.severity === 'critical' || i.severity === 'high');
+    const out = parseScan(res.text);
+    const serious = out.rows.filter((i) => i.severity === 'critical' || i.severity === 'high');
     expect(serious, JSON.stringify(serious, null, 2)).toEqual([]);
-    expect(out.notes ?? []).not.toEqual(
+    expect(notesOf(res.text)).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/scanner .* failed/i)]),
     );
   }, 30_000);

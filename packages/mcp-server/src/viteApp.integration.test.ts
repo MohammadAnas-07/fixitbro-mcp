@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Issue } from '@fixitbro/shared';
 import type { CDPSession, Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startHarness, type Harness } from './test-helpers.js';
+import { parseRows, startHarness, type Harness } from './test-helpers.js';
 
 /**
  * A real Vite + React dev server (tests/fixtures/vite-app, copied to the gitignored .tmp/) with
@@ -205,22 +205,39 @@ describe('vite-app: planted bugs on a real Vite + React dev server', () => {
   it.skipIf(WIN_CI)(
     'fix_all fixes the meta tags and leaves the secret and the JSX alt with a reason',
     async () => {
+      const secret = issues().find((i) => rule(i) === 'browser_secrets/stripe_secret');
+      const alt = issues().find((i) => rule(i) === 'assets/alt');
+      expect(secret && alt).toBeDefined();
+      // Skipped issues: `- reason (N)` then example lines `  id | file | title`.
+      const reasonOf = (text: string, id = '-') => {
+        const all = text.split('\n');
+        const at = all.findIndex((l) => l.startsWith(`  ${id} | `));
+        return all.slice(0, Math.max(at, 0)).findLast((l) => l.startsWith('- ')) ?? '';
+      };
+      // Dry run, default detail: the JSX alt issue is listed by id with its reason.
+      const dry = await h.call('fix_all');
+      expect(dry.text).toContain(`  ${alt?.id ?? '-'} | `);
+      expect(reasonOf(dry.text, alt?.id)).toMatch(/HTML entry/);
+      expect(dry.text.length / 4).toBeLessThan(1500);
+      // detail "full" lists every skipped item.
+      const all = await h.call('fix_all', { detail: 'full' });
+      const skippedIds = [...all.text.matchAll(/^ {2}([0-9a-f-]{36}) \| /gm)].map((m) => m[1]);
+      const counts = [...all.text.matchAll(/^needs (?:a person|your edit .*): (\d+)$/gm)];
+      expect(skippedIds).toHaveLength(counts.reduce((n, m) => n + Number(m[1]), 0));
+
       const res = await h.call('fix_all', { confirm: true });
       expect(res.isError, res.text).toBe(false);
-      const out = res.json as {
-        fixed: { title: string; status: string }[];
-        needs_manual: { title: string; reason: string }[];
-        needs_ai_patch: { title: string; reason: string }[];
-        failed: unknown[];
-      };
-      expect(out.failed).toEqual([]);
-      expect(out.fixed.map((f) => f.title)).toContain('No meta description');
-      expect(out.fixed.every((f) => f.status === 'verified')).toBe(true);
+      // Sections: fix rows (id | title | state), then "needs a person", then "needs your edit".
+      const [fixes = '', rest = ''] = res.text.split(/^needs a person: \d+$/m);
+      const [manual = '', needsEdit = ''] = rest.split(/^needs your edit .*$/m);
+      const fixed = parseRows(fixes);
+      expect(fixed.length).toBeGreaterThan(0);
+      expect(fixed.filter((r) => r[2] !== 'done')).toEqual([]);
+      expect(fixed.map((r) => r[1])).toContain('No meta description');
       expect(readFileSync(join(h.root, 'index.html'), 'utf8')).toMatch(/<meta name="description"/);
-      const manual = out.needs_manual.find((m) => /Stripe secret/.test(m.title));
-      expect(manual?.reason).toMatch(/never auto-fixes a leaked secret/);
-      const alt = out.needs_ai_patch.find((m) => /without alt/.test(m.title));
-      expect(alt?.reason).toMatch(/HTML entry/);
+      expect(reasonOf(manual, secret?.id)).toMatch(/never auto-fixes a leaked secret/);
+      expect(reasonOf(needsEdit, alt?.id)).toMatch(/HTML entry/);
+      expect(fixed.map((r) => r[1])).not.toContain(alt?.title);
       expect(readFileSync(join(h.root, 'src', 'App.jsx'), 'utf8')).toContain(
         '<img src="/logo.svg"',
       );

@@ -31,6 +31,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "mcp:smoke": "pnpm --filter @fixitbro/mcp-server smoke",
+    "measure:tokens": "node scripts/measure-tokens.mjs",
     "mcp:inspect": "pnpm build && pnpm --filter @fixitbro/mcp-server inspect",
     "scan:secrets": "node scripts/scan-secrets.mjs",
     "scan:secrets:history": "node scripts/scan-secrets.mjs --history",

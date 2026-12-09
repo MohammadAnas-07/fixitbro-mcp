@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { runCommand } from '@fixitbro/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { startHarness, type Harness } from './test-helpers.js';
+import { parseRows, parseScan, startHarness, type Harness } from './test-helpers.js';
 
 const GIT_WRITES = new Set(['commit', 'push', 'add', 'stash', 'reset', 'checkout', 'rm', 'mv']);
 const INSTALLS = new Set(['install', 'i', 'add', 'remove', 'ci', 'update']);
@@ -22,11 +22,6 @@ function snapshot(root: string): Map<string, string> {
   };
   walk(root);
   return out;
-}
-
-interface IssueOut {
-  id: string;
-  title: string;
 }
 
 describe('fix tools end to end (broken-app copy)', () => {
@@ -51,28 +46,23 @@ describe('fix tools end to end (broken-app copy)', () => {
 
   it('scan -> fix_all dry run -> fix_all(confirm) -> fewer issues -> undo_run -> byte-identical', async () => {
     const start = snapshot(h.root);
-    const before = (await h.call('run_full_scan', {})).json as { total: number };
+    const before = parseScan((await h.call('run_full_scan', {})).text);
 
-    const dry = (await h.call('fix_all', {})).json as {
-      dry_run: boolean;
-      will_fix: { items?: unknown[] } | unknown[];
-      files_to_change: string[];
-    };
-    expect(dry.dry_run).toBe(true);
+    const dry = (await h.call('fix_all', {})).text;
+    expect(dry).toMatch(/^dry run: \d+ fixes, \d+ files$/m);
+    expect(dry).toContain('fix id | file | change | safe');
+    expect(dry).toContain('Next: fix_all({confirm: true})');
     expect(snapshot(h.root)).toEqual(start);
-    expect(dry.files_to_change).toContain('index.html');
+    expect(parseRows(dry).some((r) => r[1] === 'index.html')).toBe(true);
 
-    const run = (await h.call('fix_all', { confirm: true })).json as {
-      runId: string;
-      fixed: IssueOut[] | { items: IssueOut[] };
-      failed: unknown;
-      files_changed: string[];
-    };
-    const fixed = Array.isArray(run.fixed) ? run.fixed : run.fixed.items;
+    const runText = (await h.call('fix_all', { confirm: true })).text;
+    const run = { runId: /^run ([0-9a-f-]{36}) \|/m.exec(runText)?.[1] };
+    const fixed = parseRows(runText).filter((r) => r[2] === 'done');
     expect(fixed.length).toBeGreaterThan(0);
+    expect(runText).toContain(`Undo: undo_fix({runId: "${run.runId ?? ''}"})`);
     expect(snapshot(h.root)).not.toEqual(start);
 
-    const after = (await h.call('run_full_scan', {})).json as { total: number };
+    const after = parseScan((await h.call('run_full_scan', {})).text);
     expect(after.total).toBeLessThan(before.total);
     process.stderr.write(`broken-app issues: ${String(before.total)} -> ${String(after.total)}\n`);
 
@@ -92,10 +82,8 @@ describe('fix tools end to end (broken-app copy)', () => {
   }, 120_000);
 
   it('refuses AI edits on a leaked secret with the rotate-first message', async () => {
-    const scan = (await h.call('scan_security', {})).json as {
-      issues: { id: string; title: string; category: string }[];
-    };
-    const secret = scan.issues.find(
+    const scan = parseScan((await h.call('scan_security', { limit: 50 })).text);
+    const secret = scan.rows.find(
       (i) => /key|secret/i.test(i.title) && !/gitignore/i.test(i.title),
     );
     expect(secret).toBeDefined();
@@ -128,11 +116,10 @@ describe('AI patch through apply_fix with a real VERIFY_COMMAND', () => {
   });
 
   it('rolls back an edit that fails VERIFY_COMMAND byte-identical, then verifies a good one', async () => {
-    const found = (await h.call('get_console_errors', {})).json as {
-      issues: { id: string; message: string }[] | { items: { id: string; message: string }[] };
-    };
-    const list = Array.isArray(found.issues) ? found.issues : found.issues.items;
-    const typeError = list.find((i) => i.message.includes("reading 'name'"));
+    const found = parseRows((await h.call('get_console_errors', {})).text);
+    const typeError = found
+      .map(([id = '', , , message = '']) => ({ id, message }))
+      .find((i) => i.message.includes("reading 'name'"));
     expect(typeError).toBeDefined();
     const original = readFileSync(join(h.root, 'app.js'));
 

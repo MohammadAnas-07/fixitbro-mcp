@@ -6,6 +6,7 @@ import { ConfigError, createLogger, loadConfig } from '@fixitbro/shared';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { cleanStore, terminalAsk } from './clean.js';
 import { dashboardCommand } from './dashboardCli.js';
+import { isHeadless, openInBrowser } from './openBrowser.js';
 import { createFixItBro, VERSION } from './server.js';
 import { ClientSchema, detectShell, launchCommand, ShellSchema } from './setup/clients.js';
 import { projectEnv } from './setup/detect.js';
@@ -30,7 +31,7 @@ Options:
   --client <name>    claude-code (default), claude-desktop, cursor or vscode (print only)
   --shell <name>     powershell, cmd or bash: how --print quotes the command (default: detected)
   --root <dir>       dashboard, doctor: project folder (default: current folder)
-  --no-open          dashboard: do not open the browser
+  --no-open          dashboard, serve: do not open the browser
   -h, --help         Show this help
 `;
 
@@ -39,10 +40,10 @@ const out = (line: string): void => {
 };
 
 // stdout is the MCP channel: everything else goes to stderr.
-async function mcp(): Promise<void> {
+async function mcp(noOpen: boolean): Promise<void> {
   const config = loadConfig();
   const logger = createLogger({ level: config.logLevel });
-  const app = createFixItBro(config, logger);
+  const app = createFixItBro(config, logger, {}, noOpen || isHeadless() ? null : openInBrowser);
   await app.start();
   let closing = false;
   const shutdown = (): void => {
@@ -107,7 +108,7 @@ async function main(): Promise<void> {
   switch (command) {
     case undefined:
     case 'serve':
-      return mcp();
+      return mcp(values['no-open']);
     case 'clean':
       return clean(values.yes);
     case 'dashboard': {

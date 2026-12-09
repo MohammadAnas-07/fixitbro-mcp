@@ -2,6 +2,19 @@
 
 One entry per chunk. Not published to npm.
 
+## v0.2.4 (Unreleased), low-token tool output
+
+- MCP tool output is short text instead of JSON for the scan, log and fix tools. Scans return the health score, counts by severity and the top 5 findings as `id | severity | title | file:line | fixable`. `detail: "full"`, `limit` and `offset` page through the rest.
+- New `get_finding({id})` returns the full detail of one finding.
+- `get_console_errors`, `get_network_errors` and `get_server_logs` dedupe identical entries, show the latest 20 (`limit` for more) and cut each message at about 300 characters.
+- `get_dashboard_url` opens the dashboard in the browser and returns one line. `serve --no-open`, `CI` or a Linux box without a display turn opening off; the call never fails because of it.
+- `preview_fix` and `fix_all` show a short diff (40 lines max) or a `fix id | file | change | safe` table, plus the next command and what to tell the user.
+- `fix_all` groups skipped issues by reason, most severe group first, with up to 2 example issues each (`id | file | title`); `detail: "full"` lists every skipped issue.
+- New MCP prompts: `/mcp__fixitbro__scan`, `/mcp__fixitbro__fix`, `/mcp__fixitbro__dashboard`.
+- Shorter tool descriptions and input schemas: tools/list is about 43% smaller. One-line untrusted marker instead of a paragraph.
+- The dashboard API is unchanged and still gets full findings.
+- `scripts/measure-tokens.mjs` prints the size of every tool answer.
+
 ## v0.2.3 (2026-12-07), fixes: no-data state, dashboard flags, dev-server headers
 
 - Overview shows "—" / "No data" and "Could not scan: target offline" (or "Not scanned yet") until a scan completes on a reachable target.

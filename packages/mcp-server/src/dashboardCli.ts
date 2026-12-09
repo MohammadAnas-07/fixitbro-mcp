@@ -1,22 +1,7 @@
-import { spawn } from 'node:child_process';
 import type { Config, Logger } from '@fixitbro/shared';
 import { findLiveDashboard } from './dashboard/handoff.js';
+import { openInBrowser, type Opener } from './openBrowser.js';
 import { createFixItBro, type FixItBro } from './server.js';
-
-export type Opener = (url: string) => void;
-
-/** Opens a URL in the default browser. No shell: the URL is passed as one argument. */
-const openInBrowser: Opener = (url) => {
-  const [program, args] =
-    process.platform === 'win32'
-      ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
-      : process.platform === 'darwin'
-        ? ['open', [url]]
-        : ['xdg-open', [url]];
-  const child = spawn(program, args, { stdio: 'ignore', detached: true });
-  child.on('error', () => undefined); // No browser: the printed link still works.
-  child.unref();
-};
 
 export interface DashboardCliResult {
   url: string;

@@ -108,8 +108,8 @@ export async function startHarness(
     const content = result.content as { type: string; text?: string }[];
     const raw = content.map((c) => c.text ?? '').join('');
     const isError = result.isError === true;
-    // Every result, errors included, is JSON; `text` is the error message for errors.
-    const wire = JSON.parse(raw) as unknown;
+    // Errors are JSON ({ error }). Results are JSON or, for the compact tools, plain text.
+    const wire = parseOrText(raw);
     const text = isError ? (wire as { error: string }).error : raw;
     return { isError, text, wire, json: isError ? null : unwrap(wire) };
   };
@@ -122,8 +122,16 @@ export async function startHarness(
   return { client, app, root, port, call, close, logLines };
 }
 
+function parseOrText(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return raw;
+  }
+}
+
 /** Replaces every `{ untrusted: true, text }` wrapper by its text, so tests read plain values. */
-export function unwrap(value: unknown): unknown {
+function unwrap(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(unwrap);
   if (value === null || typeof value !== 'object') return value;
   const obj = value as Record<string, unknown>;
@@ -193,4 +201,68 @@ export function descendantMemoryBytes(pid: number, includeSelf = false): number 
   const tree = descendants(pid, rows);
   if (includeSelf) tree.push(...rows.filter((r) => r.pid === pid));
   return tree.reduce((sum, r) => sum + r.bytes, 0);
+}
+
+export interface Row {
+  id: string;
+  severity: string;
+  title: string;
+  where: string;
+  fixable: boolean;
+  /** Only with detail: "full". */
+  type: string;
+  fixKind: string;
+  count: number;
+  evidence: string;
+  hint: string;
+  risk: string;
+}
+
+/** Parses a compact scan text: the `score N/100 | T issues` line and the `id | sev | title | where | yes/no` rows. */
+export function parseScan(text: string): { total: number; score: number; rows: Row[] } {
+  const head = /score (\d+)\/100 \| (\d+) issues/.exec(text);
+  const rows: Row[] = [];
+  for (const raw of text.split('\n')) {
+    const p = raw.split(' | ');
+    if (p.length === 5 && /^[0-9a-f-]{36}$/.test(p[0] ?? '')) {
+      const [id = '', severity = '', title = '', where = '', fix = ''] = p;
+      rows.push({
+        id,
+        severity,
+        title,
+        where,
+        fixable: fix === 'yes',
+        type: '',
+        fixKind: '',
+        count: 0,
+        evidence: '',
+        hint: '',
+        risk: '',
+      });
+      continue;
+    }
+    const last = rows.at(-1);
+    const meta = /^ {2}type: (\S+) \| fix: (\S+) \| count: (\d+)$/.exec(raw);
+    if (last !== undefined && meta !== null) {
+      last.type = meta[1] ?? '';
+      last.fixKind = meta[2] ?? '';
+      last.count = Number(meta[3]);
+      continue;
+    }
+    const m = /^ {2}(evidence|hint|risk): (.*)$/.exec(raw);
+    if (last !== undefined && m !== null) {
+      if (m[1] === 'evidence') last.evidence = m[2] ?? '';
+      else if (m[1] === 'hint') last.hint = m[2] ?? '';
+      else last.risk = m[2] ?? '';
+    }
+  }
+  return { total: Number(head?.[2] ?? 0), score: Number(head?.[1] ?? 0), rows };
+}
+
+/** Rows of a compact list: lines whose first cell is an id, split on ` | `. */
+export function parseRows(text: string): string[][] {
+  return text
+    .split('\n')
+    .map((l) => l.split(' | '))
+    .filter((p) => /^[0-9a-f-]{36}$/.test(p[0] ?? ''));
 }
