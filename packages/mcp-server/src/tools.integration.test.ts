@@ -177,6 +177,8 @@ describe('MCP tools against the broken fixture app', () => {
       expect(res.text.length / 4, name).toBeLessThan(BUDGET_TOKENS);
       expect(parseScan(res.text).rows.length, name).toBeLessThanOrEqual(5);
     }
+    const fixAll = await h.call('fix_all');
+    expect(fixAll.text.length / 4, 'fix_all').toBeLessThan(BUDGET_TOKENS);
     const summary = parseScan((await h.call('scan_security')).text);
     const full = parseScan((await h.call('scan_security', { detail: 'full', limit: 50 })).text);
     expect(full.total).toBe(summary.total);

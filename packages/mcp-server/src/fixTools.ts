@@ -1,7 +1,13 @@
-import { FixItBroError, type FixAllReport, type Plan, type Session } from '@fixitbro/core';
+import {
+  FixItBroError,
+  SEVERITY_RANK,
+  type FixAllReport,
+  type Plan,
+  type Session,
+} from '@fixitbro/core';
 import { SeveritySchema, type Fix } from '@fixitbro/shared';
 import { z } from 'zod';
-import { compactDiff, line, UNTRUSTED_LINE } from './compact.js';
+import { bySeverity, compactDiff, line, UNTRUSTED_LINE, where } from './compact.js';
 import type { ToolDef } from './tools.js';
 import { untrusted } from './untrusted.js';
 
@@ -73,6 +79,7 @@ export const FIX_TOOLS: ToolDef[] = [
       confirm: z.boolean().default(false),
       severity: SeveritySchema.optional(),
       dryRun: z.boolean().optional(),
+      detail: z.enum(['summary', 'full']).default('summary'),
     }),
     run: async (session, input) => {
       const apply = input.confirm && input.dryRun !== true;
@@ -80,7 +87,7 @@ export const FIX_TOOLS: ToolDef[] = [
       const report = apply
         ? await session.fixes.exclusive(() => session.fixes.fixAll(opts))
         : await session.fixes.fixAll(opts);
-      return fixAllOut(session, report);
+      return fixAllOut(session, report, input.detail === 'full');
     },
   }),
   define({
@@ -153,38 +160,51 @@ function fixOut(fix: Fix) {
   };
 }
 
-const REASON_GROUPS = 6;
-const IDS_PER_REASON = 3;
+/** Reason groups per list in summary mode, most severe first. */
+const REASON_GROUPS = 12;
+/** Example issues per reason group in summary mode. */
+const EXAMPLES_PER_REASON = 2;
 const DONE: ReadonlySet<Fix['status']> = new Set(['fixed', 'verified']);
 
-/** Skipped issues grouped by reason: `- reason (N): id, id, id +K`. */
-function skippedLines(label: string, list: FixAllReport['manual']): string[] {
+/**
+ * Skipped issues grouped by reason, most severe group first:
+ * `- reason (N)` then `  id | file | short title` (2 examples, or every item when full).
+ */
+function skippedLines(label: string, list: FixAllReport['manual'], full: boolean): string[] {
   if (list.length === 0) return [];
-  const groups = new Map<string, string[]>();
+  const groups = new Map<string, FixAllReport['manual']>();
   for (const s of list) {
-    const reason = line(s.reason, 140);
-    groups.set(reason, [...(groups.get(reason) ?? []), s.issue.id]);
+    const reason = line(s.reason, 120);
+    groups.set(reason, [...(groups.get(reason) ?? []), s]);
   }
-  const shown = [...groups].slice(0, REASON_GROUPS);
-  const rest = [...groups].slice(REASON_GROUPS).reduce((n, [, ids]) => n + ids.length, 0);
+  const rank = (items: FixAllReport['manual']) =>
+    Math.min(...items.map((s) => SEVERITY_RANK[s.issue.severity]));
+  const sorted = [...groups].sort(([, a], [, b]) => rank(a) - rank(b) || b.length - a.length);
+  const shown = full ? sorted : sorted.slice(0, REASON_GROUPS);
+  const rest = sorted.slice(shown.length).reduce((n, [, items]) => n + items.length, 0);
   return [
     `${label}: ${String(list.length)}`,
-    ...shown.map(([reason, ids]) => {
-      const more = ids.length > IDS_PER_REASON ? ` +${String(ids.length - IDS_PER_REASON)}` : '';
-      return `- ${reason} (${String(ids.length)}): ${ids.slice(0, IDS_PER_REASON).join(', ')}${more}`;
+    ...shown.flatMap(([reason, items]) => {
+      const issues = bySeverity(items.map((s) => s.issue));
+      return [
+        `- ${reason} (${String(items.length)})`,
+        ...(full ? issues : issues.slice(0, EXAMPLES_PER_REASON)).map(
+          (i) => `  ${i.id} | ${where(i)} | ${line(i.title, 60)}`,
+        ),
+      ];
     }),
-    rest > 0 ? `- ${String(rest)} more with other reasons; see the dashboard.` : '',
+    rest > 0 ? `- ${String(rest)} more in lower-severity groups: fix_all({detail: "full"}).` : '',
   ].filter((l) => l !== '');
 }
 
 const plural = (n: number, word: string) =>
   `${String(n)} ${word}${n === 1 ? '' : word.endsWith('x') ? 'es' : 's'}`;
 
-function fixAllOut(session: Session, report: FixAllReport): string {
+function fixAllOut(session: Session, report: FixAllReport, full: boolean): string {
   const title = (id: string) => line(session.store.getIssue(id)?.title ?? id, 80);
   const skipped = [
-    ...skippedLines('needs a person', report.manual),
-    ...skippedLines('needs your edit (read_file_and_fix, then apply_fix)', report.needsAi),
+    ...skippedLines('needs a person', report.manual, full),
+    ...skippedLines('needs your edit (read_file_and_fix, then apply_fix)', report.needsAi, full),
   ];
   if (report.dryRun) {
     const rows = report.plans.map(

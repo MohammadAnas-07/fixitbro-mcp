@@ -205,6 +205,26 @@ describe('vite-app: planted bugs on a real Vite + React dev server', () => {
   it.skipIf(WIN_CI)(
     'fix_all fixes the meta tags and leaves the secret and the JSX alt with a reason',
     async () => {
+      const secret = issues().find((i) => rule(i) === 'browser_secrets/stripe_secret');
+      const alt = issues().find((i) => rule(i) === 'assets/alt');
+      expect(secret && alt).toBeDefined();
+      // Skipped issues: `- reason (N)` then example lines `  id | file | title`.
+      const reasonOf = (text: string, id = '-') => {
+        const all = text.split('\n');
+        const at = all.findIndex((l) => l.startsWith(`  ${id} | `));
+        return all.slice(0, Math.max(at, 0)).findLast((l) => l.startsWith('- ')) ?? '';
+      };
+      // Dry run, default detail: the JSX alt issue is listed by id with its reason.
+      const dry = await h.call('fix_all');
+      expect(dry.text).toContain(`  ${alt?.id ?? '-'} | `);
+      expect(reasonOf(dry.text, alt?.id)).toMatch(/HTML entry/);
+      expect(dry.text.length / 4).toBeLessThan(1500);
+      // detail "full" lists every skipped item.
+      const all = await h.call('fix_all', { detail: 'full' });
+      const skippedIds = [...all.text.matchAll(/^ {2}([0-9a-f-]{36}) \| /gm)].map((m) => m[1]);
+      const counts = [...all.text.matchAll(/^needs (?:a person|your edit .*): (\d+)$/gm)];
+      expect(skippedIds).toHaveLength(counts.reduce((n, m) => n + Number(m[1]), 0));
+
       const res = await h.call('fix_all', { confirm: true });
       expect(res.isError, res.text).toBe(false);
       // Sections: fix rows (id | title | state), then "needs a person", then "needs your edit".
@@ -215,19 +235,8 @@ describe('vite-app: planted bugs on a real Vite + React dev server', () => {
       expect(fixed.filter((r) => r[2] !== 'done')).toEqual([]);
       expect(fixed.map((r) => r[1])).toContain('No meta description');
       expect(readFileSync(join(h.root, 'index.html'), 'utf8')).toMatch(/<meta name="description"/);
-      // Skipped issues are grouped by reason: `- reason (N): id, id`.
-      const secret = issues().find((i) => rule(i) === 'browser_secrets/stripe_secret');
-      const alt = issues().find((i) => rule(i) === 'assets/alt');
-      const reasonOf = (section: string, id = '') =>
-        section.split('\n').find((l) => l.startsWith('- ') && l.includes(id)) ?? '';
-      expect(secret && alt).toBeDefined();
       expect(reasonOf(manual, secret?.id)).toMatch(/never auto-fixes a leaked secret/);
-      // At most 6 reason groups are shown; the alt issue is either shown with its reason or counted.
-      if (needsEdit.includes(alt?.id ?? '-')) {
-        expect(reasonOf(needsEdit, alt?.id)).toMatch(/HTML entry/);
-      } else {
-        expect(needsEdit).toMatch(/^- \d+ more with other reasons; see the dashboard\.$/m);
-      }
+      expect(reasonOf(needsEdit, alt?.id)).toMatch(/HTML entry/);
       expect(fixed.map((r) => r[1])).not.toContain(alt?.title);
       expect(readFileSync(join(h.root, 'src', 'App.jsx'), 'utf8')).toContain(
         '<img src="/logo.svg"',

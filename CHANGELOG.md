@@ -9,6 +9,7 @@ One entry per chunk. Not published to npm.
 - `get_console_errors`, `get_network_errors` and `get_server_logs` dedupe identical entries, show the latest 20 (`limit` for more) and cut each message at about 300 characters.
 - `get_dashboard_url` opens the dashboard in the browser and returns one line. `serve --no-open`, `CI` or a Linux box without a display turn opening off; the call never fails because of it.
 - `preview_fix` and `fix_all` show a short diff (40 lines max) or a `fix id | file | change | safe` table, plus the next command and what to tell the user.
+- `fix_all` groups skipped issues by reason, most severe group first, with up to 2 example issues each (`id | file | title`); `detail: "full"` lists every skipped issue.
 - New MCP prompts: `/mcp__fixitbro__scan`, `/mcp__fixitbro__fix`, `/mcp__fixitbro__dashboard`.
 - Shorter tool descriptions and input schemas: tools/list is about 43% smaller. One-line untrusted marker instead of a paragraph.
 - The dashboard API is unchanged and still gets full findings.
