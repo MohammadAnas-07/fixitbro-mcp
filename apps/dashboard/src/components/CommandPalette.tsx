@@ -75,7 +75,7 @@ export function CommandPalette({
         id="palette-list"
         role="listbox"
         aria-label="Commands"
-        className="max-h-80 overflow-y-auto px-2 pb-2"
+        className="max-h-80 min-h-0 overflow-y-auto px-2 pb-2"
       >
         {list.map((cmd, i) => (
           // Combobox pattern: keys go to the input (aria-activedescendant); a click is the mouse path.

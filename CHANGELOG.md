@@ -2,6 +2,10 @@
 
 One entry per chunk. Not published to npm.
 
+## Unreleased
+
+- Fixed: issue panel footer hid the last line of text
+
 ## v0.3.1 (2026-12-09), fix prompts and history hints
 
 - Fix prompts, history hints, copy feedback, clearer button names and contrast fixes (PR #28).

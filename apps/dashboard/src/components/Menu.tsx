@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, type ButtonProps } from './Button';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 export interface MenuItem {
   id: string;
@@ -18,6 +18,7 @@ export function Menu({
   align = 'start',
   side = 'top',
   variant = 'tertiary',
+  icon,
   className,
 }: {
   label: string;
@@ -27,6 +28,8 @@ export function Menu({
   /** Opens above the trigger (bottom bars, panel footers) or below it (the top bar). */
   side?: 'top' | 'bottom';
   variant?: ButtonProps['variant'];
+  /** Icon before the label; the plain text label is the default. */
+  icon?: IconName;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -77,7 +80,7 @@ export function Menu({
           setOpen((o) => !o);
         }}
       >
-        <Icon name="more" />
+        {icon !== undefined && <Icon name={icon} />}
         {label}
       </Button>
       {open && (
