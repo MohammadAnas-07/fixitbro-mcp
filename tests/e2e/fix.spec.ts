@@ -64,7 +64,7 @@ test('single fix: diff first, apply, live status, undo from the menu', async ({ 
     .first()
     .click();
   const detail = page.getByTestId('detail');
-  await detail.getByRole('button', { name: 'Fix this issue' }).click();
+  await detail.getByRole('button', { name: 'Preview fix' }).click();
   const plan = detail.getByTestId('fix-plan');
   await expect(plan.getByTestId('diff')).toBeVisible();
   expect(await axe(page, '[data-testid="detail"]')).toEqual([]);
@@ -91,7 +91,7 @@ test('a fix that fails after the preview shows a failed-fix notice in the feed',
     .first()
     .click();
   const detail = page.getByTestId('detail');
-  await detail.getByRole('button', { name: 'Fix this issue' }).click();
+  await detail.getByRole('button', { name: 'Preview fix' }).click();
   const plan = detail.getByTestId('fix-plan');
   await expect(plan.getByTestId('diff')).toBeVisible();
   const index = join(e2e.root, 'index.html');
@@ -182,7 +182,7 @@ test('keyboard-only walk-through: scan, open issue, fix, undo, history', async (
   const detail = page.getByTestId('detail');
   await expect(page.locator('#detail-title')).toBeFocused();
 
-  // 3. Fix: Tab to "Fix this issue", Enter; Tab to "Apply fix", Enter.
+  // 3. Fix: Tab to "Preview fix", Enter; Tab to "Apply fix", Enter.
   const tabTo = async (name: string | RegExp, maxTabs = 25): Promise<void> => {
     const button = detail.getByRole('button', { name });
     for (
@@ -194,7 +194,7 @@ test('keyboard-only walk-through: scan, open issue, fix, undo, history', async (
     await expect(button).toBeFocused();
     await page.keyboard.press('Enter');
   };
-  await tabTo('Fix this issue');
+  await tabTo('Preview fix');
   await expect(detail.getByTestId('fix-plan')).toBeFocused();
   await expect(detail.getByTestId('fix-plan').getByTestId('diff')).toBeVisible();
   await tabTo('Apply fix', 3); // Next to the plan, not a wrap around the page.

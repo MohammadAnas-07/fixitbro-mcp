@@ -10,7 +10,7 @@ import { useApi } from './context';
 const UNDO_TOAST_MS = 10_000;
 
 /**
- * Dry run (plan + diff, no write), then apply that stored plan. Retry = plan again.
+ * Preview (plan + diff, no write), then apply that stored plan. Retry = plan again.
  * Mount per issue (key by issue id) so a plan never leaks to another issue.
  */
 export function useFixIssue(issueId: string) {

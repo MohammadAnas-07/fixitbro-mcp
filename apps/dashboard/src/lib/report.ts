@@ -56,3 +56,12 @@ export function copyForAi(issue: Issue): string {
   lines.push('Then call check_if_fixed with the issue id.');
   return redact(lines.join('\n'));
 }
+
+/**
+ * The MCP call to paste into the AI tool: preview_fix for autofix issues (diff, then apply_fix),
+ * read_file_and_fix for the rest (code context for an AI patch).
+ */
+export function fixCommand(issue: Pick<Issue, 'id' | 'fix_kind'>): string {
+  const tool = issue.fix_kind === 'autofix' ? 'preview_fix' : 'read_file_and_fix';
+  return `${tool} ${JSON.stringify({ issueId: issue.id })}`;
+}
