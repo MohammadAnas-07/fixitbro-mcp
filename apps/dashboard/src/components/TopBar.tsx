@@ -51,7 +51,6 @@ export function TopBar({
   state,
   connection,
   scan,
-  scanPrimary,
   fixAll,
   data,
   onPalette,
@@ -61,7 +60,6 @@ export function TopBar({
   connection: Connection;
   scan: ScanControl;
   /** Filled only when the page shows no main action of its own (one filled button per screen). */
-  scanPrimary: boolean;
   fixAll: FixAllControl;
   data: DataControl;
   onPalette: () => void;
@@ -117,7 +115,7 @@ export function TopBar({
           <span className="max-sm:sr-only">{state.fixing ? 'Fixing' : 'Fix all'}</span>
         </Button>
         <Button
-          variant={scanPrimary ? 'primary' : 'secondary'}
+          variant="primary"
           className="sm:w-32"
           onClick={scan.start}
           loading={scan.pending}
@@ -131,7 +129,6 @@ export function TopBar({
           label="More"
           side="bottom"
           align="end"
-          variant="ghost"
           items={[
             {
               id: 'pause',
@@ -167,7 +164,6 @@ export function TopBar({
           ]}
         />
         <Button
-          variant="ghost"
           className="max-sm:hidden"
           onClick={onPalette}
           aria-label="Open command palette, Ctrl K"
@@ -177,7 +173,6 @@ export function TopBar({
         </Button>
         {/* On phones the theme lives in Settings (and the palette), so the bar fits. */}
         <Button
-          variant="ghost"
           className="max-sm:hidden"
           onClick={toggle}
           aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}

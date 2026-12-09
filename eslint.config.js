@@ -2,7 +2,10 @@ import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
 import tseslint from 'typescript-eslint';
+
+const CLICK = ['onClick', 'onMouseDown', 'onMouseUp'];
 
 export default defineConfig(
   { ignores: ['**/dist/**', '**/coverage/**', '.tmp/**', '**/.vite-cache/**'] },
@@ -50,6 +53,16 @@ export default defineConfig(
   {
     files: ['apps/dashboard/src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
+  },
+  {
+    // Clickable things are real buttons or links (docs/design.md, Buttons).
+    files: ['apps/dashboard/src/**/*.tsx'],
+    plugins: { 'jsx-a11y': jsxA11y },
+    rules: {
+      'jsx-a11y/no-static-element-interactions': ['error', { handlers: CLICK }],
+      'jsx-a11y/no-noninteractive-element-interactions': ['error', { handlers: CLICK }],
+      'jsx-a11y/click-events-have-key-events': 'error',
+    },
   },
   prettier,
 );

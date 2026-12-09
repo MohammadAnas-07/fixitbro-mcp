@@ -78,6 +78,8 @@ export function CommandPalette({
         className="max-h-80 overflow-y-auto px-2 pb-2"
       >
         {list.map((cmd, i) => (
+          // Combobox pattern: keys go to the input (aria-activedescendant); a click is the mouse path.
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events
           <li
             key={cmd.id}
             id={`cmd-${cmd.id}`}

@@ -27,7 +27,7 @@ export function UndoToast({
         <Icon name="undo" />
         Undo
       </Button>
-      <Button variant="ghost" onClick={onDismiss} aria-label="Dismiss">
+      <Button onClick={onDismiss} aria-label="Dismiss">
         <Icon name="close" />
       </Button>
     </div>

@@ -13,7 +13,7 @@ FixItBro dashboard. Local only, runs at 127.0.0.1. One job: show what is broken,
 ## 2. Layout
 
 - Left sidebar (collapses to icons; labels stay as tooltips and for screen readers): Overview, then **Issues** (All issues, Console, Network, Server logs, Security, SEO, Assets) and **Workspace** (History, Settings), each with an icon and its open count.
-- Top bar (pinned with the scan and fix progress bars): status dot (live / scanning / paused / reconnecting / offline) with text, target URL, last scan time or "Scanning 3 of 8", Fix all (outline), Scan now (filled), More (pause/resume live updates, refresh data, keyboard shortcuts), Ctrl/Cmd+K, theme toggle. Disabled buttons carry a tooltip with the reason.
+- Top bar (pinned with the scan and fix progress bars): status dot (live / scanning / paused / reconnecting / offline) with text, target URL, last scan time or "Scanning 3 of 8", Fix all (Secondary), Scan now (Primary, always), More (Tertiary: pause/resume live updates, refresh data, keyboard shortcuts), Ctrl/Cmd+K, theme toggle. Disabled buttons carry a tooltip with the reason.
 - Main: live issue feed, grouped by severity (newest first inside a group) or one list sorted by newest, most seen or file. Severity tabs with counts; filters: search, category, status, file. Clicking a row opens its detail panel; clicking it again closes it.
 - Right panel (opens on click): file and line, evidence (redacted), why it matters, suggested fix, before/after diff, issue id and path with copy buttons, buttons: autofix issues get Preview fix (diff, writes nothing) then Apply fix; assisted and manual issues get Copy issue details as the primary (no disabled Fix). Undo, Copy fix command and Ignore live in More.
 - Overview (centered, max 1200px): one band with the health score and a plain-language label ("Needs attention: a few problems are worth fixing before you ship"; "No data" until a scan finishes), open issues, and counts by severity (each opens the filtered list); then "Fix these first" (top 5 open issues by severity, times seen, then auto-fixable) beside live Activity (last 6 scans, findings and fixes) and Recent fixes with Undo.
@@ -117,11 +117,28 @@ Self-hosted, OFL-licensed, no CDN (see `docs/LICENSES.md`).
 
 ### Shape, depth and spacing
 
-- Pill radius (9999px) for buttons, chips, filters, nav items and status/severity badges. 8px for cards, inputs, panels, dialogs, toasts and the diff block. Nothing else.
+- Pill radius (9999px) only for things you can click: buttons, filters, nav items. Status and severity badges are plain text, so they get the 4px tag radius and never a pill. 8px for cards, inputs, panels, dialogs, toasts and the diff block. Nothing else.
 - No glows or gradients. Layers on the page separate by a 1px border and a surface step (`bg` -> `panel` -> `raised`). The one shadow, `shadow-overlay` (scrim-tinted, soft), is for overlays only: menus, dialogs, toasts. Dialogs sit on a dim scrim.
 - Spacing on an 8px grid (8/16/24/32) with a 4px half step for tight inner gaps; style-lint rejects 12px and other off-grid steps. Large 80/120 spacing only on empty and onboarding screens.
-- One filled primary per screen (Von Restorff): Scan now in the top bar; it drops to an outline button while the detail panel (its fix action) or the first-run screen (its own Scan now) is shown. Everything else is outline or ghost.
+- At most one Primary per area (Von Restorff): Scan now in the top bar, the fix action in the detail panel, the dialog's confirm. Everything else is Secondary or Tertiary (see Buttons below).
 - Touch targets at least 44x44 px.
+
+### Buttons
+
+A user can always tell a button from plain text. Three levels only, all from `components/Button.tsx` (`<Button variant>`, or the `BUTTON` classes for buttons with their own layout such as feed rows, severity rows and tabs). No one-off button styles.
+
+| Level     | Look                                                       | Use                                                                                               |
+| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Primary   | Filled with the primary token (`accent`), max one per area | The main action: Scan now (top bar), Preview fix / Apply fix (detail panel), the dialog's confirm |
+| Secondary | 1px `line-control` border, icon plus label                 | Everything else: Fix all, copy and prompt buttons, filters, tabs, list rows, icon-only buttons    |
+| Tertiary  | No border, underlined text with an icon                    | Low-priority actions: More menus, table sort headers                                              |
+
+- Plain text never has a border, a pill shape or a pointer cursor. Badges use the 4px tag radius. Section labels (WHY IT MATTERS, WHAT TO DO, table headers that do not sort) use `label-mono`: small, muted, uppercase, never clickable.
+- Every clickable thing is a real `<button>` or `<a href>`, has a visible container (border or fill) or an underline, an icon where it helps, hover, active (press), focus-visible and disabled states, and a pointer cursor (`not-allowed` when disabled). Text links use the `.link` class (underlined).
+- Same action, same look and same name on every page: Scan now is always Primary; Get fix prompt (opens the prompt panel); Clear all filters; More is always Tertiary.
+- Top bar: only Scan now is Primary; Fix all is Secondary; More is Tertiary.
+- Exemption: nav links in the sidebar have no border. They are clearly clickable without one: icon plus label, a subtle fill on hover, a filled active state on the current page, a pointer cursor and the focus ring (`NAV_ITEM` / `NAV_CURRENT` in `Button.tsx`). Everything outside the nav follows the border rule.
+- Enforced by eslint (`jsx-a11y` rules: no click handlers on non-interactive elements) and by `tests/e2e/affordance.spec.ts`, which checks every page in both themes: each element with a click handler is a button or link, shows a border, fill or underline, and has a pointer cursor. Inside a `<nav>`, a hover or active fill also counts.
 
 ### Anti-template rules
 
@@ -155,7 +172,7 @@ No default Tailwind palette (it is reset in the tokens file, so `bg-blue-500` ge
 
 ## 12. Design laws -> where used
 
-- Von Restorff: one filled button per screen (Scan now, or the detail panel's fix action while it is open).
+- Von Restorff: one filled button per area (Scan now in the top bar, the fix action in the detail panel).
 - Hick's law (shell): the top bar shows Fix all and Scan now; pause, refresh and shortcuts sit under More.
 - Jakob's law: sidebar, tabs, tables, menus and toasts behave the way they do in other dashboards.
 - Miller's law: sidebar in groups of at most seven; "Fix these first" shows five; Activity shows six.

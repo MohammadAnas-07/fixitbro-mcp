@@ -5,6 +5,7 @@ import { useApi } from '../hooks/context';
 import { Button } from './Button';
 import { CopyButton, COPIED_MS } from './Copy';
 import { Dialog } from './Dialog';
+import { Icon } from './Icon';
 
 /** "N findings, about N tokens" (about 4 characters per token). */
 export function promptSize(findings: number, text: string): string {
@@ -36,13 +37,13 @@ export function PromptButton({
   return (
     <>
       <Button
-        variant="ghost"
         title={title}
         className={className}
         onClick={() => {
           setOpen(true);
         }}
       >
+        <Icon name="copy" />
         {label}
       </Button>
       {open && (
