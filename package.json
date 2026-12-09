@@ -1,6 +1,6 @@
 {
   "name": "fixitbro",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "MIT",
   "description": "MCP server for localhost debugging: console, network, server logs, security, SEO and asset checks with live dashboard and one-command fixes.",
   "type": "module",
