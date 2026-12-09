@@ -48,12 +48,13 @@ FixItBro is an MCP server that watches a localhost app, collects every error and
 | `scan_seo`          | Meta tags, robots, sitemap, canonical, OG, viewport, lang, alt text, indexing blockers.                                                                     |
 | `scan_assets`       | Broken images, missing alt, unsized/oversized/eager images, old formats, failed fonts/CSS/JS, favicon.                                                      |
 | `scan_dependencies` | Lockfile and `*`/`latest` ranges offline; `npm`/`pnpm audit` only with `ALLOW_NETWORK_AUDIT=true` and `confirm`.                                            |
-| `run_full_scan`     | All scanners (audit only when opted in): counts by severity and category, top 10, run id.                                                                   |
+| `run_full_scan`     | All scanners (audit only when opted in): score, counts by severity, top 5 rows, run id. `detail: "full"`, `limit`, `offset` page through the rest.          |
+| `get_finding`       | Full detail of one finding: evidence, hint, risk, suggested diff.                                                                                           |
 | `preview_fix`       | Plan + diff + risk for one autofix issue. Writes nothing; the plan is kept 15 minutes.                                                                      |
 | `apply_fix`         | Applies a stored plan or AI-supplied exact edits (same safety rules), verifies, rolls back on failure. First apply per issue is a dry run unless `confirm`. |
 | `fix_all`           | One command: plans every autofix issue, applies with backups, verifies, rolls back failures; lists manual and AI-patch issues. Dry run without `confirm`.   |
 | `undo_fix`          | Restores one fix (`fixId`) or a whole `fix_all` run (`runId`) from backup; refuses on conflict.                                                             |
-| `get_dashboard_url` | Returns the local dashboard URL with the session token.                                                                                                     |
+| `get_dashboard_url` | Opens the dashboard in the browser (not with `--no-open`, in CI or headless) and returns one line: the URL with the session token.                          |
 
 ### 5.3 Checks
 

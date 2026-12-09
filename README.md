@@ -88,17 +88,20 @@ Useful flags: `--yes` accepts the detected settings, `--target <url>` sets the d
 
 MCP tools:
 
-| Tool                                              | Purpose                                          |
-| ------------------------------------------------- | ------------------------------------------------ |
-| `run_full_scan`                                   | Runs the security, SEO and asset checks.         |
-| `get_console_errors`                              | Browser console errors with file and line.       |
-| `get_network_errors`                              | Failed requests, grouped by path.                |
-| `get_server_logs`                                 | Recent dev server log lines and detected errors. |
-| `scan_security`, `scan_seo`, `scan_assets`        | One scanner each.                                |
-| `scan_dependencies`                               | Lockfile and loose version ranges.               |
-| `get_dashboard_url`                               | Starts the dashboard and returns its link.       |
-| `preview_fix`, `apply_fix`, `fix_all`, `undo_fix` | Show, write, batch and revert fixes.             |
-| `read_file_and_fix`, `check_if_fixed`             | Give context for a code bug, then re-check it.   |
+| Tool                                              | Purpose                                        |
+| ------------------------------------------------- | ---------------------------------------------- |
+| `run_full_scan`                                   | Score, counts and top 5 findings (short text). |
+| `get_console_errors`                              | Browser console errors with file and line.     |
+| `get_network_errors`                              | Failed requests with a likely cause.           |
+| `get_server_logs`                                 | Detected errors and recent distinct log lines. |
+| `scan_security`, `scan_seo`, `scan_assets`        | One scanner each. `detail: "full"` for more.   |
+| `get_finding`                                     | Full detail of one finding by id.              |
+| `scan_dependencies`                               | Lockfile and loose version ranges.             |
+| `get_dashboard_url`                               | Opens the dashboard and returns its link.      |
+| `preview_fix`, `apply_fix`, `fix_all`, `undo_fix` | Show, write, batch and revert fixes.           |
+| `read_file_and_fix`, `check_if_fixed`             | Give context for a code bug, then re-check it. |
+
+Tool output is short text to save tokens; the dashboard keeps the full detail. In Claude Code the server also adds the prompts `/mcp__fixitbro__scan`, `/mcp__fixitbro__fix` and `/mcp__fixitbro__dashboard`.
 
 ## Troubleshooting
 
