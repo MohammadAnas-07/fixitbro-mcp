@@ -34,7 +34,7 @@ async function axe(page: Page, include?: string) {
         .map((a) => a.finished),
     ),
   );
-  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']);
+  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']);
   const result = await (include === undefined ? builder : builder.include(include)).analyze();
   return result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
 }
@@ -56,15 +56,15 @@ test('runs a scan; issues stream in and are announced', async ({ page }) => {
   await open(page, '/issues');
   const rows = page.locator('[data-issue-row]');
   const before = await rows.count();
-  const rescan = page.getByRole('button', { name: /Re-scan/ });
+  const rescan = page.getByRole('button', { name: /Scan now/ });
   await rescan.click();
   await expect(page.getByRole('progressbar', { name: 'Scan progress' })).toBeVisible();
   await expect(rows).not.toHaveCount(before);
   await expect(page.getByTestId('announcer')).toContainText(/New .* issue/);
   await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 45_000 });
   // Cooldown: the second scan is refused with a countdown, not queued.
-  await page.getByRole('button', { name: /Re-scan/ }).click();
-  await expect(page.getByText(/Wait \d+ s/)).toBeVisible();
+  await page.getByRole('button', { name: /Scan now/ }).click();
+  await expect(page.getByText(/Wait \d+ s/).first()).toBeVisible();
 });
 
 test('overview risk list: severity in a fixed column, every title starts on one line', async ({
@@ -136,8 +136,10 @@ test('ignore hides an issue; un-ignore brings it back', async ({ page }) => {
   const title = (await first.getByTestId('issue-title').innerText()).trim();
   const id = await first.getAttribute('data-issue-row');
   await first.click();
-  await page.getByRole('button', { name: 'More' }).click();
+  const detail = page.getByTestId('detail');
+  await detail.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Ignore issue' }).click();
+  await expect(detail.getByText(/Issue ignored/)).toBeVisible();
   await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(0);
   await page.getByLabel('Status').selectOption('ignored');
   // The panel stayed open on the ignored issue; its row comes back already expanded.
@@ -145,8 +147,8 @@ test('ignore hides an issue; un-ignore brings it back', async ({ page }) => {
     'aria-expanded',
     'true',
   );
-  await expect(page.getByTestId('detail')).toContainText(title);
-  await page.getByRole('button', { name: 'More' }).click();
+  await expect(detail).toContainText(title);
+  await detail.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Stop ignoring' }).click();
   await page.getByRole('button', { name: 'Clear all filters' }).click();
   await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(1);
@@ -276,7 +278,7 @@ test('placeholders keep text contrast (>= 4.5:1) in filters and the command pale
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('combobox', { name: 'Type a command' })).toBeVisible();
   const palette = await placeholderContrast(page);
-  expect(palette.map((p) => p.placeholder)).toContain('Re-scan, fix all, theme…');
+  expect(palette.map((p) => p.placeholder)).toContain('Scan now, fix all, theme…');
   const low = [...filters, ...palette].filter((p) => p.ratio < 4.5);
   expect(low).toEqual([]);
 });
@@ -290,7 +292,7 @@ test('command palette runs actions; invalid input shakes; focus returns', async 
   await expect(dialog).toBeVisible();
   const input = dialog.getByRole('combobox');
   await expect(input).toBeFocused();
-  await expect(input).toHaveAttribute('placeholder', /Re-scan/);
+  await expect(input).toHaveAttribute('placeholder', /Scan now/);
   await expect(dialog).toContainText('Enter run');
   await expect(dialog).toContainText('Esc close');
   await input.fill('nothing matches this');
@@ -337,21 +339,47 @@ test('404 page links back to Overview', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
 });
 
-test('axe: no serious or critical violations on Overview, feed and detail, dark and light', async ({
+test('axe (WCAG 2.2 AA): no serious or critical violations on every page and state, dark and light', async ({
   page,
 }) => {
+  const results: Record<string, string[]> = {};
+  const check = async (name: string, include?: string) => {
+    results[name] = (await axe(page, include)).map((v) => v.id);
+  };
   for (const theme of ['dark', 'light'] as const) {
     await page.addInitScript((t) => {
       localStorage.setItem('fixitbro-theme', t);
     }, theme);
-    await open(page);
-    expect(await axe(page)).toEqual([]);
+    for (const path of ['/', '/issues', '/history', '/settings', '/nope']) {
+      await open(page, path);
+      await page.locator('main h1').first().waitFor();
+      await check(`${theme} ${path}`);
+    }
     await open(page, '/issues');
-    expect(await axe(page)).toEqual([]);
     await page.locator('[data-issue-row]').first().click();
     await expect(page.getByTestId('detail')).toBeVisible();
-    expect(await axe(page, '[data-testid="detail"]')).toEqual([]);
+    await check(`${theme} detail`, '[data-testid="detail"]');
+    await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
+    await check(`${theme} top bar menu`, '[role="menu"]');
+    await page.keyboard.press('Escape');
+
+    // No data yet: first-run and empty states.
+    await page.route('**/api/state', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json()) as Record<string, unknown>;
+      await route.fulfill({ response: res, json: { ...body, runs: [], issues: [] } });
+    });
+    for (const path of ['/', '/issues', '/history']) {
+      await open(page, path);
+      await page.locator('main h1, main h2').first().waitFor();
+      await check(`${theme} no data ${path}`);
+      // Never "Healthy 100" without data.
+      if (path === '/') await expect(page.getByTestId('health-grade')).toHaveText('No data');
+    }
+    await page.unroute('**/api/state');
   }
+  console.log(`[axe] ${JSON.stringify(results)}`);
+  expect(Object.entries(results).filter(([, ids]) => ids.length > 0)).toEqual([]);
 });
 
 test('loads nothing from other origins: fonts are self-hosted; no CDNs, analytics or telemetry', async ({
