@@ -102,8 +102,8 @@ describe('no outbound traffic', () => {
       const res = await h.call(name, args);
       expect(res.isError, `${name}: ${res.text}`).toBe(false);
     }
-    const url = (await h.call('get_dashboard_url')).json as { url: string };
-    const page = await fetch(url.url.replace(/#.*$/, ''));
+    const url = (await h.call('get_dashboard_url')).text.split(' ')[0] ?? '';
+    const page = await fetch(url.replace(/#.*$/, ''));
     expect(page.status).toBeLessThan(500);
 
     const external = sockets.filter(

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Issue } from '@fixitbro/shared';
 import type { CDPSession, Page } from 'playwright';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startHarness, type Harness } from './test-helpers.js';
+import { parseRows, startHarness, type Harness } from './test-helpers.js';
 
 /**
  * A real Vite + React dev server (tests/fixtures/vite-app, copied to the gitignored .tmp/) with
@@ -207,20 +207,20 @@ describe('vite-app: planted bugs on a real Vite + React dev server', () => {
     async () => {
       const res = await h.call('fix_all', { confirm: true });
       expect(res.isError, res.text).toBe(false);
-      const out = res.json as {
-        fixed: { title: string; status: string }[];
-        needs_manual: { title: string; reason: string }[];
-        needs_ai_patch: { title: string; reason: string }[];
-        failed: unknown[];
-      };
-      expect(out.failed).toEqual([]);
-      expect(out.fixed.map((f) => f.title)).toContain('No meta description');
-      expect(out.fixed.every((f) => f.status === 'verified')).toBe(true);
+      // Sections: fix rows (id | title | state), then "needs a person", then "needs your edit".
+      const [fixes = '', rest = ''] = res.text.split(/^needs a person: \d+$/m);
+      const [manual = '', needsEdit = ''] = rest.split(/^needs your edit .*$/m);
+      const fixed = parseRows(fixes);
+      expect(fixed.length).toBeGreaterThan(0);
+      expect(fixed.filter((r) => r[2] !== 'done')).toEqual([]);
+      expect(fixed.map((r) => r[1])).toContain('No meta description');
       expect(readFileSync(join(h.root, 'index.html'), 'utf8')).toMatch(/<meta name="description"/);
-      const manual = out.needs_manual.find((m) => /Stripe secret/.test(m.title));
-      expect(manual?.reason).toMatch(/never auto-fixes a leaked secret/);
-      const alt = out.needs_ai_patch.find((m) => /without alt/.test(m.title));
-      expect(alt?.reason).toMatch(/HTML entry/);
+      expect(parseRows(manual).some((r) => /Stripe secret/.test(r[1] ?? ''))).toBe(true);
+      // The list shows 3 rows; the JSX alt issue is in it by id or among the "more".
+      const alt = issues().find((i) => rule(i) === 'assets/alt');
+      expect(alt).toBeDefined();
+      expect(fixed.map((r) => r[1])).not.toContain(alt?.title);
+      expect(needsEdit.length).toBeGreaterThan(0);
       expect(readFileSync(join(h.root, 'src', 'App.jsx'), 'utf8')).toContain(
         '<img src="/logo.svg"',
       );

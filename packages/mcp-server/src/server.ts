@@ -10,6 +10,8 @@ import { z } from 'zod';
 import { removeDashboardInfo, writeDashboardInfo } from './dashboard/handoff.js';
 import { DashboardServer } from './dashboard/server.js';
 import { FIX_TOOLS } from './fixTools.js';
+import type { Opener } from './openBrowser.js';
+import { registerPrompts } from './prompts.js';
 import { TOOLS, type ToolContext } from './tools.js';
 import { cleanText, UNTRUSTED_NOTE, untrusted } from './untrusted.js';
 
@@ -31,12 +33,15 @@ export function createFixItBro(
   config: Config,
   logger: Logger,
   opts: SessionOptions = {},
+  /** Opens the dashboard when get_dashboard_url is called; null or absent: never. */
+  opener: Opener | null = null,
 ): FixItBro {
   const session = new Session(config, logger, opts);
   const server = new McpServer(
     { name: 'fixitbro', version: VERSION },
     { capabilities: { tools: {} } },
   );
+  registerPrompts(server);
   const all = [...TOOLS, ...FIX_TOOLS];
   const tools = new Map(all.map((t) => [t.name, t]));
   let dashboard: Promise<DashboardServer> | null = null;
@@ -57,7 +62,16 @@ export function createFixItBro(
   };
   const ctx: ToolContext = {
     dashboardUrl: async () => (await startDashboard()).url,
-    state: { confirmedApply: false },
+    openUrl: (url) => {
+      if (opener === null) return false;
+      try {
+        opener(url);
+        return true;
+      } catch {
+        return false; // Opening must never fail the call.
+      }
+    },
+    state: { confirmedApply: false, dashboardOpenedAt: 0 },
   };
   const toolEvent = (tool: string, status: 'started' | 'ok' | 'failed') => {
     session.bus.emit({ type: 'tool.called', tool, status, at: new Date().toISOString() });
@@ -115,7 +129,19 @@ export function createFixItBro(
 function toInputSchema(schema: z.ZodObject): { type: 'object'; [key: string]: unknown } {
   const json: Record<string, unknown> = { ...z.toJSONSchema(schema, { io: 'input' }) };
   delete json.$schema;
-  return { ...json, type: 'object' };
+  return { ...(slim(json) as Record<string, unknown>), type: 'object' };
+}
+
+/** Drops the long uuid regex: format "uuid" says the same and the server validates input anyway. */
+function slim(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(slim);
+  if (node === null || typeof node !== 'object') return node;
+  const obj = node as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(obj)
+      .filter(([k]) => !(k === 'pattern' && obj.format === 'uuid'))
+      .map(([k, v]) => [k, slim(v)]),
+  );
 }
 
 function describeIssues(error: z.ZodError): string {
@@ -126,7 +152,7 @@ function describeIssues(error: z.ZodError): string {
 }
 
 function render(result: unknown, redactOutput: boolean): string {
-  const json = JSON.stringify(result);
+  const json = typeof result === 'string' ? result : JSON.stringify(result);
   const text = redactOutput ? redact(json) : json;
   if (text.length <= MAX_OUTPUT_CHARS) return text;
   return JSON.stringify({
