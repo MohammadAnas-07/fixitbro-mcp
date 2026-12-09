@@ -171,6 +171,8 @@
   --spacing-file-list: 10rem;
   --spacing-spinner-sm: 0.875rem;
   --spacing-dialog-top: 12vh;
+  /* Tallest a dialog gets: the viewport below its top gap and above the 1rem bottom padding. */
+  --spacing-dialog: calc(100dvh - var(--spacing-dialog-top) - 1rem);
   --spacing-bottom-nav: 4rem;
   /*
    * Pinned header height; the detail panel sticks below it. One row is 61px (44px controls, 8px

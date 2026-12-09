@@ -30,7 +30,7 @@ export function ShortcutList() {
 export function HelpDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Keyboard shortcuts" onClose={onClose}>
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4">
         <h2 className="text-lg font-medium">Keyboard shortcuts</h2>
         <ShortcutList />
         <Button className="self-end" onClick={onClose}>

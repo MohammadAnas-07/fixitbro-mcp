@@ -91,32 +91,43 @@ function PromptPanel({
   const prompt = build.data;
   return (
     <Dialog title="Fix prompt" onClose={onClose} className="max-w-2xl">
-      <div className="flex flex-col gap-4 p-4" data-testid="prompt-panel">
-        <h2 className="text-lg font-medium">Fix prompt</h2>
-        <p className="text-sm text-muted">
-          Paste this into your AI tool. Built from your findings.
-        </p>
-        {build.isError ? (
-          <p role="alert" className="text-sm text-sev-critical">
-            Could not build the prompt. Try again.
+      <div className="flex min-h-0 flex-col" data-testid="prompt-panel">
+        <div className="flex flex-col gap-2 px-4 pt-4">
+          <h2 className="text-lg font-medium">Fix prompt</h2>
+          <p className="text-sm text-muted">
+            Paste this into your AI tool. Built from your findings.
           </p>
-        ) : (
-          <textarea
-            ref={textRef}
-            readOnly
-            aria-label="Prompt text"
-            aria-busy={build.isPending || undefined}
-            value={prompt?.text ?? 'Building the prompt...'}
-            data-testid="prompt-text"
-            className="h-72 w-full resize-none overflow-auto rounded-card border border-line bg-raised p-4 font-mono text-xs"
-          />
-        )}
-        {prompt !== undefined && (
-          <p className="text-sm text-muted" data-testid="prompt-size">
-            {promptSize(prompt.findings, prompt.text)}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        </div>
+        {/* The body scrolls on short screens; the footer below keeps its own space. */}
+        <div
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+          data-testid="prompt-body"
+        >
+          {build.isError ? (
+            <p role="alert" className="text-sm text-sev-critical">
+              Could not build the prompt. Try again.
+            </p>
+          ) : (
+            <textarea
+              ref={textRef}
+              readOnly
+              aria-label="Prompt text"
+              aria-busy={build.isPending || undefined}
+              value={prompt?.text ?? 'Building the prompt...'}
+              data-testid="prompt-text"
+              className="h-72 w-full resize-none overflow-auto rounded-card border border-line bg-raised p-4 font-mono text-xs"
+            />
+          )}
+          {prompt !== undefined && (
+            <p className="text-sm text-muted" data-testid="prompt-size">
+              {promptSize(prompt.findings, prompt.text)}
+            </p>
+          )}
+        </div>
+        <div
+          className="flex flex-wrap items-center justify-end gap-2 border-t border-line p-4"
+          data-testid="prompt-footer"
+        >
           <p role="status" data-testid="prompt-toast" className="mr-auto text-sm text-muted">
             {copied ? 'Copied. Paste it into your AI tool.' : ''}
           </p>

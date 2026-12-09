@@ -116,6 +116,7 @@ export function Sidebar({
         <li className="flex-1 md:hidden">
           <Menu
             label="More"
+            icon="more"
             align="end"
             variant="nav"
             className={`w-full max-md:gap-1 max-md:px-1 max-md:text-xs ${inMore ? NAV_CURRENT : 'text-muted max-md:font-normal'}`}
