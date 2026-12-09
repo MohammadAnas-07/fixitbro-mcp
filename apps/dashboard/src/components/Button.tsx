@@ -16,12 +16,21 @@ export const BUTTON: Record<Variant, string> = {
   primary:
     'press cursor-pointer border border-transparent bg-accent text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60',
   secondary:
-    'press cursor-pointer border border-line-control bg-transparent text-fg hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60',
-  tertiary: `group press cursor-pointer border border-transparent bg-transparent text-fg hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60 ${UNDERLINE}`,
+    'press cursor-pointer border border-line-control text-fg hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60',
+  tertiary: `group press cursor-pointer border border-transparent text-fg hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60 ${UNDERLINE}`,
 };
 
+/**
+ * Sidebar nav items are not buttons and have no border: icon plus label, a subtle fill on hover,
+ * and NAV_CURRENT (filled) on the current page. Only inside the Sections nav (docs/design.md).
+ */
+export const NAV_ITEM =
+  'press cursor-pointer border border-transparent hover:bg-raised hover:text-fg disabled:cursor-not-allowed disabled:opacity-60';
+export const NAV_CURRENT = 'bg-raised font-medium text-fg';
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: Variant;
+  /** `nav` is for sidebar nav items only (the mobile More tab); never for actions. */
+  variant?: Variant | 'nav';
   /** Shows a spinner inside, keeps the width, disables the button. */
   loading?: boolean;
   /** Why the button is disabled, shown as a tooltip while it is (never a silent grey button). */
@@ -45,7 +54,7 @@ export function Button({
       type={type}
       disabled={disabled === true || loading}
       aria-busy={loading || undefined}
-      className={`relative inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-pill px-4 text-sm font-medium ${BUTTON[variant]} ${className}`}
+      className={`relative inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-pill px-4 text-sm font-medium ${variant === 'nav' ? NAV_ITEM : BUTTON[variant]} ${className}`}
       {...rest}
     >
       <span

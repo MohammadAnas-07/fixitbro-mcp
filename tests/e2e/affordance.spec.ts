@@ -2,7 +2,8 @@ import { startSeededApp, type E2eApp } from './app.js';
 import { expect, test, type Page } from './theme.js';
 
 // docs/design.md, Buttons: every clickable thing is a real button or link, shows a container or an
-// underline, and has a pointer cursor. One check per page, in both themes.
+// underline, and has a pointer cursor. One check per page, in both themes. The one exemption: items
+// inside a <nav> may have no border if they fill on hover or show a filled active state.
 
 let e2e: E2eApp;
 test.beforeAll(async () => {
@@ -19,9 +20,14 @@ async function open(page: Page, path: string): Promise<void> {
   await expect(page.getByTestId('connection')).toHaveText('Live');
 }
 
-/** Every visible clickable element that breaks the rule, as "tag|name: problem". */
+const CANDIDATE = 'data-nav-candidate';
+
+/**
+ * Every visible clickable element that breaks the rule, as "tag|name: problem". A borderless item
+ * inside a <nav> is not reported here: it is marked as a candidate for the hover check below.
+ */
 function offenders(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  return page.evaluate((candidate) => {
     const clickProps = ['onClick', 'onMouseDown', 'onMouseUp', 'onPointerDown', 'onPointerUp'];
     const hasClick = (el: Element) => {
       const key = Object.keys(el).find((k) => k.startsWith('__reactProps$'));
@@ -59,14 +65,40 @@ function offenders(page: Page): Promise<string[]> {
       const tag = el.tagName.toLowerCase();
       const real = el instanceof HTMLButtonElement || (el instanceof HTMLAnchorElement && el.href);
       if (!real) bad.push(`${tag}|${name}: click handler on a non-button`);
-      if (!affordance(el)) bad.push(`${tag}|${name}: no border, fill or underline`);
+      if (!affordance(el)) {
+        if (el.closest('nav') === null) bad.push(`${tag}|${name}: no border, fill or underline`);
+        else el.setAttribute(candidate, name);
+      }
       const disabled = el instanceof HTMLButtonElement && el.disabled;
       const cursor = getComputedStyle(el).cursor;
       if (cursor !== (disabled ? 'not-allowed' : 'pointer'))
         bad.push(`${tag}|${name}: cursor ${cursor}`);
     }
     return bad;
-  });
+  }, CANDIDATE);
+}
+
+/** Nav items without a border or active fill must fill on hover. */
+async function navWithoutHoverFill(page: Page): Promise<string[]> {
+  const bad: string[] = [];
+  const items = page.locator(`[${CANDIDATE}]`);
+  for (const item of await items.all()) {
+    await item.hover();
+    const filled = await expect
+      .poll(() =>
+        item.evaluate((el) => {
+          const bg = getComputedStyle(el).backgroundColor;
+          return bg !== 'transparent' && !/,\s*0\)$/.test(bg);
+        }),
+      )
+      .toBe(true)
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!filled) bad.push(`nav|${String(await item.getAttribute(CANDIDATE))}: no hover fill`);
+  }
+  return bad;
 }
 
 const PAGES: Record<string, { path: string; ready: (page: Page) => Promise<void> }> = {
@@ -111,5 +143,6 @@ for (const [name, { path, ready }] of Object.entries(PAGES)) {
     await open(page, path);
     await ready(page);
     expect(await offenders(page)).toEqual([]);
+    expect(await navWithoutHoverFill(page)).toEqual([]);
   });
 }

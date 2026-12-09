@@ -125,19 +125,20 @@ Self-hosted, OFL-licensed, no CDN (see `docs/LICENSES.md`).
 
 ### Buttons
 
-A user can always tell a button from plain text. Three levels only, all from `components/Button.tsx` (`<Button variant>`, or the `BUTTON` classes for buttons with their own layout such as feed rows, severity rows, tabs and nav links). No one-off button styles.
+A user can always tell a button from plain text. Three levels only, all from `components/Button.tsx` (`<Button variant>`, or the `BUTTON` classes for buttons with their own layout such as feed rows, severity rows and tabs). No one-off button styles.
 
-| Level     | Look                                                       | Use                                                                                                       |
-| --------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Primary   | Filled with the primary token (`accent`), max one per area | The main action: Scan now (top bar), Preview fix / Apply fix (detail panel), the dialog's confirm         |
-| Secondary | 1px `line-control` border, icon plus label                 | Everything else: Fix all, copy and prompt buttons, filters, tabs, nav links, list rows, icon-only buttons |
-| Tertiary  | No border, underlined text with an icon                    | Low-priority actions: More menus, table sort headers                                                      |
+| Level     | Look                                                       | Use                                                                                               |
+| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Primary   | Filled with the primary token (`accent`), max one per area | The main action: Scan now (top bar), Preview fix / Apply fix (detail panel), the dialog's confirm |
+| Secondary | 1px `line-control` border, icon plus label                 | Everything else: Fix all, copy and prompt buttons, filters, tabs, list rows, icon-only buttons    |
+| Tertiary  | No border, underlined text with an icon                    | Low-priority actions: More menus, table sort headers                                              |
 
 - Plain text never has a border, a pill shape or a pointer cursor. Badges use the 4px tag radius. Section labels (WHY IT MATTERS, WHAT TO DO, table headers that do not sort) use `label-mono`: small, muted, uppercase, never clickable.
 - Every clickable thing is a real `<button>` or `<a href>`, has a visible container (border or fill) or an underline, an icon where it helps, hover, active (press), focus-visible and disabled states, and a pointer cursor (`not-allowed` when disabled). Text links use the `.link` class (underlined).
 - Same action, same look and same name on every page: Scan now is always Primary; Get fix prompt (opens the prompt panel); Clear all filters; More is always Tertiary.
 - Top bar: only Scan now is Primary; Fix all is Secondary; More is Tertiary.
-- Enforced by eslint (`jsx-a11y` rules: no click handlers on non-interactive elements) and by `tests/e2e/affordance.spec.ts`, which checks every page in both themes: each element with a click handler is a button or link, shows a border, fill or underline, and has a pointer cursor.
+- Exemption: nav links in the sidebar have no border. They are clearly clickable without one: icon plus label, a subtle fill on hover, a filled active state on the current page, a pointer cursor and the focus ring (`NAV_ITEM` / `NAV_CURRENT` in `Button.tsx`). Everything outside the nav follows the border rule.
+- Enforced by eslint (`jsx-a11y` rules: no click handlers on non-interactive elements) and by `tests/e2e/affordance.spec.ts`, which checks every page in both themes: each element with a click handler is a button or link, shows a border, fill or underline, and has a pointer cursor. Inside a `<nav>`, a hover or active fill also counts.
 
 ### Anti-template rules
 
