@@ -5,7 +5,7 @@ const SHORTCUTS = [
   ['Ctrl/Cmd + K', 'Open the command palette'],
   ['j / k', 'Next / previous issue'],
   ['Enter', 'Open the focused issue'],
-  ['r', 'Re-scan'],
+  ['r', 'Scan now'],
   ['?', 'Show this help'],
   ['Esc', 'Close a dialog or the detail panel'],
 ] as const;

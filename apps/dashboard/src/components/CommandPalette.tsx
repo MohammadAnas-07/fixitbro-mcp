@@ -47,7 +47,7 @@ export function CommandPalette({
           aria-describedby={list.length === 0 ? 'palette-empty' : undefined}
           aria-invalid={list.length === 0 || undefined}
           autoComplete="off"
-          placeholder="Re-scan, fix all, theme…"
+          placeholder="Scan now, fix all, theme…"
           className={`mt-1 min-h-11 w-full rounded-card border border-line-control bg-bg px-4 text-sm ${shake ? 'anim-shake' : ''}`}
           value={query}
           onAnimationEnd={() => {

@@ -26,6 +26,17 @@ const PATHS = {
   pause: 'M8 5v14 M16 5v14',
   play: 'M7 4l13 8-13 8z',
   sync: 'M4 12a8 8 0 0 1 14-5.3 M18 3v4h-4 M20 12a8 8 0 0 1-14 5.3 M6 21v-4h4',
+  // Navigation.
+  grid: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z',
+  list: 'M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01',
+  terminal: 'M4 5h16v14H4z M7 9l3 3-3 3 M12 15h5',
+  globe:
+    'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M3 12h18 M12 3c3 3.5 3 14.5 0 18 M12 3c-3 3.5-3 14.5 0 18',
+  server: 'M4 4h16v6H4z M4 14h16v6H4z M8 7h.01 M8 17h.01',
+  image: 'M4 5h16v14H4z M4 16l5-5 4 4 2-2 5 5 M15.5 9a.5.5 0 1 0 0 .01',
+  clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7v5l3 2',
+  gear: 'M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1 7 17 M17 7l2.1-2.1',
+  sidebar: 'M4 4h16v16H4z M9 4v16',
 } as const;
 
 export type IconName = keyof typeof PATHS;

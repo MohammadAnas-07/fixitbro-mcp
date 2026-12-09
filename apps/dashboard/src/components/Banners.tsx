@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useNow } from '../hooks/timing';
 import { timeAgo } from '../lib/format';
 import type { Connection } from '../hooks/useLiveEvents';
 import type { LiveState } from '../state/live';
@@ -6,19 +6,6 @@ import { Button } from './Button';
 
 const STALE_MS = 5 * 60_000;
 const SLOW_SCAN_MS = 120_000;
-
-function useNow(everyMs: number): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-    }, everyMs);
-    return () => {
-      clearInterval(t);
-    };
-  }, [everyMs]);
-  return now;
-}
 
 function Banner({ tone, children }: { tone: 'warn' | 'info'; children: React.ReactNode }) {
   return (
