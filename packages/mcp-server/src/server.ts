@@ -41,7 +41,7 @@ export function createFixItBro(
     { name: 'fixitbro', version: VERSION },
     { capabilities: { tools: {} } },
   );
-  registerPrompts(server);
+  registerPrompts(server, session);
   const all = [...TOOLS, ...FIX_TOOLS];
   const tools = new Map(all.map((t) => [t.name, t]));
   let dashboard: Promise<DashboardServer> | null = null;

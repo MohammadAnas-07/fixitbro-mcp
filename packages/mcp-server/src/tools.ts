@@ -1,5 +1,6 @@
-import type { Issue } from '@fixitbro/shared';
+import { PromptKindSchema, type Issue } from '@fixitbro/shared';
 import {
+  fixHistory,
   type FixSuggestion,
   type LogLine,
   type NetworkCause,
@@ -24,6 +25,7 @@ import {
   UNTRUSTED_LINE,
   where,
 } from './compact.js';
+import { buildFixPrompt, topPromptKind } from './fixPrompt.js';
 import { untrusted, untrustedOrNull } from './untrusted.js';
 
 export const MAX_ITEMS = 50;
@@ -206,7 +208,22 @@ export const TOOLS: ToolDef[] = [
     name: 'get_finding',
     description: 'Full detail of one finding by id.',
     input: z.strictObject({ id: issueId }),
-    run: (session, input) => Promise.resolve(findingText(session.getIssue(input.id))),
+    run: (session, input) => {
+      const issue = session.getIssue(input.id);
+      return Promise.resolve(findingText(issue, fixHistory(issue, session.store.listFixes())));
+    },
+  }),
+  define({
+    name: 'get_fix_prompt',
+    description:
+      'Builds one ready-to-paste fix prompt from real findings. Only on request. kind: seo, ui_ux, security, performance, errors, system_design.',
+    input: z.strictObject({
+      kind: PromptKindSchema,
+      findingIds: z.array(issueId).min(1).max(50).optional(),
+      scope: z.string().min(1).max(200).optional(),
+      detail: z.enum(['summary', 'full']).default('summary'),
+    }),
+    run: (session, input) => Promise.resolve(buildFixPrompt(session, input)),
   }),
   define({
     name: 'check_if_fixed',
@@ -365,6 +382,7 @@ function scanText(
     more === '' ? '' : `${more} Use get_finding({id}) for one finding.`,
     ...notes,
     ...sayLines(issues, fixable, withRun),
+    promptHint(issues),
   ]
     .filter((p) => p !== '')
     .join('\n');
@@ -384,7 +402,15 @@ function sayLines(issues: readonly Issue[], fixable: number, dashboard: boolean)
   ];
 }
 
-function findingText(i: Issue): string {
+/** One short line offering get_fix_prompt, only when something can be fixed (autofix or assisted). */
+function promptHint(issues: readonly Issue[]): string {
+  const actionable = issues.filter((i) => i.fix_kind !== 'manual');
+  return actionable.length === 0
+    ? ''
+    : `Need a ready prompt? get_fix_prompt kind=${topPromptKind(actionable)}`;
+}
+
+function findingText(i: Issue, history: readonly string[]): string {
   const diff = i.suggestion?.diff;
   return [
     UNTRUSTED_LINE,
@@ -397,6 +423,7 @@ function findingText(i: Issue): string {
     ...(i.suggestion === undefined
       ? []
       : [`cause: ${line(i.suggestion.cause, 300)}`, ...(diff ? [compactDiff(diff)] : [])]),
+    ...history.map((h) => line(h, 200)),
   ].join('\n');
 }
 
