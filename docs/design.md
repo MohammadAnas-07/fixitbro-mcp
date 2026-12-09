@@ -13,9 +13,9 @@ FixItBro dashboard. Local only, runs at 127.0.0.1. One job: show what is broken,
 ## 2. Layout
 
 - Left sidebar (persistent): Overview, Console, Network, Server logs, Security, SEO, Assets, History, Settings.
-- Top bar: target URL, status dot (connected / scanning / offline), Re-scan button, Ctrl/Cmd+K, theme toggle.
-- Main: live issue feed (newest first), grouped by severity. Filters: severity, type, status, file.
-- Right panel (opens on click): file and line, evidence (redacted), why it matters, suggested fix, before/after diff, buttons: autofix issues get Fix this issue + Dry run; assisted and manual issues get Copy for AI as the primary (no disabled Fix). Undo and Ignore live in More.
+- Top bar: target URL, status dot (live / scanning / paused / offline), Fix all, Re-scan, pause/resume live updates, refresh data, Ctrl/Cmd+K, theme toggle.
+- Main: live issue feed, grouped by severity (newest first inside a group) or one list sorted by newest, most seen or file. Severity tabs with counts; filters: search, category, status, file. Clicking a row opens its detail panel; clicking it again closes it.
+- Right panel (opens on click): file and line, evidence (redacted), why it matters, suggested fix, before/after diff, issue id and path with copy buttons, buttons: autofix issues get Preview fix (diff, writes nothing) then Apply fix; assisted and manual issues get Copy for AI as the primary (no disabled Fix). Undo, Copy fix command and Ignore live in More.
 - Overview: health score, counts by severity, "Production risk" list (leaks, broken images, missing meta, indexing blockers), last scan time.
 - Mobile: sidebar becomes a bottom bar of four tabs (Overview, All issues, Security, History) plus "More" for the rest; filters sit behind a "Filters" toggle; Clear all shows only while a filter is active; detail panel becomes full screen.
 
@@ -74,8 +74,10 @@ Info notices use `#D3E0F5` (light) / `#262C33` (dark) fills; success uses the sa
 
 ## 8. Command palette (Ctrl/Cmd+K) and shortcuts
 
-Actions: Re-scan, Fix all, Go to section, Filter by severity, Toggle theme, Copy report.
-Shortcuts: `j/k` move in feed, `Enter` open, `f` fix, `u` undo, `r` re-scan, `?` shows shortcut help.
+Actions: Re-scan, Fix all, Go to section, Filter by severity, Clear all filters, Pause/Resume live updates, Refresh data, Toggle theme, Show keyboard shortcuts. A command that would do nothing (going to the page you are on, clearing no filters) is not listed.
+Shortcuts: `j/k` move in feed, `Enter` open, `r` re-scan, `?` shows shortcut help, `Esc` closes.
+
+Every control does something visible: `tests/e2e/controls.spec.ts` activates each button, link, tab, select and input on every page and fails if nothing changed. No placeholder or "coming soon" controls.
 
 ## 9. Visual style
 
@@ -153,12 +155,12 @@ No default Tailwind palette (it is reset in the tokens file, so `bg-blue-500` ge
 - Von Restorff: one filled button per screen (Fix all, or Fix this while the detail panel is open).
 - Zeigarnik: scan and fix progress bar, "3 of 8 fixed" checklist.
 - Progressive disclosure: feed shows title and severity; detail panel shows evidence and diff.
-- Hick's law: max 3 primary actions per issue (autofix: Fix, Dry run, More; others: Copy for AI, More); Undo, Ignore and the secondary copy go in More.
+- Hick's law: max 2 primary actions per issue (autofix: Preview fix, More; others: Copy for AI, More); Undo, Ignore and the secondary copies go in More.
 - Fitts's law: large Fix button at the bottom of the detail panel, near the thumb on mobile.
 - Proximity and common region: evidence, diff and actions grouped in divided sections of the detail panel.
 - Recognition over recall: command palette lists every action by name.
 - Pareto: Critical and High issues always on top; Fix all targets them first.
-- Default effect: dry run is on by default for the first fix.
+- Default effect: the first fix step is always a preview; nothing is written until Apply fix.
 - Tesler's law: tool detects the file, line and fix; user just approves.
 - Cognitive load: one panel open at a time.
 - Aesthetic-usability: consistent spacing, type and icons.

@@ -44,6 +44,16 @@ You need Node 22 or newer, an MCP client and your app's dev server.
 5. Say "run full scan". You get counts by severity and the top issues.
 6. Say "fix all". FixItBro shows a dry run first, so you see every change before it writes.
 
+## The dashboard
+
+Say "open the fixitbro dashboard" or run `npx fixitbro dashboard`. It runs on 127.0.0.1 only.
+
+- Overview: health score, open issues by severity and the production risks.
+- Issues: severity tabs with counts, search, category, status and file filters, and sort by severity, newest, most seen or file. Click an issue to open it, click again to close it.
+- Detail: evidence (redacted), why it matters, the suggested fix, and copy buttons for the issue id, the path and the fix command (`preview_fix {"issueId":"…"}`) to paste into your AI tool.
+- Fixes: Preview fix shows the diff and writes nothing; Apply fix writes it with a backup. Undo is in the toast, the More menu and History. Fix all asks first and lists the files.
+- Top bar: Re-scan, pause and resume live updates, refresh data, the command palette (Ctrl/Cmd+K) and the theme toggle. Press `?` for shortcuts.
+
 ## Use it with other tools
 
 `init` prints the config and the file it belongs in. It writes nothing for these clients.
