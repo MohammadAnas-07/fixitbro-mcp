@@ -47,7 +47,7 @@ function IssuesLink({ children }: { children: ReactNode }) {
         e.preventDefault();
         navigate('/issues');
       }}
-      className="link text-sm"
+      className="link inline-flex min-h-11 items-center text-sm"
     >
       {children}
     </a>
@@ -117,14 +117,17 @@ export function OverviewPage() {
           </h2>
           <ul className="grid grid-cols-sev-counts gap-x-6 gap-y-1">
             {SEVERITIES.slice(0, 4).map((s) => (
-              <li key={s} className="col-span-2 grid grid-cols-subgrid">
+              <li
+                key={s}
+                className="col-span-2 grid grid-cols-subgrid"
+                title={scanned ? undefined : 'Run a scan first'}
+              >
                 <button
                   type="button"
                   disabled={!scanned}
                   onClick={() => {
                     showSeverity(s);
                   }}
-                  aria-label={`Show ${s} issues: ${scanned ? String(state.counts.by_severity[s]) : 'no data'}`}
                   className="press col-span-2 grid min-h-11 grid-cols-subgrid items-center rounded-pill px-2 hover:bg-raised disabled:hover:bg-transparent"
                 >
                   <span className="justify-self-start">
@@ -132,6 +135,7 @@ export function OverviewPage() {
                   </span>
                   <span className="text-right font-mono text-sm tabular-nums">
                     {scanned ? state.counts.by_severity[s] : '—'}
+                    <span className="sr-only"> issues, show them</span>
                   </span>
                 </button>
               </li>

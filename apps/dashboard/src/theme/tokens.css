@@ -170,9 +170,12 @@
   --spacing-spinner-sm: 0.875rem;
   --spacing-dialog-top: 12vh;
   --spacing-bottom-nav: 4rem;
-  /* Top bar height (44px controls + 8px padding each side + 1px border); the detail panel sticks below it. */
+  /*
+   * Pinned header height; the detail panel sticks below it. One row is 61px (44px controls, 8px
+   * padding each side, 1px border); useTopbarHeight replaces it with the measured height.
+   */
   --spacing-topbar: 3.8125rem;
-  --spacing-panel: calc(100dvh - 3.8125rem);
+  --spacing-panel: calc(100dvh - var(--spacing-topbar));
   /* Fits the widest severity badge ("Critical"), so text after a badge column lines up. */
   --spacing-sev-badge: 5.5rem;
   /* Tables: the scroll box height (header sticks inside it) and the width below which it scrolls sideways. */
@@ -180,8 +183,7 @@
   --spacing-table-min: 36rem;
 
   /* Layout grids. */
-  --grid-template-columns-feed-detail: minmax(0, 1fr) minmax(20rem, 27.5rem);
-  /* Desktop: a wider detail panel (min 460px) so diffs and evidence wrap less. */
+  /* From 1024px: feed beside a detail panel of at least 460px (below that the panel is an overlay). */
   --grid-template-columns-feed-detail-wide: minmax(0, 1fr) minmax(28.75rem, 32rem);
   --grid-template-columns-label-value: auto 1fr;
   /* Overview, wide screens: the "Fix these first" list, then activity and recent fixes. */

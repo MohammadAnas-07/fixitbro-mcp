@@ -19,7 +19,7 @@ FixItBro dashboard. Local only, runs at 127.0.0.1. One job: show what is broken,
 - Overview (centered, max 1200px): one band with the health score and a plain-language label ("Needs attention: a few problems are worth fixing before you ship"; "No data" until a scan finishes), open issues, and counts by severity (each opens the filtered list); then "Fix these first" (top 5 open issues by severity, times seen, then auto-fixable) beside live Activity (last 6 scans, findings and fixes) and Recent fixes with Undo.
 - History: fix runs with Undo, and scans as a table (sticky header, sortable columns, Up/Down and Enter/Space to select a row and see its severity breakdown, 10 rows a page; scrolls sideways on narrow screens).
 - Issues: page title, then the filters; the feed renders 50 rows and a "Show more" button adds 50 at a time. Filters and theme are remembered in localStorage.
-- Mobile: sidebar becomes a bottom bar of four tabs (Overview, All issues, Security, History) plus "More" for the rest; filters sit behind a "Filters" toggle; Clear all shows only while a filter is active; detail panel becomes full screen.
+- Mobile: sidebar becomes a bottom bar of four tabs (Overview, All issues, Security, History) plus "More" for the rest; filters sit behind a "Filters" toggle; Clear all shows only while a filter is active. Below 1024px the detail panel is a full-screen overlay (so the feed never gets squeezed); from 1024px it sits beside the feed, pinned under the top bar.
 
 ## 3. Issue states
 
@@ -160,9 +160,9 @@ No default Tailwind palette (it is reset in the tokens file, so `bg-blue-500` ge
 - Jakob's law: sidebar, tabs, tables, menus and toasts behave the way they do in other dashboards.
 - Miller's law: sidebar in groups of at most seven; "Fix these first" shows five; Activity shows six.
 - Similarity: one name and icon per action everywhere (Scan now in the top bar, first-run screen, empty state and palette).
-- Doherty threshold: every action answers within 400 ms (spinner in the button, "Refreshing…", copied/ignored confirmations, optimistic row state).
+- Doherty threshold: every action answers within 400 ms (spinner in the button, "Refreshing…", copied/ignored confirmations, live fix step on the row).
 - Error prevention: Fix all confirms with the file list; fixes undo; disabled buttons say why.
-- Visibility of system status: status dot, last scan time or scan progress and fix progress stay pinned at the top.
+- Visibility of system status: status dot, last scan time or scan progress and fix progress stay pinned at the top; scan start and end are announced in a live region.
 - Zeigarnik: scan and fix progress bar, "3 of 8 fixed" checklist.
 - Progressive disclosure: feed shows title and severity; detail panel shows evidence and diff.
 - Hick's law: max 2 primary actions per issue (autofix: Preview fix, More; others: Copy for AI, More); Undo, Ignore and the secondary copies go in More.

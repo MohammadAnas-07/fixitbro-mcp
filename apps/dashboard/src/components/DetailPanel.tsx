@@ -81,7 +81,7 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-/** Right panel (full screen on mobile). */
+/** Right panel on wide (lg) screens; a full-screen overlay below that. */
 export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const ignore = useIgnore();
@@ -98,7 +98,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
       id="detail"
       aria-labelledby="detail-title"
       data-testid="detail"
-      className="anim-panel flex flex-col gap-4 overflow-y-auto border-line bg-panel p-6 max-md:fixed max-md:inset-0 max-md:z-40 md:sticky md:top-topbar md:max-h-panel md:self-start md:border-l"
+      className="anim-panel flex flex-col gap-4 overflow-y-auto border-line bg-panel p-6 max-lg:fixed max-lg:inset-0 max-lg:z-40 lg:sticky lg:top-topbar lg:max-h-panel lg:self-start lg:border-l"
     >
       <div className="flex items-start gap-2">
         <h2

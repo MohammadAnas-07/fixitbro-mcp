@@ -135,9 +135,7 @@ export function IssuesPage({
   }
 
   return (
-    <div
-      className={`grid min-h-0 flex-1 ${selected ? 'md:grid-cols-feed-detail lg:grid-cols-feed-detail-wide' : ''}`}
-    >
+    <div className={`grid min-h-0 flex-1 ${selected ? 'lg:grid-cols-feed-detail-wide' : ''}`}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-6 max-sm:pt-4">
           <h1 className="font-display text-title">{title ?? 'Issues'}</h1>

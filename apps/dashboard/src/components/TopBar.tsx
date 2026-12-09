@@ -89,7 +89,7 @@ export function TopBar({
           {state.target_url}
         </span>
         <span
-          className="shrink-0 font-mono text-xs whitespace-nowrap text-muted max-sm:hidden"
+          className="shrink-0 font-mono text-xs whitespace-nowrap text-muted"
           data-testid="scan-state"
         >
           {scanLine(state, now)}

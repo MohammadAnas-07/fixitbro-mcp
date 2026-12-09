@@ -89,7 +89,8 @@ export function Sidebar({
                 }}
                 className={`flex min-h-11 items-center gap-2 rounded-pill px-4 text-sm max-md:flex-col max-md:justify-center max-md:gap-1 max-md:px-1 max-md:py-1 max-md:text-xs ${collapsed ? 'md:justify-center md:px-0' : ''} ${current ? 'bg-raised font-medium text-fg' : 'text-muted hover:bg-raised hover:text-fg'}`}
               >
-                <Icon name={item.icon} className={`size-4 ${current ? 'text-fg' : 'text-icon'}`} />
+                {/* currentColor: in the collapsed sidebar the icon is the only visible mark, so it keeps text contrast. */}
+                <Icon name={item.icon} className="size-4" />
                 {tab === null ? (
                   <span className={`flex-1 ${hideWhenCollapsed}`}>{item.label}</span>
                 ) : (

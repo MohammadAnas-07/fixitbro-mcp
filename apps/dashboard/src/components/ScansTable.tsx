@@ -110,7 +110,7 @@ export function ScansTable({ runs }: { runs: readonly Run[] }) {
                   onKeyDown={(e) => {
                     onRowKey(e, i, run.id);
                   }}
-                  className={`cursor-pointer border-t border-line first:border-t-0 hover:bg-raised ${open ? 'bg-raised' : ''}`}
+                  className={`h-11 cursor-pointer border-t border-line first:border-t-0 hover:bg-raised ${open ? 'bg-raised' : ''}`}
                 >
                   <td className="px-4 py-2 whitespace-nowrap">{timeAgo(run.started_at)}</td>
                   <td className="px-4 py-2 font-medium">{RUN_LABEL[run.status]}</td>

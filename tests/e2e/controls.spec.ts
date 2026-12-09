@@ -234,7 +234,7 @@ const SCENES: Record<string, Scene> = {
   overview: {
     path: '/',
     scope: 'main',
-    expects: [/^risk-row$/, /^button\|Show critical issues/, /^a\|All issues/],
+    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/],
   },
   'issues: tabs, search, filters, sort, rows': {
     path: '/issues',

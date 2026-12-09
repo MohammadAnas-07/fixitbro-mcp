@@ -23,6 +23,7 @@ import {
 import { useLiveEvents } from './hooks/useLiveEvents';
 import { navigate, useRoute } from './hooks/useRoute';
 import { useShortcuts } from './hooks/useShortcuts';
+import { useTopbarHeight } from './hooks/useTopbarHeight';
 import { setTheme } from './hooks/useTheme';
 import { useDelayedFlag } from './hooks/timing';
 import { ApiError } from './lib/api';
@@ -102,6 +103,8 @@ function Shell({ state }: { state: LiveState }) {
   const startId = useRef(state.last_event_id);
   const [attempt, setAttempt] = useState(0);
   const [paused, setPaused] = useState(false);
+  const pinned = useRef<HTMLDivElement>(null);
+  useTopbarHeight(pinned);
   const connection = useLiveEvents(startId.current, attempt, paused);
   const query = useDashboard();
   const togglePause = () => {
@@ -236,7 +239,7 @@ function Shell({ state }: { state: LiveState }) {
       <Sidebar route={route} openCounts={openCounts} />
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Status stays in view while the page scrolls: connection, scan state, progress. */}
-        <div className="sticky top-0 z-20">
+        <div ref={pinned} className="sticky top-0 z-20">
           <TopBar
             state={state}
             connection={connection}

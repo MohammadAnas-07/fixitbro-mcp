@@ -3,6 +3,7 @@ import { timeAgo } from '../lib/format';
 import type { Connection } from '../hooks/useLiveEvents';
 import type { LiveState } from '../state/live';
 import { Button } from './Button';
+import { Icon } from './Icon';
 
 const STALE_MS = 5 * 60_000;
 const SLOW_SCAN_MS = 120_000;
@@ -60,7 +61,8 @@ export function Banners({
             example <code className="font-mono">pnpm dev</code>), then retry.
           </span>
           <Button onClick={onRescan} disabled={scanDisabled}>
-            Retry scan
+            <Icon name="refresh" />
+            Scan now
           </Button>
         </Banner>
       )}
@@ -85,7 +87,8 @@ export function Banners({
         <Banner tone="info">
           <span>Showing results from {timeAgo(finished.finished_at, now)}.</span>
           <Button onClick={onRescan} disabled={scanDisabled}>
-            Refresh results
+            <Icon name="refresh" />
+            Scan now
           </Button>
         </Banner>
       )}
