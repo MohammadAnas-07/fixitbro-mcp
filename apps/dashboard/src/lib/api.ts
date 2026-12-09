@@ -7,6 +7,7 @@ import {
   type FixAllPreview,
   type FixPlanView,
   type Issue,
+  type PromptKind,
 } from '@fixitbro/shared/wire';
 import { z } from 'zod';
 
@@ -29,6 +30,7 @@ const STATE_TIMEOUT_MS = 10_000;
 const IgnoreResponse = z.object({ issue: IssueSchema });
 const DryRunResponse = z.object({ plan: FixPlanViewSchema });
 const UndoResponse = z.object({ undone: z.array(z.uuid()) });
+const PromptResponse = z.object({ text: z.string().max(20_000) });
 const ErrorBody = z.object({ error: z.string().max(500) });
 
 async function errorDetail(res: Response): Promise<string | null> {
@@ -102,6 +104,14 @@ export function createApi(token: string, fetchFn: FetchFn = (u, i) => fetch(u, i
     },
     async fixAll(): Promise<void> {
       await post('/api/fix-all', { confirm: true });
+    },
+    /** A ready fix prompt for one kind, from all its open findings or the given ids. */
+    async prompt(kind: PromptKind, findingIds?: readonly string[]): Promise<string> {
+      const res = await post(
+        '/api/prompt',
+        findingIds === undefined ? { kind } : { kind, findingIds },
+      );
+      return (await parse(res, PromptResponse)).text;
     },
     /** A fix id or a fix_all run id. */
     async undo(id: string): Promise<string[]> {

@@ -2,6 +2,7 @@ import type { Severity } from '@fixitbro/shared/wire';
 import type { ReactNode } from 'react';
 import { SeverityBadge } from '../components/Badges';
 import { FixHistory } from '../components/fix/FixHistory';
+import { PromptButton } from '../components/PromptButton';
 import { Icon } from '../components/Icon';
 import { useUi } from '../hooks/context';
 import { useLoadedDashboard } from '../hooks/useDashboard';
@@ -148,7 +149,15 @@ export function OverviewPage() {
         <Section
           id="first"
           title="Fix these first"
-          aside={scanned && first.length > 0 && <IssuesLink>All issues</IssuesLink>}
+          aside={
+            scanned &&
+            first.length > 0 && (
+              <span className="flex items-center gap-2">
+                <PromptButton kind="system_design" findingIds={first.map((i) => i.id)} />
+                <IssuesLink>All issues</IssuesLink>
+              </span>
+            )
+          }
         >
           {!scanned ? (
             <p className="rounded-card border border-line bg-panel p-4 text-sm text-muted">

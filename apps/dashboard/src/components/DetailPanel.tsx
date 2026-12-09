@@ -1,4 +1,4 @@
-import type { Issue } from '@fixitbro/shared/wire';
+import { promptKindOf, type Issue } from '@fixitbro/shared/wire';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useIgnore } from '../hooks/useActions';
 import { useLoadedDashboard } from '../hooks/useDashboard';
@@ -9,6 +9,7 @@ import { copyForAi, fixCommand } from '../lib/report';
 import { SeverityBadge, StatusBadge } from './Badges';
 import { Button } from './Button';
 import { Icon } from './Icon';
+import { PromptButton } from './PromptButton';
 
 const DiffView = lazy(() => import('./DiffView').then((m) => ({ default: m.DiffView })));
 
@@ -171,6 +172,11 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
       </Card>
       <Card title="What to do">
         <p className="text-sm">{issue.fix_hint}</p>
+        <PromptButton
+          kind={promptKindOf(issue.type)}
+          findingIds={[issue.id]}
+          className="self-start"
+        />
       </Card>
       <Card title="Suggested fix">
         {issue.suggestion === undefined ? (
