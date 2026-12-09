@@ -160,7 +160,10 @@ test('ignore hides an issue; un-ignore brings it back', async ({ page }) => {
   await expect(detail).toContainText(title);
   await detail.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Stop ignoring' }).click();
-  await page.getByRole('button', { name: 'Clear all filters' }).click();
+  await page
+    .getByRole('search', { name: 'Filter issues' })
+    .getByRole('button', { name: 'Clear all filters' })
+    .click();
   await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(1);
 });
 
