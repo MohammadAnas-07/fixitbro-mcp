@@ -15,7 +15,7 @@ import { registerPrompts } from './prompts.js';
 import { TOOLS, type ToolContext } from './tools.js';
 import { cleanText, UNTRUSTED_NOTE, untrusted } from './untrusted.js';
 
-export const VERSION = '0.2.4';
+export const VERSION = '0.3.0';
 /** Hard cap on one tool response, in characters. */
 export const MAX_OUTPUT_CHARS = 24_000;
 
