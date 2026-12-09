@@ -26,7 +26,7 @@ import { useShortcuts } from './hooks/useShortcuts';
 import { setTheme } from './hooks/useTheme';
 import { useDelayedFlag } from './hooks/timing';
 import { ApiError } from './lib/api';
-import { SECTION_TYPES, SEVERITIES, type Section } from './lib/filters';
+import { hasFilters, SECTION_TYPES, SEVERITIES, type Section } from './lib/filters';
 import { activeRun } from './lib/fixes';
 import { SEVERITY_LABEL } from './lib/format';
 import type { LiveState } from './state/live';
@@ -94,7 +94,15 @@ function Shell({ state }: { state: LiveState }) {
   const { ui, dispatch } = useUi();
   const startId = useRef(state.last_event_id);
   const [attempt, setAttempt] = useState(0);
-  const connection = useLiveEvents(startId.current, attempt);
+  const [paused, setPaused] = useState(false);
+  const connection = useLiveEvents(startId.current, attempt, paused);
+  const query = useDashboard();
+  const togglePause = () => {
+    setPaused((p) => !p);
+  };
+  const refresh = () => {
+    void query.refetch();
+  };
   const scan = useScan();
   const scanDisabled = state.scanning || scan.pending || scan.wait > 0;
   const fixAll = useFixAll();
@@ -154,6 +162,7 @@ function Shell({ state }: { state: LiveState }) {
       run: () => {
         navigate(n.path);
       },
+      disabled: route === n.path,
     })),
     ...SEVERITIES.slice(0, 4).map((s) => ({
       id: `sev-${s}`,
@@ -164,11 +173,18 @@ function Shell({ state }: { state: LiveState }) {
       },
     })),
     {
+      id: 'pause',
+      label: paused ? 'Resume live updates' : 'Pause live updates',
+      run: togglePause,
+    },
+    { id: 'refresh', label: 'Refresh data', run: refresh },
+    {
       id: 'clear',
       label: 'Clear all filters',
       run: () => {
         dispatch({ type: 'clearFilters' });
       },
+      disabled: !hasFilters(ui.filters),
     },
     {
       id: 'theme',
@@ -208,6 +224,7 @@ function Shell({ state }: { state: LiveState }) {
             disabled: fixAllDisabled,
             primary: state.issues.length > 0 && !detailOpen,
           }}
+          data={{ refresh, refreshing: query.isRefetching, paused, togglePause }}
           onPalette={() => {
             dispatch({ type: 'dialog', dialog: 'palette' });
           }}
@@ -222,6 +239,7 @@ function Shell({ state }: { state: LiveState }) {
           onReconnect={() => {
             setAttempt((a) => a + 1);
           }}
+          onResume={togglePause}
         />
         {fixAll.error !== null && fixAll.preview === null && (
           <p role="alert" className="border-b border-line bg-warn-bg px-4 py-2 text-sm">

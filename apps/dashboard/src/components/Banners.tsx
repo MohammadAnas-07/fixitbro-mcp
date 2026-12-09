@@ -31,18 +31,20 @@ function Banner({ tone, children }: { tone: 'warn' | 'info'; children: React.Rea
   );
 }
 
-/** Offline target, slow scan, stale results, live stream paused (partial data). */
+/** Offline target, slow scan, stale results, stream lost (partial data), paused by the user. */
 export function Banners({
   state,
   connection,
   onRescan,
   onReconnect,
+  onResume,
   scanDisabled,
 }: {
   state: LiveState;
   connection: Connection;
   onRescan: () => void;
   onReconnect: () => void;
+  onResume: () => void;
   scanDisabled: boolean;
 }) {
   const now = useNow(15_000);
@@ -82,8 +84,14 @@ export function Banners({
       )}
       {connection === 'reconnecting' && (
         <Banner tone="info">
-          <span>Live updates paused. Showing the last loaded data.</span>
+          <span>Connection lost. Showing the last loaded data.</span>
           <Button onClick={onReconnect}>Reconnect now</Button>
+        </Banner>
+      )}
+      {connection === 'paused' && (
+        <Banner tone="info">
+          <span>Live updates paused. New results show when you resume.</span>
+          <Button onClick={onResume}>Resume</Button>
         </Banner>
       )}
       {stale && (

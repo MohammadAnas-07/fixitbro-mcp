@@ -71,7 +71,7 @@ for (const theme of ['dark', 'light'] as const) {
     // Live updates drop: the last data stays and a banner offers to reconnect.
     await page.route('**/api/events**', (route) => route.abort());
     await open(page, theme, '/issues', false);
-    await expect(page.getByText('Live updates paused')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Connection lost')).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-issue-row]').first()).toBeVisible();
     await shot(page, `offline-${theme}`);
     await page.unroute('**/api/events**');

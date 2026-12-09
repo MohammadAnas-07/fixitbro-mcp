@@ -11,6 +11,7 @@ export interface ScanControl {
 }
 
 function statusOf(state: LiveState, connection: Connection) {
+  if (connection === 'paused') return { dot: 'bg-icon', text: 'Paused' };
   if (connection === 'reconnecting' || connection === 'connecting')
     return { dot: 'bg-sev-medium', text: 'Reconnecting…' };
   if (state.live.offline) return { dot: 'bg-sev-critical', text: 'Target offline' };
@@ -26,17 +27,26 @@ export interface FixAllControl {
   primary: boolean;
 }
 
+export interface DataControl {
+  refresh: () => void;
+  refreshing: boolean;
+  paused: boolean;
+  togglePause: () => void;
+}
+
 export function TopBar({
   state,
   connection,
   scan,
   fixAll,
+  data,
   onPalette,
 }: {
   state: LiveState;
   connection: Connection;
   scan: ScanControl;
   fixAll: FixAllControl;
+  data: DataControl;
   onPalette: () => void;
 }) {
   const { theme, toggle } = useTheme();
@@ -82,6 +92,24 @@ export function TopBar({
           <Icon name="refresh" />
           {state.scanning ? 'Scanning' : 'Re-scan'}
         </Button>
+        <Button
+          variant="ghost"
+          onClick={data.togglePause}
+          aria-pressed={data.paused}
+          aria-label={data.paused ? 'Resume live updates' : 'Pause live updates'}
+          title={data.paused ? 'Resume live updates' : 'Pause live updates'}
+        >
+          <Icon name={data.paused ? 'play' : 'pause'} />
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={data.refresh}
+          loading={data.refreshing}
+          aria-label="Refresh data"
+          title="Refresh data"
+        >
+          <Icon name="sync" />
+        </Button>
         <Button variant="ghost" onClick={onPalette} aria-label="Open command palette, Ctrl K">
           <Icon name="command" />
           <kbd className="hidden font-mono text-xs sm:inline">Ctrl K</kbd>
@@ -90,6 +118,7 @@ export function TopBar({
           variant="ghost"
           onClick={toggle}
           aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </Button>

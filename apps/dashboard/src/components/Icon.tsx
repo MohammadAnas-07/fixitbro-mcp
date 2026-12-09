@@ -23,6 +23,9 @@ const PATHS = {
   undo: 'M9 14 4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3',
   more: 'M5 12h.01 M12 12h.01 M19 12h.01',
   chevron: 'M9 6l6 6-6 6',
+  pause: 'M8 5v14 M16 5v14',
+  play: 'M7 4l13 8-13 8z',
+  sync: 'M4 12a8 8 0 0 1 14-5.3 M18 3v4h-4 M20 12a8 8 0 0 1-14 5.3 M6 21v-4h4',
 } as const;
 
 export type IconName = keyof typeof PATHS;
