@@ -3,8 +3,9 @@ import { initialLive } from '../state/live';
 import {
   copyForAi,
   fixCommand,
+  fixFirst,
+  healthLabel,
   healthScore,
-  productionRisks,
   scanStatus,
   scoreIssues,
 } from './report';
@@ -56,26 +57,35 @@ describe('report helpers', () => {
     );
   });
 
-  it('lists every open medium+ issue from every category, not just a few types', () => {
+  it('fix first: open issues from every category, most severe first, info and closed left out', () => {
     const header = makeIssue({ type: 'header', severity: 'medium' });
     const consoleHigh = makeIssue({ type: 'console', severity: 'high' });
     const closed = makeIssue({ type: 'header', severity: 'high', status: 'ignored' });
-    const low = makeIssue({ type: 'header', severity: 'low' });
-    expect(productionRisks([low, header, closed, consoleHigh]).map((i) => i.id)).toEqual([
-      consoleHigh.id,
-      header.id,
-    ]);
-  });
-  it('shows only medium and above, most severe first', () => {
     const low = makeIssue({ type: 'seo', severity: 'low' });
     const info = makeIssue({ type: 'seo', severity: 'info' });
-    const med = makeIssue({ type: 'seo', severity: 'medium' });
     const crit = makeIssue({ type: 'secret', severity: 'critical' });
-    const high = makeIssue({ type: 'exposure', severity: 'high' });
-    expect(productionRisks([low, med, info, high, crit]).map((x) => x.id)).toEqual([
+    expect(fixFirst([low, header, info, closed, consoleHigh, crit]).map((i) => i.id)).toEqual([
       crit.id,
-      high.id,
-      med.id,
+      consoleHigh.id,
+      header.id,
+      low.id,
     ]);
+  });
+
+  it('fix first: same severity ranks by times seen, then quick wins; at most five', () => {
+    const once = makeIssue({ severity: 'high', count: 1 });
+    const often = makeIssue({ severity: 'high', count: 9 });
+    const auto = makeIssue({ severity: 'high', count: 1, fix_kind: 'autofix' });
+    expect(fixFirst([once, auto, often]).map((i) => i.id)).toEqual([often.id, auto.id, once.id]);
+    const many = Array.from({ length: 8 }, () => makeIssue({ severity: 'medium' }));
+    expect(fixFirst(many)).toHaveLength(5);
+  });
+
+  it('health label: plain words, never Healthy without a finished scan', () => {
+    expect(healthLabel('none', 100).grade).toBe('No data');
+    expect(healthLabel('offline', 100).grade).toBe('No data');
+    expect(healthLabel('done', 100).grade).toBe('Healthy');
+    expect(healthLabel('done', 70).grade).toBe('Needs attention');
+    expect(healthLabel('done', 20).grade).toBe('At risk');
   });
 });

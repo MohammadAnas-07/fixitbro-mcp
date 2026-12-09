@@ -3,7 +3,6 @@ import { FIX_STATUS_LABEL, fixTone, runLine, UNDOABLE, type FixRunGroup } from '
 import { timeAgo } from '../../lib/format';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
-import { StateBox } from '../States';
 import { TONE_CLASS } from './FixActions';
 
 const RUN_STATUS: Record<FixRun['status'], string> = {
@@ -67,9 +66,9 @@ export function FixHistory({
 }) {
   if (runs.length === 0 && single.length === 0) {
     return (
-      <StateBox icon="check" title="No fixes yet">
-        Fixes and Fix all runs appear here, with Undo.
-      </StateBox>
+      <p className="rounded-card border border-line bg-panel p-4 text-sm text-muted">
+        No fixes yet. Fixes and Fix all runs appear here, each with Undo.
+      </p>
     );
   }
   const row = (fix: Fix) => (

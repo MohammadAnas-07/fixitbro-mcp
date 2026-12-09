@@ -29,16 +29,37 @@ export function scanStatus(state: Pick<LiveState, 'runs' | 'live'>): 'none' | 'o
   return last.status === 'failed' || state.live.offline ? 'offline' : 'done';
 }
 
+/** The score in plain words. Never "Healthy" without a finished scan behind it. */
+export function healthLabel(
+  status: ReturnType<typeof scanStatus>,
+  score: number,
+): { grade: string; note: string } {
+  if (status === 'none') return { grade: 'No data', note: 'Run a scan to get a score.' };
+  if (status === 'offline')
+    return { grade: 'No data', note: 'The last scan could not reach your app.' };
+  if (score >= 90) return { grade: 'Healthy', note: 'Nothing urgent. Keep an eye on new issues.' };
+  if (score >= 60)
+    return { grade: 'Needs attention', note: 'A few problems are worth fixing before you ship.' };
+  return { grade: 'At risk', note: 'Serious problems found. Start with the list below.' };
+}
+
 const CLOSED = new Set(['verified', 'ignored']);
 
-/** Every open issue at medium or above, from any category. Most severe first. */
-export function productionRisks(issues: readonly Issue[]): Issue[] {
+/**
+ * "Fix these first": open issues by impact, from any category. Impact is severity first, then how
+ * often it was seen, then whether FixItBro can fix it itself (a quick win). Info notices are left out.
+ */
+export function fixFirst(issues: readonly Issue[], limit = 5): Issue[] {
+  const rank = (i: Issue) => SEVERITIES.indexOf(i.severity);
   return issues
-    .filter(
-      (i) =>
-        !CLOSED.has(i.status) && SEVERITIES.indexOf(i.severity) <= SEVERITIES.indexOf('medium'),
+    .filter((i) => !CLOSED.has(i.status) && i.severity !== 'info')
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        b.count - a.count ||
+        Number(b.fix_kind === 'autofix') - Number(a.fix_kind === 'autofix'),
     )
-    .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
+    .slice(0, limit);
 }
 
 /** Compact prompt for an AI tool. Redacted again in case anything slipped through. */
