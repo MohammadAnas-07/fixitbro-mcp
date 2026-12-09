@@ -2,7 +2,14 @@
 
 One entry per chunk. Not published to npm.
 
-## Chunk 11 (unreleased): dashboard controls
+## v0.3.0 (2026-12-09), dashboard redesign and working controls
+
+- Dashboard redesign: new shell, Overview, Issues, History and Settings layouts (PR #26).
+- Every dashboard control works, checked by an every-control e2e test (PR #25).
+- Low-token tool output shipped in v0.2.4.
+- Versions bumped to 0.3.0.
+
+Details:
 
 - Every dashboard control does something. New e2e `tests/e2e/controls.spec.ts` activates every button, link, tab, select and input on every page (and in the detail panel, menus, dialogs, fix plan, History, first-run and mobile views) and fails if nothing visible changed.
 - Removed the Dry run button: it did the same as Fix this issue. That button is now **Preview fix** (diff, writes nothing), then Apply fix.
