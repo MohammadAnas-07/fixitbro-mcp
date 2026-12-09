@@ -140,7 +140,11 @@ test('ignore hides an issue; un-ignore brings it back', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Ignore issue' }).click();
   await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(0);
   await page.getByLabel('Status').selectOption('ignored');
-  await page.locator(`[data-issue-row="${String(id)}"]`).click();
+  // The panel stayed open on the ignored issue; its row comes back already expanded.
+  await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await expect(page.getByTestId('detail')).toContainText(title);
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Stop ignoring' }).click();
