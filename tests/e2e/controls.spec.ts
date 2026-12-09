@@ -502,7 +502,10 @@ test('Get prompt opens a panel with real findings, copies it and is keyboard usa
 
   await panel.getByRole('button', { name: 'Copy prompt' }).click();
   await expect(panel.getByTestId('prompt-toast')).toHaveText('Copied');
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(value);
+  // The Windows clipboard returns CRLF line ends.
+  const pasted = () =>
+    page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n'));
+  await expect.poll(pasted).toBe(value);
 
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
