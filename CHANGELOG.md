@@ -2,7 +2,7 @@
 
 One entry per chunk. Not published to npm.
 
-## v0.2.4 (Unreleased), low-token tool output
+## v0.2.4 (2026-12-09), low-token tool output
 
 - MCP tool output is short text instead of JSON for the scan, log and fix tools. Scans return the health score, counts by severity and the top 5 findings as `id | severity | title | file:line | fixable`. `detail: "full"`, `limit` and `offset` page through the rest.
 - New `get_finding({id})` returns the full detail of one finding.
@@ -14,6 +14,7 @@ One entry per chunk. Not published to npm.
 - Shorter tool descriptions and input schemas: tools/list is about 43% smaller. One-line untrusted marker instead of a paragraph.
 - The dashboard API is unchanged and still gets full findings.
 - `scripts/measure-tokens.mjs` prints the size of every tool answer.
+- Versions bumped to 0.2.4.
 
 ## v0.2.3 (2026-12-07), fixes: no-data state, dashboard flags, dev-server headers
 
