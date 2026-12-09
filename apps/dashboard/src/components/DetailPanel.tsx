@@ -5,7 +5,7 @@ import { useLoadedDashboard } from '../hooks/useDashboard';
 import { latestFix } from '../lib/fixes';
 import { FixActions } from './fix/FixActions';
 import { TYPE_LABEL, where } from '../lib/format';
-import { copyForAi } from '../lib/report';
+import { copyForAi, fixCommand } from '../lib/report';
 import { SeverityBadge, StatusBadge } from './Badges';
 import { Button } from './Button';
 import { Icon } from './Icon';
@@ -36,6 +36,40 @@ function useCopy() {
   return { copied, copy };
 }
 
+const COPIED: Record<string, string> = {
+  failed: 'Copy failed. Select the text and copy it by hand.',
+  prompt: 'Prompt copied.',
+  evidence: 'Evidence copied.',
+  id: 'Issue id copied.',
+  path: 'Path copied.',
+  command: 'Fix command copied. Paste it into your AI tool.',
+};
+
+/** One mono value with a small copy button (issue id, file path). */
+function CopyRow({
+  label,
+  value,
+  testId,
+  onCopy,
+}: {
+  label: string;
+  value: string;
+  testId: string;
+  onCopy: () => void;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="w-16 shrink-0 label-mono">{label}</span>
+      <code className="min-w-0 flex-1 font-mono text-sm break-all" data-testid={testId}>
+        {value}
+      </code>
+      <Button variant="ghost" onClick={onCopy} aria-label={`Copy ${label.toLowerCase()}`}>
+        <Icon name="copy" />
+      </Button>
+    </div>
+  );
+}
+
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2 border-t border-line pt-4">
@@ -52,12 +86,14 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
   const state = useLoadedDashboard();
   const { copied, copy } = useCopy();
   const ignored = issue.status === 'ignored';
+  const loc = where(issue);
   useEffect(() => {
     heading.current?.focus();
   }, [issue.id]);
 
   return (
     <aside
+      id="detail"
       aria-labelledby="detail-title"
       data-testid="detail"
       className="anim-panel flex flex-col gap-4 overflow-y-auto border-line bg-panel p-6 max-md:fixed max-md:inset-0 max-md:z-40 md:border-l"
@@ -83,11 +119,26 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           <span className="font-mono text-xs text-muted">Seen {issue.count} times</span>
         )}
       </div>
-      {where(issue) !== null && (
-        <p className="font-mono text-sm break-all" data-testid="location">
-          {where(issue)}
-        </p>
-      )}
+      <div className="flex flex-col gap-1">
+        {loc !== null && (
+          <CopyRow
+            label="Path"
+            value={loc}
+            testId="location"
+            onCopy={() => {
+              copy('path', loc);
+            }}
+          />
+        )}
+        <CopyRow
+          label="Issue id"
+          value={issue.id}
+          testId="issue-id"
+          onCopy={() => {
+            copy('id', issue.id);
+          }}
+        />
+      </div>
 
       <Card title="Evidence (redacted)">
         {issue.evidence_redacted === '' ? (
@@ -150,6 +201,18 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           }}
           menu={[
             {
+              id: 'command',
+              label: (
+                <>
+                  <Icon name="copy" />
+                  Copy fix command
+                </>
+              ),
+              onSelect: () => {
+                copy('command', fixCommand(issue));
+              },
+            },
+            {
               id: 'ignore',
               label: ignored ? 'Stop ignoring' : 'Ignore issue',
               disabled: ignore.isPending,
@@ -165,13 +228,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           </p>
         )}
         <p role="status" className="w-full text-xs text-muted">
-          {copied === 'failed'
-            ? 'Copy failed. Select the text and copy it by hand.'
-            : copied === 'prompt'
-              ? 'Prompt copied.'
-              : copied === 'evidence'
-                ? 'Evidence copied.'
-                : ''}
+          {copied === null ? '' : COPIED[copied]}
         </p>
       </div>
     </aside>

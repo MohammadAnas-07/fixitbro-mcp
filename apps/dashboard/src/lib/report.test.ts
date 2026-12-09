@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { initialLive } from '../state/live';
-import { copyForAi, healthScore, productionRisks, scanStatus, scoreIssues } from './report';
+import {
+  copyForAi,
+  fixCommand,
+  healthScore,
+  productionRisks,
+  scanStatus,
+  scoreIssues,
+} from './report';
 import { makeIssue, makeRun, makeState } from './testing';
 
 describe('report helpers', () => {
@@ -15,6 +22,14 @@ describe('report helpers', () => {
     expect(text).toContain('Key in bundle');
     expect(text).toContain('src/a.ts:4');
     expect(text).not.toContain('FAKEFAKEFAKEFAKEFAKE');
+  });
+
+  it('fix command: preview_fix for autofix, read_file_and_fix otherwise', () => {
+    const auto = makeIssue({ fix_kind: 'autofix' });
+    expect(fixCommand(auto)).toBe(`preview_fix {"issueId":"${auto.id}"}`);
+    expect(fixCommand(makeIssue({ fix_kind: 'assisted' }))).toMatch(
+      /^read_file_and_fix \{"issueId":"/,
+    );
   });
 
   it('scores health from open issues by severity, 0-100', () => {

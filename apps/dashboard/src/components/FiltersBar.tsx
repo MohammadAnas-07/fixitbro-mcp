@@ -1,8 +1,8 @@
-import { IssueStatusSchema, IssueTypeSchema } from '@fixitbro/shared/wire';
+import { IssueStatusSchema, IssueTypeSchema, type Severity } from '@fixitbro/shared/wire';
 import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../hooks/context';
 import { useDebounced } from '../hooks/timing';
-import { hasFilters, SEVERITIES, type Filters } from '../lib/filters';
+import { hasFilters, SEVERITIES, SORT_LABEL, type Filters, type Sort } from '../lib/filters';
 import { SEVERITY_LABEL, STATUS_LABEL, TYPE_LABEL } from '../lib/format';
 import { Button } from './Button';
 
@@ -46,11 +46,53 @@ function Select<K extends string>({
   );
 }
 
+/** Severity as tabs with counts: the filter used most, one click away. */
+function SeverityTabs({
+  value,
+  counts,
+  onChange,
+}: {
+  value: Severity | 'any';
+  counts: Record<Severity | 'any', number>;
+  onChange: (v: Severity | 'any') => void;
+}) {
+  const tabs: readonly (readonly [Severity | 'any', string])[] = [
+    ['any', 'All'],
+    ...SEVERITIES.map((s) => [s, SEVERITY_LABEL[s]] as const),
+  ];
+  return (
+    <div
+      role="group"
+      aria-label="Severity"
+      className="flex w-full gap-1 overflow-x-auto"
+      data-testid="severity-tabs"
+    >
+      {tabs.map(([v, text]) => {
+        const on = value === v;
+        return (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={on}
+            onClick={() => {
+              onChange(v);
+            }}
+            className={`press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill border px-3 text-sm ${on ? 'border-line-control bg-raised font-medium text-fg' : 'border-transparent text-muted hover:bg-raised hover:text-fg'}`}
+          >
+            {text}
+            <span className="font-mono text-xs tabular-nums">{counts[v]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
- * Debounced text search, then severity, category, status and file (behind a "Filters" toggle on
- * mobile). Clear all shows only while something is narrowed.
+ * Severity tabs, debounced text search, then category, status, file and sort (behind a
+ * "Filters" toggle on mobile). Clear all shows only while something is narrowed.
  */
-export function FiltersBar() {
+export function FiltersBar({ counts }: { counts: Record<Severity | 'any', number> }) {
   const { ui, dispatch } = useUi();
   const f = ui.filters;
   const set = (patch: Partial<Filters>) => {
@@ -71,12 +113,7 @@ export function FiltersBar() {
   const [open, setOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   // Filters hidden behind the mobile toggle; the search box is always visible.
-  const narrowed = [
-    f.severity !== 'any',
-    f.type !== 'any',
-    f.status !== 'open',
-    file !== '',
-  ].filter(Boolean).length;
+  const narrowed = [f.type !== 'any', f.status !== 'open', file !== ''].filter(Boolean).length;
   const active = hasFilters(f) || text !== '' || file !== '';
 
   return (
@@ -88,6 +125,13 @@ export function FiltersBar() {
         e.preventDefault();
       }}
     >
+      <SeverityTabs
+        value={f.severity}
+        counts={counts}
+        onChange={(severity) => {
+          set({ severity });
+        }}
+      />
       <div className="flex min-w-48 flex-1 flex-col gap-1">
         <label htmlFor="f-text" className="label-mono">
           Search
@@ -119,15 +163,6 @@ export function FiltersBar() {
         id="filter-fields"
         className={`${open ? 'flex w-full flex-wrap items-end gap-3' : 'hidden'} md:contents`}
       >
-        <Select
-          id="f-sev"
-          label="Severity"
-          value={f.severity}
-          options={[['any', 'Any'], ...SEVERITIES.map((s) => [s, SEVERITY_LABEL[s]] as const)]}
-          onChange={(severity) => {
-            set({ severity });
-          }}
-        />
         <Select
           id="f-type"
           label="Category"
@@ -167,6 +202,15 @@ export function FiltersBar() {
             }}
           />
         </div>
+        <Select
+          id="f-sort"
+          label="Sort"
+          value={f.sort}
+          options={Object.entries(SORT_LABEL) as [Sort, string][]}
+          onChange={(sort) => {
+            set({ sort });
+          }}
+        />
       </div>
       {active && (
         <Button

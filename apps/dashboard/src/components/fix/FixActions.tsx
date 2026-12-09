@@ -41,8 +41,9 @@ function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
 }
 
 /**
- * Autofix issues: Fix (shows the diff, then Apply), Dry run (diff only) and More (Undo, Copy for
- * AI, Ignore). Assisted and manual issues: Copy for AI as the primary and More; no disabled Fix.
+ * Autofix issues: Preview fix (shows the diff, writes nothing), then Apply fix; More holds Undo,
+ * Copy for AI, Copy fix command and Ignore. Assisted and manual issues: Copy for AI as the primary
+ * and More; no disabled Fix.
  */
 export function FixActions({
   issue,
@@ -124,20 +125,15 @@ export function FixActions({
       )}
       <div className="flex flex-wrap gap-2">
         {autofix ? (
-          <>
-            <Button
-              variant={flow.plan === null ? 'primary' : 'secondary'}
-              onClick={flow.preview}
-              loading={flow.planning}
-              disabled={!canFix}
-            >
-              <Icon name="wrench" />
-              Fix this issue
-            </Button>
-            <Button onClick={flow.preview} disabled={!canFix || flow.planning}>
-              Dry run
-            </Button>
-          </>
+          <Button
+            variant={flow.plan === null ? 'primary' : 'secondary'}
+            onClick={flow.preview}
+            loading={flow.planning}
+            disabled={!canFix}
+          >
+            <Icon name="wrench" />
+            Preview fix
+          </Button>
         ) : (
           <Button variant="primary" onClick={onCopyForAi} aria-describedby={nextStepId}>
             {copyLabel}

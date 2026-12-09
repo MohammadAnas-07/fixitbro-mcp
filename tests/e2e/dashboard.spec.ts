@@ -107,8 +107,7 @@ test('detail panel: location, redacted evidence, diff; assisted issues explain t
   // Desktop: the panel is at least 460px wide.
   expect((await detail.boundingBox())?.width).toBeGreaterThanOrEqual(460);
   await expect(detail.getByRole('button', { name: 'Copy for AI' })).toBeEnabled();
-  await expect(detail.getByRole('button', { name: 'Fix this issue' })).toHaveCount(0);
-  await expect(detail.getByRole('button', { name: 'Dry run' })).toHaveCount(0);
+  await expect(detail.getByRole('button', { name: 'Preview fix' })).toHaveCount(0);
   await expect(detail.getByText(/FixItBro does not guess code here/)).toBeVisible();
   // Enabled outline buttons are full-contrast text, never faded like a disabled one.
   const faded = await detail.evaluate((root) => {
@@ -141,7 +140,11 @@ test('ignore hides an issue; un-ignore brings it back', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Ignore issue' }).click();
   await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveCount(0);
   await page.getByLabel('Status').selectOption('ignored');
-  await page.locator(`[data-issue-row="${String(id)}"]`).click();
+  // The panel stayed open on the ignored issue; its row comes back already expanded.
+  await expect(page.locator(`[data-issue-row="${String(id)}"]`)).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await expect(page.getByTestId('detail')).toContainText(title);
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Stop ignoring' }).click();
@@ -165,11 +168,11 @@ test('mobile: filters behind a toggle, Clear all only when narrowed, four tabs p
   await open(page, '/issues');
   const clear = page.getByRole('button', { name: 'Clear all filters' });
   await expect(clear).toHaveCount(0);
-  await expect(page.getByLabel('Severity')).toBeHidden();
+  await expect(page.getByLabel('Category')).toBeHidden();
   const toggle = page.getByRole('button', { name: /^Filters/ });
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await page.getByLabel('Severity').selectOption('critical');
+  await page.getByLabel('Category').selectOption('console');
   await expect(toggle).toHaveText('Filters (1)');
   expect(await axe(page)).toEqual([]);
   await clear.click();

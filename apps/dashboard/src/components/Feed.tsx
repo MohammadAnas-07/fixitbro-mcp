@@ -1,34 +1,44 @@
-import type { Fix, Issue } from '@fixitbro/shared/wire';
+import type { Fix } from '@fixitbro/shared/wire';
 import { fixLine } from '../lib/fixes';
-import { groupBySeverity } from '../lib/filters';
-import { SEVERITY_LABEL, TYPE_LABEL, where } from '../lib/format';
+import type { FeedGroup } from '../lib/filters';
+import { TYPE_LABEL, where } from '../lib/format';
 import { SeverityBadge, StatusBadge } from './Badges';
 
 const STAGGER_MS = 35;
 const MAX_STAGGER = 8;
 
-/** Live issue feed grouped by severity. Rows are real buttons; new rows slide in. */
+/**
+ * Live issue feed, grouped by severity or one sorted list. Rows are real buttons that open and
+ * close the detail panel; new rows slide in.
+ */
 export function Feed({
-  issues,
+  groups,
   selectedId,
   fresh,
   fixes,
-  onOpen,
+  onToggle,
 }: {
-  issues: readonly Issue[];
+  groups: readonly FeedGroup[];
   selectedId: string | null;
   fresh: readonly string[];
   /** Newest fix per issue id; its step shows on the row while it runs. */
   fixes: ReadonlyMap<string, Fix>;
-  onOpen: (id: string) => void;
+  /** Opens the issue, or closes it when it is already open. */
+  onToggle: (id: string) => void;
 }) {
   return (
     <div className="flex flex-col gap-6 p-4" data-testid="feed">
-      {groupBySeverity(issues).map((group) => (
-        <section key={group.severity} aria-labelledby={`sev-${group.severity}`}>
-          <h2 id={`sev-${group.severity}`} className="mb-2 px-1 label-mono">
-            {SEVERITY_LABEL[group.severity]} ({group.issues.length})
-          </h2>
+      {groups.map((group) => (
+        <section
+          key={group.key}
+          aria-labelledby={group.label === null ? undefined : `group-${group.key}`}
+          aria-label={group.label === null ? 'Issues' : undefined}
+        >
+          {group.label !== null && (
+            <h2 id={`group-${group.key}`} className="mb-2 px-1 label-mono">
+              {group.label} ({group.issues.length})
+            </h2>
+          )}
           <ul className="flex flex-col gap-2">
             {group.issues.map((issue) => {
               const freshAt = fresh.indexOf(issue.id);
@@ -49,9 +59,10 @@ export function Feed({
                   <button
                     type="button"
                     data-issue-row={issue.id}
-                    aria-current={issue.id === selectedId ? 'true' : undefined}
+                    aria-expanded={issue.id === selectedId}
+                    aria-controls={issue.id === selectedId ? 'detail' : undefined}
                     onClick={() => {
-                      onOpen(issue.id);
+                      onToggle(issue.id);
                     }}
                     className={`press flex w-full min-h-11 flex-col gap-2 rounded-card border px-4 py-3 text-left ${issue.id === selectedId ? 'border-accent bg-raised' : 'border-line bg-panel hover:bg-raised'}`}
                   >

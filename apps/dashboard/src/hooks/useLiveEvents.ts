@@ -1,13 +1,13 @@
 import { EventSchema } from '@fixitbro/shared/wire';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../lib/api';
 import { parseSse, type SseFrame } from '../lib/sse';
 import { applyEvent, type LiveState } from '../state/live';
 import { useApi } from './context';
 import { STATE_KEY } from './useDashboard';
 
-export type Connection = 'connecting' | 'live' | 'reconnecting' | 'unauthorized';
+export type Connection = 'connecting' | 'live' | 'reconnecting' | 'paused' | 'unauthorized';
 
 const MAX_BACKOFF_MS = 10_000;
 
@@ -23,19 +23,25 @@ const sleep = (ms: number, signal: AbortSignal) =>
 /**
  * Streams /api/events with fetch (EventSource cannot send the token header), folds each
  * event into the query cache, and reconnects with backoff, resuming from Last-Event-ID.
+ * `paused` closes the stream; resuming picks up from the last event seen (the server sends
+ * `reset` if that is too old, and the state is reloaded).
  */
-export function useLiveEvents(startId: number | null, attempt: number): Connection {
+export function useLiveEvents(
+  startId: number | null,
+  attempt: number,
+  paused: boolean,
+): Connection {
   const api = useApi();
   const client = useQueryClient();
   const [connection, setConnection] = useState<Connection>('connecting');
+  const lastSeen = useRef<string | null>(startId === null ? null : String(startId));
 
   useEffect(() => {
-    if (startId === null) return;
+    if (startId === null || paused) return;
     const ctrl = new AbortController();
-    let lastId: string | null = String(startId);
 
     const onFrame = (frame: SseFrame) => {
-      if (frame.id !== undefined) lastId = frame.id;
+      if (frame.id !== undefined) lastSeen.current = frame.id;
       if (frame.event === 'reset') {
         void client.invalidateQueries({ queryKey: STATE_KEY });
         return;
@@ -71,7 +77,7 @@ export function useLiveEvents(startId: number | null, attempt: number): Connecti
     const loop = async () => {
       for (let failures = 0; !aborted(); failures += 1) {
         try {
-          await read(await api.events(lastId, ctrl.signal));
+          await read(await api.events(lastSeen.current, ctrl.signal));
           failures = 0;
         } catch (error) {
           if (aborted()) return;
@@ -87,8 +93,9 @@ export function useLiveEvents(startId: number | null, attempt: number): Connecti
     void loop();
     return () => {
       ctrl.abort();
+      setConnection('connecting');
     };
-  }, [api, client, startId, attempt]);
+  }, [api, client, startId, attempt, paused]);
 
-  return connection;
+  return paused && connection !== 'unauthorized' ? 'paused' : connection;
 }

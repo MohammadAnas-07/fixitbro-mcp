@@ -2,6 +2,17 @@
 
 One entry per chunk. Not published to npm.
 
+## Chunk 11 (unreleased): dashboard controls
+
+- Every dashboard control does something. New e2e `tests/e2e/controls.spec.ts` activates every button, link, tab, select and input on every page (and in the detail panel, menus, dialogs, fix plan, History, first-run and mobile views) and fails if nothing visible changed.
+- Removed the Dry run button: it did the same as Fix this issue. That button is now **Preview fix** (diff, writes nothing), then Apply fix.
+- New: severity tabs with counts (replace the severity select), Sort (severity, newest, most seen, file), click an open issue to close it, copy issue id, copy path, Copy fix command (`preview_fix` or `read_file_and_fix` with the issue id), pause/resume live updates, refresh data.
+- The palette hides commands that would do nothing (go to the current page, clear no filters).
+- The lost-connection banner now says "Connection lost"; "Live updates paused" is only shown when you pause.
+- History and Settings use the same page width, padding and section labels as Overview. First-run button reads "Scan now".
+- Open in editor is not offered: the dashboard state has no project root and the API is unchanged, so the path is copyable instead.
+- No API, scanner or MCP tool changes.
+
 ## v0.2.4 (2026-12-09), low-token tool output
 
 - MCP tool output is short text instead of JSON for the scan, log and fix tools. Scans return the health score, counts by severity and the top 5 findings as `id | severity | title | file:line | fixable`. `detail: "full"`, `limit` and `offset` page through the rest.

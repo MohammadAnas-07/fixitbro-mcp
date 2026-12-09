@@ -80,7 +80,7 @@ export function newUndoOffer(
 }
 
 export interface FixActionState {
-  /** Fix / Dry run enabled. */
+  /** Preview fix enabled. */
   canFix: boolean;
   /** Undo enabled in the menu. */
   canUndo: boolean;
