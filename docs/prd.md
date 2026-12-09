@@ -34,27 +34,27 @@ FixItBro is an MCP server that watches a localhost app, collects every error and
 
 | Tool                 | What it returns / does                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------- |
-| `get_console_errors` | Console errors and uncaught exceptions with message, stack, file and line.                  |
-| `get_network_errors` | Failed requests: 4xx/5xx, CORS blocks, timeouts, with method, URL, status.                  |
-| `get_server_logs`    | Last 100 lines of the dev-server output, errors highlighted.                                |
+| `get_console_errors` | Distinct console errors and uncaught exceptions with message, file and line (latest 20).    |
+| `get_network_errors` | Distinct failed requests: 4xx/5xx, CORS, timeouts, with method, path, status and a hint.    |
+| `get_server_logs`    | Detected server errors plus the latest distinct log lines (from up to the last 100).        |
 | `read_file_and_fix`  | Reads the code around an issue and suggests a fix. Read-only; edits go through `apply_fix`. |
 | `check_if_fixed`     | Re-runs the checks for an issue and reports `verified` or `failed`.                         |
 
 ### 5.2 Extra MCP tools
 
-| Tool                | What it returns / does                                                                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scan_security`     | Secrets in the browser and in project files; exposed `.env`, `.git`, source maps, debug routes; headers, cookies, CORS; dev leftovers.                      |
-| `scan_seo`          | Meta tags, robots, sitemap, canonical, OG, viewport, lang, alt text, indexing blockers.                                                                     |
-| `scan_assets`       | Broken images, missing alt, unsized/oversized/eager images, old formats, failed fonts/CSS/JS, favicon.                                                      |
-| `scan_dependencies` | Lockfile and `*`/`latest` ranges offline; `npm`/`pnpm audit` only with `ALLOW_NETWORK_AUDIT=true` and `confirm`.                                            |
-| `run_full_scan`     | All scanners (audit only when opted in): score, counts by severity, top 5 rows, run id. `detail: "full"`, `limit`, `offset` page through the rest.          |
-| `get_finding`       | Full detail of one finding: evidence, hint, risk, suggested diff.                                                                                           |
-| `preview_fix`       | Plan + diff + risk for one autofix issue. Writes nothing; the plan is kept 15 minutes.                                                                      |
-| `apply_fix`         | Applies a stored plan or AI-supplied exact edits (same safety rules), verifies, rolls back on failure. First apply per issue is a dry run unless `confirm`. |
-| `fix_all`           | One command: plans every autofix issue, applies with backups, verifies, rolls back failures; lists manual and AI-patch issues. Dry run without `confirm`.   |
-| `undo_fix`          | Restores one fix (`fixId`) or a whole `fix_all` run (`runId`) from backup; refuses on conflict.                                                             |
-| `get_dashboard_url` | Opens the dashboard in the browser (not with `--no-open`, in CI or headless) and returns one line: the URL with the session token.                          |
+| Tool                | What it returns / does                                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scan_security`     | Secrets in the browser and in project files; exposed `.env`, `.git`, source maps, debug routes; headers, cookies, CORS; dev leftovers.                                                                        |
+| `scan_seo`          | Meta tags, robots, sitemap, canonical, OG, viewport, lang, alt text, indexing blockers.                                                                                                                       |
+| `scan_assets`       | Broken images, missing alt, unsized/oversized/eager images, old formats, failed fonts/CSS/JS, favicon.                                                                                                        |
+| `scan_dependencies` | Lockfile and `*`/`latest` ranges offline; `npm`/`pnpm audit` only with `ALLOW_NETWORK_AUDIT=true` and `confirm`.                                                                                              |
+| `run_full_scan`     | All scanners (audit only when opted in): score, counts by severity, top 5 rows, run id. `detail: "full"`, `limit`, `offset` page through the rest.                                                            |
+| `get_finding`       | Full detail of one finding: evidence, hint, risk, suggested diff.                                                                                                                                             |
+| `preview_fix`       | Changed lines (40 max), file, risk and the apply command for one autofix issue. Writes nothing; the plan is kept 15 minutes.                                                                                  |
+| `apply_fix`         | Applies a stored plan or AI-supplied exact edits (same safety rules), verifies, rolls back on failure. First apply per issue is a dry run unless `confirm`.                                                   |
+| `fix_all`           | One command: plans every autofix issue, applies with backups, verifies, rolls back failures; lists manual and AI-patch issues by reason. Dry run without `confirm`: a table of fix id, file, change and safe. |
+| `undo_fix`          | Restores one fix (`fixId`) or a whole `fix_all` run (`runId`) from backup; refuses on conflict.                                                                                                               |
+| `get_dashboard_url` | Opens the dashboard in the browser (not with `--no-open`, in CI or headless) and returns one line: the URL with the session token.                                                                            |
 
 ### 5.3 Checks
 
