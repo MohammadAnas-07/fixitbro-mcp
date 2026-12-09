@@ -50,7 +50,7 @@ Say "open the fixitbro dashboard" or run `npx fixitbro dashboard`. It runs on 12
 
 - Overview: health score in plain words, open issues by severity, "Fix these first" (top 5 by impact), live activity and recent fixes with Undo.
 - Issues: severity tabs with counts, search, category, status and file filters, and sort by severity, newest, most seen or file. Click an issue to open it, click again to close it.
-- Detail: evidence (redacted), why it matters, the suggested fix, and copy buttons for the issue id, the path and the fix command (`preview_fix {"issueId":"…"}`) to paste into your AI tool.
+- Detail: evidence (redacted), why it matters, the suggested fix, and copy buttons for the issue id, the path, the issue details and the fix command (`preview_fix {"issueId":"…"}`) to paste into your AI tool. Get fix prompt opens a ready prompt built from your findings, with Copy prompt.
 - Fixes: Preview fix shows the diff and writes nothing; Apply fix writes it with a backup. Undo is in the toast, the More menu and History. Fix all asks first and lists the files.
 - Top bar: connection status, target URL, last scan time, Fix all and Scan now; pause/resume live updates, refresh data and shortcuts under More; the command palette (Ctrl/Cmd+K) and the theme toggle. Press `?` for shortcuts. Filters and theme are remembered.
 
@@ -96,7 +96,7 @@ CLI (`npx fixitbro <command>`):
 
 Useful flags: `--yes` accepts the detected settings, `--target <url>` sets the dev server address, `--print` prints the registration instead of running it, `--shell powershell|cmd|bash` sets the quoting for `--print`.
 
-MCP tools:
+MCP tools (17):
 
 | Tool                                              | Purpose                                        |
 | ------------------------------------------------- | ---------------------------------------------- |
@@ -106,12 +106,13 @@ MCP tools:
 | `get_server_logs`                                 | Detected errors and recent distinct log lines. |
 | `scan_security`, `scan_seo`, `scan_assets`        | One scanner each. `detail: "full"` for more.   |
 | `get_finding`                                     | Full detail of one finding by id.              |
+| `get_fix_prompt`                                  | A ready fix prompt built from your findings.   |
 | `scan_dependencies`                               | Lockfile and loose version ranges.             |
 | `get_dashboard_url`                               | Opens the dashboard and returns its link.      |
 | `preview_fix`, `apply_fix`, `fix_all`, `undo_fix` | Show, write, batch and revert fixes.           |
 | `read_file_and_fix`, `check_if_fixed`             | Give context for a code bug, then re-check it. |
 
-Tool output is short text to save tokens; the dashboard keeps the full detail. In Claude Code the server also adds the prompts `/mcp__fixitbro__scan`, `/mcp__fixitbro__fix` and `/mcp__fixitbro__dashboard`.
+Tool output is short text to save tokens; the dashboard keeps the full detail. In Claude Code the server also adds the prompts `/mcp__fixitbro__scan`, `/mcp__fixitbro__fix`, `/mcp__fixitbro__dashboard` and `/mcp__fixitbro__prompt` (a fix prompt for the top category).
 
 ## Troubleshooting
 

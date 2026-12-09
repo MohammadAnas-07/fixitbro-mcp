@@ -15,7 +15,7 @@ FixItBro dashboard. Local only, runs at 127.0.0.1. One job: show what is broken,
 - Left sidebar (collapses to icons; labels stay as tooltips and for screen readers): Overview, then **Issues** (All issues, Console, Network, Server logs, Security, SEO, Assets) and **Workspace** (History, Settings), each with an icon and its open count.
 - Top bar (pinned with the scan and fix progress bars): status dot (live / scanning / paused / reconnecting / offline) with text, target URL, last scan time or "Scanning 3 of 8", Fix all (outline), Scan now (filled), More (pause/resume live updates, refresh data, keyboard shortcuts), Ctrl/Cmd+K, theme toggle. Disabled buttons carry a tooltip with the reason.
 - Main: live issue feed, grouped by severity (newest first inside a group) or one list sorted by newest, most seen or file. Severity tabs with counts; filters: search, category, status, file. Clicking a row opens its detail panel; clicking it again closes it.
-- Right panel (opens on click): file and line, evidence (redacted), why it matters, suggested fix, before/after diff, issue id and path with copy buttons, buttons: autofix issues get Preview fix (diff, writes nothing) then Apply fix; assisted and manual issues get Copy for AI as the primary (no disabled Fix). Undo, Copy fix command and Ignore live in More.
+- Right panel (opens on click): file and line, evidence (redacted), why it matters, suggested fix, before/after diff, issue id and path with copy buttons, buttons: autofix issues get Preview fix (diff, writes nothing) then Apply fix; assisted and manual issues get Copy issue details as the primary (no disabled Fix). Undo, Copy fix command and Ignore live in More.
 - Overview (centered, max 1200px): one band with the health score and a plain-language label ("Needs attention: a few problems are worth fixing before you ship"; "No data" until a scan finishes), open issues, and counts by severity (each opens the filtered list); then "Fix these first" (top 5 open issues by severity, times seen, then auto-fixable) beside live Activity (last 6 scans, findings and fixes) and Recent fixes with Undo.
 - History: fix runs with Undo, and scans as a table (sticky header, sortable columns, Up/Down and Enter/Space to select a row and see its severity breakdown, 10 rows a page; scrolls sideways on narrow screens).
 - Issues: page title, then the filters; the feed renders 50 rows and a "Show more" button adds 50 at a time. Filters and theme are remembered in localStorage.
@@ -98,12 +98,12 @@ Dark is the default; light is one click away and switches without a flash.
 | Strong divider (`line-strong`)   | `#615E50` | `#B9B4AD` | Dialog, menu and toast edges                          |
 | Control outline (`line-control`) | `#8A877A` | `#6E6D65` | Every input, select, secondary button, filter: >= 3:1 |
 | Text (`fg`)                      | `#FAFAFA` | `#201F1A` |                                                       |
-| Secondary text (`muted`)         | `#A09F98` | `#5C5B54` | >= 4.5:1 on every surface                             |
+| Secondary text (`muted`)         | `#B0AFA8` | `#56554E` | >= 4.5:1 on every surface                             |
 | Icon / decoration (`icon`)       | `#7A7970` | `#7A7970` | Never used for text                                   |
-| Primary fill (`accent`)          | `#EBAB66` | `#201F1A` | Text on it: `#201F1A` dark, `#FAFAFA` light           |
+| Primary fill (`accent`)          | `#EBAB66` | `#9C5412` | Text on it: `#201F1A` dark, `#FAFAFA` light           |
 | Focus ring (`focus`)             | `#EBAB66` | `#201F1A` | 2px, 2px offset                                       |
 
-Contrast gaps in the reference are closed on purpose: `#A09F98` is never an outline on light (it is 2.5:1 on white; controls use `#6E6D65`), light secondary text is `#5C5B54` (the reference `#67665F` falls to 4.2:1 on `#E1DCD7`), dark control outlines are `#8A877A` (the reference `#615E50` is 2.5:1), and `#7A7970` is icon-only. Dividers (`line`, `line-strong`) separate regions and are not control boundaries, so they are exempt from the 3:1 rule; this exemption is listed explicitly in `tokens.test.ts`.
+Contrast gaps in the reference are closed on purpose: `#A09F98` is never an outline on light (it is 2.5:1 on white; controls use `#6E6D65`), light secondary text is `#56554E` (the reference `#67665F` falls to 4.2:1 on `#E1DCD7`), dark control outlines are `#8A877A` (the reference `#615E50` is 2.5:1), and `#7A7970` is icon-only. Dividers (`line`, `line-strong`) separate regions and are not control boundaries, so they are exempt from the 3:1 rule; this exemption is listed explicitly in `tokens.test.ts`.
 
 ### Type
 
@@ -165,7 +165,7 @@ No default Tailwind palette (it is reset in the tokens file, so `bg-blue-500` ge
 - Visibility of system status: status dot, last scan time or scan progress and fix progress stay pinned at the top; scan start and end are announced in a live region.
 - Zeigarnik: scan and fix progress bar, "3 of 8 fixed" checklist.
 - Progressive disclosure: feed shows title and severity; detail panel shows evidence and diff.
-- Hick's law: max 2 primary actions per issue (autofix: Preview fix, More; others: Copy for AI, More); Undo, Ignore and the secondary copies go in More.
+- Hick's law: max 2 primary actions per issue (autofix: Preview fix, More; others: Copy issue details, More); Undo, Ignore and the secondary copies go in More.
 - Fitts's law: the detail panel's actions are pinned to its bottom edge, always in reach, near the thumb on mobile; every target is at least 44x44 px.
 - Proximity and common region: evidence, diff and actions grouped in divided sections of the detail panel.
 - Recognition over recall: command palette lists every action by name.

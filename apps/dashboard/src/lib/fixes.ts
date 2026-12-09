@@ -90,7 +90,7 @@ export interface FixActionState {
 
 const NEXT_STEP: Record<'assisted' | 'manual', string> = {
   assisted:
-    'FixItBro does not guess code here. Copy for AI, let your AI tool write the edit, and it submits it through apply_fix (validated, backed up, verified).',
+    'FixItBro does not guess code here. Copy issue details, let your AI tool write the edit, and it submits it through apply_fix (validated, backed up, verified).',
   manual: 'This needs a person: follow "What to do" above.',
 };
 

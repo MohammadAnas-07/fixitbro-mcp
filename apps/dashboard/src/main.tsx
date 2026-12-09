@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App, NoSession } from './App';
+import { CopyProvider } from './components/Copy';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Providers } from './hooks/context';
 import { ApiError, createApi } from './lib/api';
@@ -36,7 +37,9 @@ createRoot(el).render(
       ) : (
         <QueryClientProvider client={queryClient}>
           <Providers api={createApi(token)}>
-            <App />
+            <CopyProvider>
+              <App />
+            </CopyProvider>
           </Providers>
         </QueryClientProvider>
       )}

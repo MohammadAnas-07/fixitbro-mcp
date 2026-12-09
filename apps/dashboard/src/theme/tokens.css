@@ -17,7 +17,7 @@
   --line-strong: #615e50;
   --line-control: #8a877a;
   --fg: #fafafa;
-  --muted: #a09f98;
+  --muted: #b0afa8;
   /* Icons and decoration only, never text. */
   --icon: #7a7970;
   /* The one filled primary action per screen. */
@@ -55,10 +55,10 @@
   --line-strong: #b9b4ad;
   --line-control: #6e6d65;
   --fg: #201f1a;
-  --muted: #5c5b54;
+  --muted: #56554e;
   --icon: #7a7970;
-  --accent: #201f1a;
-  --accent-hover: #3a3830;
+  --accent: #9c5412;
+  --accent-hover: #854610;
   --on-accent: #fafafa;
   --accent-text: #201f1a;
   --focus: #201f1a;

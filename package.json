@@ -10,6 +10,7 @@
   "files": [
     "dist/fixitbro.js",
     "dist/ui/**",
+    "dist/prompts/*.txt",
     "!dist/**/*.map",
     "README.md",
     "LICENSE"

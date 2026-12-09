@@ -2,6 +2,16 @@
 
 One entry per chunk. Not published to npm.
 
+## Unreleased
+
+- New MCP tool `get_fix_prompt({kind, findingIds?, scope?, detail?})`: one ready prompt for seo, ui_ux, security, performance, errors, system_design (a review plan, no code changes) or top_issues (fix up to 5 listed findings, then check_if_fixed). It is built only on request, from real finding ids, severity, file:line and short evidence, plus the stack from package.json. Findings are wrapped as untrusted data, and secret values are never included. If a kind has no findings, you get the generic audit prompt.
+- Templates are plain text in `packages/core/src/prompts/` with `{{findings}}`, `{{stack}}` and `{{rules}}`.
+- Scan tools end with one line, `Need a ready prompt? get_fix_prompt kind=...`, only when findings are fixable or assisted.
+- New MCP prompt `/mcp__fixitbro__prompt`: gets the prompt for the top category.
+- Dashboard: a Get fix prompt button on each issues page and on each issue, "Review design" on All issues, and "Copy fix prompt" on Overview "Fix these first" (a top_issues prompt for exactly those findings). Each opens a panel with the prompt, its size ("N findings, about N tokens") and Copy prompt.
+- Dashboard: every copy button shows "Copied" with a check for 2 s, announces the copy and shows a short toast; when the clipboard is blocked the text is selected with "Press Ctrl+C to copy". "Copy for AI" is now "Copy issue details". Light theme primary buttons use the accent colour; muted text has more contrast in both themes.
+- History hints in `get_finding` and `get_fix_prompt`, read from the existing fix records in `.fixitbro/` (issue ids are stable per fingerprint), with no new storage: "Regression: fixed by ... came back." and "Tried before: ..., rolled back because ...".
+
 ## v0.3.0 (2026-12-09), dashboard redesign and working controls
 
 - Dashboard redesign: new shell, Overview, Issues, History and Settings layouts (PR #26).

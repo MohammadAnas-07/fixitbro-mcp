@@ -1,7 +1,7 @@
 import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createFixItBro, type FixItBro } from '@fixitbro/mcp-server';
 import { createLogger, loadConfig } from '@fixitbro/shared';
 
@@ -29,7 +29,12 @@ export interface E2eApp {
 /** FixItBro on its own copy of broken-app (never the repo fixture), dashboard started. */
 export async function startApp(): Promise<E2eApp> {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'fixitbro-e2e-')));
-  cpSync(new URL('../fixtures/broken-app/', import.meta.url), root, { recursive: true });
+  // Skip a local .fixitbro/ store (left by a manual scan of the fixture): its issues would make
+  // every scan result an update, so nothing would be announced as new.
+  cpSync(new URL('../fixtures/broken-app/', import.meta.url), root, {
+    recursive: true,
+    filter: (src) => basename(src) !== '.fixitbro',
+  });
   const [port, corsPort, dashPort] = await Promise.all([freePort(), freePort(), freePort()]);
   const config = loadConfig({
     TARGET_URL: `http://127.0.0.1:${String(port)}/`,

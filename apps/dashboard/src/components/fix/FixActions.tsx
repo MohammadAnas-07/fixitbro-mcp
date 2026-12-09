@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react';
 import { fixErrorText, useFixIssue, useUndo } from '../../hooks/useFixes';
 import { fixActionState, fixLine, fixTone, type FixTone } from '../../lib/fixes';
 import { Button } from '../Button';
+import { CopyButton, useCopy } from '../Copy';
 import { Icon } from '../Icon';
 import { Menu, type MenuItem } from '../Menu';
 
@@ -42,7 +43,7 @@ function FixStatus({ fix, onRetry }: { fix: Fix; onRetry: () => void }) {
 
 /**
  * Autofix issues: Preview fix (shows the diff, writes nothing), then Apply fix; More holds Undo,
- * Copy for AI, Copy fix command and Ignore. Assisted and manual issues: Copy for AI as the primary
+ * Copy issue details, Copy fix command and Ignore. Assisted and manual issues: Copy issue details as the primary
  * and More; no disabled Fix.
  */
 export function FixActions({
@@ -50,14 +51,15 @@ export function FixActions({
   fix,
   busy,
   menu,
-  onCopyForAi,
+  issueDetails,
 }: {
   issue: Issue;
   fix: Fix | null;
   /** Another fix or fix_all is running. */
   busy: boolean;
   menu: readonly MenuItem[];
-  onCopyForAi: () => void;
+  /** The issue report for the AI tool (Copy issue details). */
+  issueDetails: string;
 }) {
   const flow = useFixIssue(issue.id);
   const undo = useUndo();
@@ -77,13 +79,19 @@ export function FixActions({
   };
   // Only autofix issues can be fixed here; the rest lead with the prompt for the AI tool.
   const autofix = issue.fix_kind === 'autofix';
-  const copyLabel = (
-    <>
-      <Icon name="copy" />
-      Copy for AI
-    </>
-  );
-  const copyItem: MenuItem = { id: 'copy', label: copyLabel, onSelect: onCopyForAi };
+  const copy = useCopy();
+  const copyItem: MenuItem = {
+    id: 'copy',
+    label: (
+      <>
+        <Icon name="copy" />
+        Copy issue details
+      </>
+    ),
+    onSelect: () => {
+      void copy(issueDetails, { what: 'Issue details' });
+    },
+  };
   const nextStepId = nextStep === null ? undefined : 'fix-next-step';
   const error = flow.error ?? undo.error;
   // The plan renders above the buttons: move focus to it so Tab reaches "Apply fix" next.
@@ -135,9 +143,14 @@ export function FixActions({
             Preview fix
           </Button>
         ) : (
-          <Button variant="primary" onClick={onCopyForAi} aria-describedby={nextStepId}>
-            {copyLabel}
-          </Button>
+          <CopyButton
+            variant="primary"
+            text={issueDetails}
+            what="Issue details"
+            aria-describedby={nextStepId}
+          >
+            Copy issue details
+          </CopyButton>
         )}
         <Menu label="More" items={autofix ? [undoItem, copyItem, ...menu] : [undoItem, ...menu]} />
       </div>

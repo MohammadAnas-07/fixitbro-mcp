@@ -70,9 +70,9 @@ let failed = false;
 try {
   await client.connect(transport);
   const { tools } = await client.listTools();
-  check('tools/list', tools.length === 16, tools.map((t) => t.name).join(', '));
+  check('tools/list', tools.length === 17, tools.map((t) => t.name).join(', '));
   const { prompts } = await client.listPrompts();
-  check('prompts/list', prompts.length === 3, prompts.map((p) => p.name).join(', '));
+  check('prompts/list', prompts.length === 4, prompts.map((p) => p.name).join(', '));
 
   const con = (await call('get_console_errors', { reload: true, waitMs: 1500 })).text;
   const typeError = rows(con).find((r) => r[3].includes('TypeError'));
@@ -123,6 +123,12 @@ try {
   );
   const finding = (await call('get_finding', { id: rows(full)[0][0] })).text;
   check('get_finding', /^risk: /m.test(finding), finding.split('\n')[1]);
+  const prompt = (await call('get_fix_prompt', { kind: 'security' })).text;
+  check(
+    'get_fix_prompt',
+    prompt.includes(rows(full)[0][0]) && !/\{\{\w+\}\}/.test(prompt),
+    `${prompt.length} chars`,
+  );
   // Fix tools: dry run only, so the smoke never writes to the fixture copy.
   const plan = (await call('fix_all')).text;
   const planned = /^dry run: (\d+) fixes, (\d+) files$/m.exec(plan);

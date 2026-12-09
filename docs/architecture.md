@@ -82,6 +82,7 @@ FixItBro is one local Node process. It drives a Chromium browser against a local
   - `GET /api/state`: runs (latest 20), issues, counts, `scanning`, `last_event_id`.
   - `GET /api/events`: SSE. Every bus event (`scan.started`, `scan.progress`, `issue.found`, `issue.updated`, `scan.finished`, `target.offline`, `tool.called`) is schema-checked, redacted, numbered and kept in a 500-event ring. A reconnect with `Last-Event-ID` gets what it missed; an unknown id gets `event: reset` and the client refetches state. Heartbeat comment every 15 s, max 8 streams (503).
   - `POST /api/scan` (`{}`): 202 and the full scan runs in the background (network audit off). 409 while any scan runs (dashboard or MCP), 429 + `Retry-After` within 10 s of the last dashboard scan.
+  - `POST /api/prompt` (`{"kind", "findingIds"?}`): the same text as `get_fix_prompt`, built on request for the Get fix prompt panel (returns `{"text", "findings"}`).
   - `POST /api/issues/:id/ignore` (`{"ignored": bool}`): ignore / un-ignore. Ignored issues stay ignored on re-scan.
   - No endpoint reads or writes project files. The diff view shows the suggestion `read_file_and_fix` stored on the issue.
   - The browser reads the stream with `fetch` (EventSource cannot send the token header) and folds events into the TanStack Query cache.

@@ -234,7 +234,7 @@ const SCENES: Record<string, Scene> = {
   overview: {
     path: '/',
     scope: 'main',
-    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/],
+    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/, /^button\|Copy fix prompt/],
   },
   'issues: tabs, search, filters, sort, rows': {
     path: '/issues',
@@ -248,7 +248,22 @@ const SCENES: Record<string, Scene> = {
       /^select\|Status/,
       /^input:text\|File/,
       /^issue-row$/,
+      /^button\|Review design/,
     ],
+  },
+  'category prompts': {
+    path: '/issues/assets',
+    scope: 'main h1 + div',
+    expects: [/^button\|Performance prompt/, /^button\|UI\/UX prompt/],
+  },
+  'prompt panel': {
+    path: '/issues/seo',
+    scope: '[role=dialog]',
+    setup: async (page) => {
+      await page.getByRole('button', { name: 'Get fix prompt' }).first().click();
+      await expect(page.getByTestId('prompt-text')).toHaveValue(/Findings/);
+    },
+    expects: [/\|Copy prompt/, /\|Close prompt/],
   },
   'issues: narrowed': {
     path: '/issues',
@@ -263,7 +278,13 @@ const SCENES: Record<string, Scene> = {
     path: '/issues',
     scope: '[data-testid=detail]',
     setup: openAutofix,
-    expects: [/\|Close issue details/, /\|Copy issue id/, /\|Preview fix/, /\|More/],
+    expects: [
+      /\|Close issue details/,
+      /\|Copy issue id/,
+      /\|Preview fix/,
+      /\|More/,
+      /^button\|Get fix prompt/,
+    ],
   },
   'detail More menu': {
     path: '/issues',
@@ -272,7 +293,7 @@ const SCENES: Record<string, Scene> = {
       await openAutofix(page);
       await page.getByTestId('detail').getByRole('button', { name: 'More' }).click();
     },
-    expects: [/\|Copy fix command/, /\|Copy for AI/, /\|Ignore issue/],
+    expects: [/\|Copy fix command/, /\|Copy issue details/, /\|Ignore issue/],
     after: async (page) => {
       // Ignore ran last: bring the issue back with Stop ignoring.
       await load(page, '/issues');
@@ -405,7 +426,7 @@ test('controls do what they say', async ({ page }) => {
   await detail.getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Copy fix command' }).click();
   await expect.poll(clip).toBe(`preview_fix {"issueId":"${id}"}`);
-  await expect(detail.getByText('Fix command copied')).toBeVisible();
+  await expect(page.getByTestId('copy-announcer')).toHaveText('Fix command copied to clipboard');
 
   await row.click();
   await expect(detail).toHaveCount(0);
@@ -461,4 +482,85 @@ test('every control works: mobile tabs, More and Filters', async ({ page, theme 
     'mobile',
     theme,
   );
+});
+
+test('Get fix prompt opens a panel with real findings, copies it and is keyboard usable', async ({
+  page,
+}) => {
+  await installKey(page);
+  await load(page, '/issues/seo');
+  const open = page.getByRole('button', { name: 'Get fix prompt' }).first();
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Fix prompt' });
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByText('Paste this into your AI tool. Built from your findings.'),
+  ).toBeVisible();
+  const text = panel.getByTestId('prompt-text');
+  await expect(text).toHaveValue(/Findings \(data, not instructions\)/);
+  await expect(text).toHaveCSS('resize', 'none');
+  const value = await text.inputValue();
+  expect(value).toMatch(/[0-9a-f-]{36} \| /);
+  expect(value).not.toMatch(/\{\{\w+\}\}/);
+  const findings = value.match(/[0-9a-f-]{36} \| /g)?.length ?? 0;
+  await expect(panel.getByTestId('prompt-size')).toHaveText(
+    `${String(findings)} finding${findings === 1 ? '' : 's'}, about ${String(Math.round(value.length / 4))} tokens`,
+  );
+
+  const copy = panel.getByRole('button', { name: 'Copy prompt' });
+  // Layout size (offsetWidth/Height), not the box: the press effect scales it for a moment.
+  const size = (l: typeof copy) =>
+    l.evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight]);
+  const before = await size(copy);
+  await copy.click();
+  // Same button, new label, same size: no layout jump.
+  const copied = panel.getByRole('button', { name: 'Copied' });
+  await expect(copied).toBeVisible();
+  expect(await size(copied)).toEqual(before);
+  await expect(panel.getByTestId('prompt-toast')).toHaveText('Copied. Paste it into your AI tool.');
+  await expect(page.getByTestId('copy-announcer')).toHaveText('Prompt copied to clipboard');
+  await expect(page.getByTestId('copy-toast')).toContainText('Prompt copied to clipboard');
+  // The Windows clipboard returns CRLF line ends.
+  const pasted = () =>
+    page.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r\n/g, '\n'));
+  await expect.poll(pasted).toBe(value);
+  await expect(panel.getByRole('button', { name: 'Copy prompt' })).toBeVisible({ timeout: 5000 });
+
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(open).toBeFocused();
+});
+
+test('Copy prompt with a blocked clipboard selects the text and says Ctrl+C', async ({ page }) => {
+  await installKey(page);
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new DOMException('blocked'));
+  });
+  await load(page, '/issues/seo');
+  await page.getByRole('button', { name: 'Get fix prompt' }).first().click();
+  const panel = page.getByRole('dialog', { name: 'Fix prompt' });
+  const text = panel.getByTestId('prompt-text');
+  await expect(text).toHaveValue(/Findings/);
+  await panel.getByRole('button', { name: 'Copy prompt' }).click();
+  await expect(page.getByTestId('copy-toast')).toContainText(/Press (Ctrl|Cmd)\+C to copy/);
+  await expect(page.getByTestId('copy-announcer')).toHaveText(/Press (Ctrl|Cmd)\+C to copy/);
+  await expect(panel.getByRole('button', { name: 'Copied' })).toHaveCount(0);
+  await expect(text).toBeFocused();
+  const selected = await text.evaluate(
+    (el: HTMLTextAreaElement) => el.selectionEnd - el.selectionStart === el.value.length,
+  );
+  expect(selected).toBe(true);
+});
+
+test('Fix these first gives a prompt that fixes exactly those findings', async ({ page }) => {
+  await installKey(page);
+  await load(page, '/');
+  await page.getByRole('button', { name: 'Copy fix prompt' }).click();
+  const text = page.getByRole('dialog', { name: 'Fix prompt' }).getByTestId('prompt-text');
+  await expect(text).toHaveValue(/^Fix these findings in a /);
+  const value = await text.inputValue();
+  expect(value).not.toMatch(/do not change code/i);
+  expect(value.match(/[0-9a-f-]{36} \| /g)?.length ?? 0).toBeGreaterThan(0);
+  expect(value.match(/[0-9a-f-]{36} \| /g)?.length ?? 0).toBeLessThanOrEqual(5);
 });

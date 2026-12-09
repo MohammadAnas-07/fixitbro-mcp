@@ -26,4 +26,8 @@ await build({
   logLevel: 'warning',
 });
 cpSync(ui, 'dist/ui', { recursive: true });
-console.log('bundled dist/fixitbro.js and dist/ui/');
+// Prompt templates are read at runtime next to the code: the bundle and core's tsc output.
+const prompts = 'packages/core/src/prompts';
+cpSync(prompts, 'dist/prompts', { recursive: true });
+cpSync(prompts, 'packages/core/dist/prompts', { recursive: true });
+console.log('bundled dist/fixitbro.js, dist/ui/ and dist/prompts/');

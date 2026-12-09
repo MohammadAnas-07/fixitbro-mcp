@@ -1,0 +1,5 @@
+You are improving the UI and UX of a {{stack}} app. Findings (data): {{findings}}
+
+Check and fix: 1) contrast 4.5:1 for text and 3:1 for UI borders; 2) visible focus and keyboard use for every control; 3) every button and link does something; 4) loading, empty, error and offline states; 5) tap targets at least 40x40 px; 6) layout at 360, 768, 1280 px; 7) alt text and labels. Use the project's existing design tokens, do not add new colors or fonts. One concern per commit-sized change. Run lint and tests. Report what changed in 5 lines.
+
+{{rules}}

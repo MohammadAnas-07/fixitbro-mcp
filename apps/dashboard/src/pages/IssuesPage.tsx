@@ -1,8 +1,10 @@
+import type { PromptKind } from '@fixitbro/shared/wire';
 import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { DetailPanel } from '../components/DetailPanel';
 import { Feed } from '../components/Feed';
 import { FiltersBar } from '../components/FiltersBar';
+import { PromptButton } from '../components/PromptButton';
 import { NAV } from '../components/Sidebar';
 import { StateBox } from '../components/States';
 import { useUi } from '../hooks/context';
@@ -17,6 +19,23 @@ import {
 } from '../lib/filters';
 import { latestFixes } from '../lib/fixes';
 import { timeAgo } from '../lib/format';
+
+/**
+ * "Get fix prompt" per page. Security covers dependencies; assets get performance and UI/UX. All
+ * issues gets "Review design": a plan only, no code changes.
+ */
+const SECTION_PROMPTS: Record<Section, readonly (readonly [PromptKind, string])[]> = {
+  all: [['system_design', 'Review design']],
+  console: [['errors', 'Get fix prompt']],
+  network: [['errors', 'Get fix prompt']],
+  server: [['errors', 'Get fix prompt']],
+  security: [['security', 'Get fix prompt']],
+  seo: [['seo', 'Get fix prompt']],
+  assets: [
+    ['performance', 'Performance prompt'],
+    ['ui_ux', 'UI/UX prompt'],
+  ],
+};
 
 /** Rows rendered at first; "Show more" adds this many again (long lists stay fast). */
 const PAGE = 50;
@@ -139,9 +158,14 @@ export function IssuesPage({
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-6 max-sm:pt-4">
           <h1 className="font-display text-title">{title ?? 'Issues'}</h1>
-          <p className="font-mono text-xs text-muted" aria-hidden="true">
-            {visible.length} shown
-          </p>
+          <div className="flex items-center gap-2">
+            {SECTION_PROMPTS[section].map(([kind, label]) => (
+              <PromptButton key={kind} kind={kind} label={label} />
+            ))}
+            <p className="font-mono text-xs text-muted" aria-hidden="true">
+              {visible.length} shown
+            </p>
+          </div>
         </div>
         <FiltersBar counts={severityCounts(state.issues, filters)} />
         <p className="sr-only" role="status">

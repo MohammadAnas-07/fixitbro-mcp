@@ -65,3 +65,5 @@ export {
 } from './fixer/engine.js';
 export { FIXERS, fixerFor } from './fixer/fixers/index.js';
 export { isLeakedSecret, isProtectedPath, MAX_FIX_FILES, ROTATE_FIRST } from './fixer/safety.js';
+export { fixHistory } from './fixer/history.js';
+export { detectStack, fillPrompt, PROMPT_PLACEHOLDERS, promptTemplate } from './fixPrompt.js';
