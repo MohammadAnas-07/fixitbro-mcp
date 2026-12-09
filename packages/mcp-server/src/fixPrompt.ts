@@ -1,13 +1,11 @@
+import { detectStack, fillPrompt, fixHistory, SEVERITY_RANK, type Session } from '@fixitbro/core';
 import {
-  detectStack,
-  fillPrompt,
-  fixHistory,
   PROMPT_KIND_TYPES,
   promptKindOf,
-  SEVERITY_RANK,
-  type Session,
-} from '@fixitbro/core';
-import { redact, type Issue, type PromptKind } from '@fixitbro/shared';
+  redact,
+  type Issue,
+  type PromptKind,
+} from '@fixitbro/shared';
 import { bySeverity, line, UNTRUSTED_LINE, where } from './compact.js';
 
 /** The parts of a Session a prompt is built from. */

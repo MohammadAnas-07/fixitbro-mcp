@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { IssueType, PromptKind } from '@fixitbro/shared';
+import type { PromptKind } from '@fixitbro/shared';
 
 /**
  * Prompt templates live as plain text in ./prompts/<kind>.txt (copied next to the built and the
@@ -8,33 +8,6 @@ import type { IssueType, PromptKind } from '@fixitbro/shared';
  */
 export const PROMPT_PLACEHOLDERS = ['findings', 'stack', 'rules'] as const;
 type Placeholder = (typeof PROMPT_PLACEHOLDERS)[number];
-
-/** Issue types each prompt kind covers. system_design covers all of them. */
-export const PROMPT_KIND_TYPES: Record<PromptKind, readonly IssueType[]> = {
-  seo: ['seo'],
-  ui_ux: ['asset'],
-  security: ['secret', 'exposure', 'header', 'dev_prod', 'dependency'],
-  performance: ['asset'],
-  errors: ['console', 'network', 'server_log'],
-  system_design: [
-    'console',
-    'network',
-    'server_log',
-    'secret',
-    'exposure',
-    'header',
-    'seo',
-    'asset',
-    'dependency',
-    'dev_prod',
-  ],
-};
-
-/** The prompt kind for one issue (asset issues get the performance prompt). */
-export function promptKindOf(type: IssueType): PromptKind {
-  const order: PromptKind[] = ['seo', 'security', 'performance', 'errors'];
-  return order.find((k) => PROMPT_KIND_TYPES[k].includes(type)) ?? 'system_design';
-}
 
 const templates = new Map<PromptKind, string>();
 

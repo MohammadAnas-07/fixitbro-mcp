@@ -70,9 +70,9 @@ let failed = false;
 try {
   await client.connect(transport);
   const { tools } = await client.listTools();
-  check('tools/list', tools.length === 16, tools.map((t) => t.name).join(', '));
+  check('tools/list', tools.length === 17, tools.map((t) => t.name).join(', '));
   const { prompts } = await client.listPrompts();
-  check('prompts/list', prompts.length === 3, prompts.map((p) => p.name).join(', '));
+  check('prompts/list', prompts.length === 4, prompts.map((p) => p.name).join(', '));
 
   const con = (await call('get_console_errors', { reload: true, waitMs: 1500 })).text;
   const typeError = rows(con).find((r) => r[3].includes('TypeError'));

@@ -20,8 +20,10 @@ import {
   type DashboardState,
   type FixItBroEvent,
   type Logger,
+  PromptKindSchema,
 } from '@fixitbro/shared';
 import { z } from 'zod';
+import { buildFixPrompt } from '../fixPrompt.js';
 import { hasToken, isTrustedRequest, newToken, setSecurityHeaders } from './security.js';
 import { EventStream } from './sse.js';
 import { readStatic } from './static.js';
@@ -60,6 +62,10 @@ const DryRunBody = z.strictObject({});
 const FixBody = z.strictObject({ planId: z.uuid() });
 const FixAllBody = z.strictObject({ confirm: z.boolean() });
 const UndoBody = z.strictObject({});
+const PromptBody = z.strictObject({
+  kind: PromptKindSchema,
+  findingIds: z.array(z.uuid()).min(1).max(50).optional(),
+});
 /** Fix endpoints: at most this many requests per window. */
 const FIX_RATE = { max: 20, windowMs: 10_000 };
 
@@ -184,6 +190,7 @@ export class DashboardServer {
       return;
     }
     if (route === 'POST /api/scan') return this.scan(req, res);
+    if (route === 'POST /api/prompt') return this.prompt(req, res);
     const ignore = /^POST \/api\/issues\/([^/]+)\/ignore$/.exec(route);
     if (ignore?.[1] !== undefined) return this.ignore(req, res, ignore[1]);
     const fix =
@@ -334,6 +341,17 @@ export class DashboardServer {
         at: new Date().toISOString(),
       });
     });
+  }
+
+  /** Builds a fix prompt on request (same text as the get_fix_prompt tool). */
+  private async prompt(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = parseBody(PromptBody, await readJson(req));
+    try {
+      sendJson(res, 200, { text: buildFixPrompt(this.opts.session, body) });
+    } catch (error) {
+      if (error instanceof FixItBroError) throw new HttpError(404, 'Not found');
+      throw error;
+    }
   }
 
   private async ignore(req: IncomingMessage, res: ServerResponse, rawId: string): Promise<void> {

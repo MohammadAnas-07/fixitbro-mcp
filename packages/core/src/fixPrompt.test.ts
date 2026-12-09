@@ -1,15 +1,9 @@
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PromptKindSchema } from '@fixitbro/shared';
+import { PromptKindSchema, promptKindOf } from '@fixitbro/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  detectStack,
-  fillPrompt,
-  PROMPT_PLACEHOLDERS,
-  promptKindOf,
-  promptTemplate,
-} from './fixPrompt.js';
+import { detectStack, fillPrompt, PROMPT_PLACEHOLDERS, promptTemplate } from './fixPrompt.js';
 
 const KINDS = PromptKindSchema.options;
 

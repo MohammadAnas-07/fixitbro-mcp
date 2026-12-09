@@ -54,6 +54,7 @@ describe('MCP tools against the broken fixture app', () => {
       'get_console_errors',
       'get_dashboard_url',
       'get_finding',
+      'get_fix_prompt',
       'get_network_errors',
       'get_server_logs',
       'preview_fix',
@@ -211,9 +212,33 @@ describe('MCP tools against the broken fixture app', () => {
     for (const l of lines) expect(l.length).toBeLessThan(400);
   });
 
-  it('offers scan, fix and dashboard prompts that call one tool and ask for a short reply', async () => {
+  it('get_fix_prompt builds one prompt from real findings; scans offer it in one line', async () => {
+    const scanOut = (await h.call('scan_seo')).text;
+    const scan = parseScan(scanOut);
+    expect(scanOut.trimEnd().split('\n').at(-1)).toBe(
+      'Need a ready prompt? get_fix_prompt kind=seo',
+    );
+    const res = await h.call('get_fix_prompt', { kind: 'seo' });
+    expect(res.isError).toBeFalsy();
+    expect(res.text).toContain(scan.rows[0]?.id);
+    expect(res.text).toContain('preview_fix');
+    expect(res.text).not.toMatch(/\{\{\w+\}\}/);
+    expect(res.text.length).toBeLessThan(3600);
+
+    const bad = await h.call('get_fix_prompt', { kind: 'nope' });
+    expect(bad.isError).toBe(true);
+  });
+
+  it('offers scan, fix, dashboard and prompt prompts that call one tool', async () => {
     const { prompts } = await h.client.listPrompts();
-    expect(prompts.map((p) => p.name).sort()).toEqual(['dashboard', 'fix', 'scan']);
+    expect(prompts.map((p) => p.name).sort()).toEqual(['dashboard', 'fix', 'prompt', 'scan']);
+    const { messages } = await h.client.getPrompt({ name: 'prompt' });
+    const promptText = messages
+      .map((m) => (m.content.type === 'text' ? m.content.text : ''))
+      .join('');
+    expect(promptText).toMatch(
+      /get_fix_prompt tool once with kind "(seo|ui_ux|security|performance|errors|system_design)"/,
+    );
     const tools = { scan: 'run_full_scan', fix: 'fix_all', dashboard: 'get_dashboard_url' };
     for (const [name, tool] of Object.entries(tools)) {
       const { messages } = await h.client.getPrompt({ name });
