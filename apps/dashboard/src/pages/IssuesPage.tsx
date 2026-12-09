@@ -21,16 +21,16 @@ import { latestFixes } from '../lib/fixes';
 import { timeAgo } from '../lib/format';
 
 /**
- * "Get prompt" per page. Security covers dependencies; assets get performance and UI/UX. All
+ * "Get fix prompt" per page. Security covers dependencies; assets get performance and UI/UX. All
  * issues gets "Review design": a plan only, no code changes.
  */
 const SECTION_PROMPTS: Record<Section, readonly (readonly [PromptKind, string])[]> = {
   all: [['system_design', 'Review design']],
-  console: [['errors', 'Get prompt']],
-  network: [['errors', 'Get prompt']],
-  server: [['errors', 'Get prompt']],
-  security: [['security', 'Get prompt']],
-  seo: [['seo', 'Get prompt']],
+  console: [['errors', 'Get fix prompt']],
+  network: [['errors', 'Get fix prompt']],
+  server: [['errors', 'Get fix prompt']],
+  security: [['security', 'Get fix prompt']],
+  seo: [['seo', 'Get fix prompt']],
   assets: [
     ['performance', 'Performance prompt'],
     ['ui_ux', 'UI/UX prompt'],

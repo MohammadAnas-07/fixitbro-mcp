@@ -23,7 +23,7 @@ import {
   PromptKindSchema,
 } from '@fixitbro/shared';
 import { z } from 'zod';
-import { buildFixPrompt } from '../fixPrompt.js';
+import { fixPrompt } from '../fixPrompt.js';
 import { hasToken, isTrustedRequest, newToken, setSecurityHeaders } from './security.js';
 import { EventStream } from './sse.js';
 import { readStatic } from './static.js';
@@ -343,11 +343,11 @@ export class DashboardServer {
     });
   }
 
-  /** Builds a fix prompt on request (same text as the get_fix_prompt tool). */
+  /** Builds a fix prompt on request (same text as the get_fix_prompt tool) and its finding count. */
   private async prompt(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const body = parseBody(PromptBody, await readJson(req));
     try {
-      sendJson(res, 200, { text: buildFixPrompt(this.opts.session, body) });
+      sendJson(res, 200, fixPrompt(this.opts.session, body));
     } catch (error) {
       if (error instanceof FixItBroError) throw new HttpError(404, 'Not found');
       throw error;

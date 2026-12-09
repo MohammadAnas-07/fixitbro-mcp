@@ -38,6 +38,14 @@ const RULES =
  * With no matching findings, the same template becomes a generic audit prompt.
  */
 export function buildFixPrompt(session: PromptSource, input: FixPromptInput): string {
+  return fixPrompt(session, input).text;
+}
+
+/** The prompt text and how many findings it lists (the dashboard shows the count). */
+export function fixPrompt(
+  session: PromptSource,
+  input: FixPromptInput,
+): { text: string; findings: number } {
   const detail = input.detail ?? 'summary';
   const findings = pick(session, input);
   const fixes = session.store.listFixes();
@@ -54,7 +62,7 @@ export function buildFixPrompt(session: PromptSource, input: FixPromptInput): st
   let shown = Math.min(rows.length, MAX_ROWS[detail]);
   let text = build(shown);
   while (text.length > PROMPT_CHARS[detail] && shown > 1) text = build(--shown);
-  return text;
+  return { text, findings: shown };
 }
 
 /** The kind of the most severe open finding (ties: the bigger category), or system_design. */

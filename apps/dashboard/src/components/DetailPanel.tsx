@@ -8,67 +8,41 @@ import { TYPE_LABEL, where } from '../lib/format';
 import { copyForAi, fixCommand } from '../lib/report';
 import { SeverityBadge, StatusBadge } from './Badges';
 import { Button } from './Button';
+import { COPIED_MS, CopyButton, useCopy } from './Copy';
 import { Icon } from './Icon';
 import { PromptButton } from './PromptButton';
 
 const DiffView = lazy(() => import('./DiffView').then((m) => ({ default: m.DiffView })));
 
-function useCopy() {
-  const [copied, setCopied] = useState<string | null>(null);
+/** Short status after Ignore / Stop ignoring; copies report through the shared copy toast. */
+function useNote() {
+  const [note, setNote] = useState<string | null>(null);
   useEffect(() => {
-    if (copied === null) return;
+    if (note === null) return;
     const t = setTimeout(() => {
-      setCopied(null);
-    }, 2000);
+      setNote(null);
+    }, COPIED_MS);
     return () => {
       clearTimeout(t);
     };
-  }, [copied]);
-  const copy = (what: string, text: string) => {
-    navigator.clipboard.writeText(text).then(
-      () => {
-        setCopied(what);
-      },
-      () => {
-        setCopied('failed');
-      },
-    );
-  };
-  return { copied, copy, note: setCopied };
+  }, [note]);
+  return { note, setNote };
 }
 
-const COPIED: Record<string, string> = {
-  failed: 'Copy failed. Select the text and copy it by hand.',
-  prompt: 'Prompt copied.',
-  evidence: 'Evidence copied.',
-  id: 'Issue id copied.',
-  path: 'Path copied.',
-  command: 'Fix command copied. Paste it into your AI tool.',
-  ignored: 'Issue ignored. Set Status to Ignored to see it again.',
-  restored: 'Issue is back in the list.',
-};
-
 /** One mono value with a small copy button (issue id, file path). */
-function CopyRow({
-  label,
-  value,
-  testId,
-  onCopy,
-}: {
-  label: string;
-  value: string;
-  testId: string;
-  onCopy: () => void;
-}) {
+function CopyRow({ label, value, testId }: { label: string; value: string; testId: string }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span className="w-16 shrink-0 label-mono">{label}</span>
       <code className="min-w-0 flex-1 font-mono text-sm break-all" data-testid={testId}>
         {value}
       </code>
-      <Button variant="ghost" onClick={onCopy} aria-label={`Copy ${label.toLowerCase()}`}>
-        <Icon name="copy" />
-      </Button>
+      <CopyButton
+        variant="ghost"
+        text={value}
+        what={label}
+        aria-label={`Copy ${label.toLowerCase()}`}
+      />
     </div>
   );
 }
@@ -87,7 +61,8 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
   const heading = useRef<HTMLHeadingElement>(null);
   const ignore = useIgnore();
   const state = useLoadedDashboard();
-  const { copied, copy, note } = useCopy();
+  const { note, setNote } = useNote();
+  const copy = useCopy();
   const ignored = issue.status === 'ignored';
   const loc = where(issue);
   useEffect(() => {
@@ -123,24 +98,8 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
         )}
       </div>
       <div className="flex flex-col gap-1">
-        {loc !== null && (
-          <CopyRow
-            label="Path"
-            value={loc}
-            testId="location"
-            onCopy={() => {
-              copy('path', loc);
-            }}
-          />
-        )}
-        <CopyRow
-          label="Issue id"
-          value={issue.id}
-          testId="issue-id"
-          onCopy={() => {
-            copy('id', issue.id);
-          }}
-        />
+        {loc !== null && <CopyRow label="Path" value={loc} testId="location" />}
+        <CopyRow label="Issue id" value={issue.id} testId="issue-id" />
       </div>
 
       <Card title="Evidence (redacted)">
@@ -154,15 +113,9 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
             >
               {issue.evidence_redacted}
             </pre>
-            <Button
-              className="self-start"
-              onClick={() => {
-                copy('evidence', issue.evidence_redacted);
-              }}
-            >
-              <Icon name="copy" />
+            <CopyButton className="self-start" text={issue.evidence_redacted} what="Evidence">
               Copy evidence
-            </Button>
+            </CopyButton>
           </>
         )}
       </Card>
@@ -205,9 +158,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           issue={issue}
           fix={latestFix(state, issue.id)}
           busy={state.fixing}
-          onCopyForAi={() => {
-            copy('prompt', copyForAi(issue));
-          }}
+          issueDetails={copyForAi(issue)}
           menu={[
             {
               id: 'command',
@@ -218,7 +169,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
                 </>
               ),
               onSelect: () => {
-                copy('command', fixCommand(issue));
+                void copy(fixCommand(issue), { what: 'Fix command' });
               },
             },
             {
@@ -230,7 +181,11 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
                   { id: issue.id, ignored: !ignored },
                   {
                     onSuccess: () => {
-                      note(ignored ? 'restored' : 'ignored');
+                      setNote(
+                        ignored
+                          ? 'Issue is back in the list.'
+                          : 'Issue ignored. Set Status to Ignored to see it again.',
+                      );
                     },
                   },
                 );
@@ -244,7 +199,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           </p>
         )}
         <p role="status" className="w-full text-xs text-muted">
-          {copied === null ? '' : COPIED[copied]}
+          {note ?? ''}
         </p>
       </div>
     </aside>

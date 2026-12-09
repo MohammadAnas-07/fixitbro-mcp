@@ -50,7 +50,7 @@ Say "open the fixitbro dashboard" or run `npx fixitbro dashboard`. It runs on 12
 
 - Overview: health score in plain words, open issues by severity, "Fix these first" (top 5 by impact), live activity and recent fixes with Undo.
 - Issues: severity tabs with counts, search, category, status and file filters, and sort by severity, newest, most seen or file. Click an issue to open it, click again to close it.
-- Detail: evidence (redacted), why it matters, the suggested fix, and copy buttons for the issue id, the path and the fix command (`preview_fix {"issueId":"…"}`) to paste into your AI tool.
+- Detail: evidence (redacted), why it matters, the suggested fix, and copy buttons for the issue id, the path, the issue details and the fix command (`preview_fix {"issueId":"…"}`) to paste into your AI tool. Get fix prompt opens a ready prompt built from your findings, with Copy prompt.
 - Fixes: Preview fix shows the diff and writes nothing; Apply fix writes it with a backup. Undo is in the toast, the More menu and History. Fix all asks first and lists the files.
 - Top bar: connection status, target URL, last scan time, Fix all and Scan now; pause/resume live updates, refresh data and shortcuts under More; the command palette (Ctrl/Cmd+K) and the theme toggle. Press `?` for shortcuts. Filters and theme are remembered.
 

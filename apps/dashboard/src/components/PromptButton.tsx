@@ -1,21 +1,27 @@
 import type { PromptKind } from '@fixitbro/shared/wire';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../hooks/context';
 import { Button } from './Button';
+import { CopyButton, COPIED_MS } from './Copy';
 import { Dialog } from './Dialog';
-import { Icon } from './Icon';
 
-const COPIED_MS = 2000;
+/** "N findings, about N tokens" (about 4 characters per token). */
+export function promptSize(findings: number, text: string): string {
+  const tokens = Math.round(text.length / 4);
+  const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
+  return `${plural(findings, 'finding')}, about ${plural(tokens, 'token')}`;
+}
 
 /**
- * "Get prompt": builds a fix prompt on request (never ahead of time) and shows it in a small panel
- * with Copy. `findingIds` narrows it to those findings; without it, every open finding of the kind.
+ * "Get fix prompt": builds a fix prompt on request (never ahead of time) and shows it in a small
+ * panel with Copy prompt. `findingIds` narrows it to those findings; without it, every open
+ * finding of the kind.
  */
 export function PromptButton({
   kind,
   findingIds,
-  label = 'Get prompt',
+  label = 'Get fix prompt',
   title,
   className = '',
 }: {
@@ -52,6 +58,7 @@ export function PromptButton({
   );
 }
 
+/** Title, one line of help, the read-only prompt, its size, then Copy prompt and Close prompt. */
 function PromptPanel({
   kind,
   findingIds,
@@ -63,34 +70,24 @@ function PromptPanel({
 }) {
   const api = useApi();
   const build = useMutation({ mutationFn: () => api.prompt(kind, findingIds) });
-  const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const [copied, setCopied] = useState(false);
   const { mutate } = build;
 
   useEffect(() => {
     mutate();
   }, [mutate]);
   useEffect(() => {
-    if (copied === null) return;
+    if (!copied) return;
     const t = setTimeout(() => {
-      setCopied(null);
+      setCopied(false);
     }, COPIED_MS);
     return () => {
       clearTimeout(t);
     };
   }, [copied]);
 
-  const copy = () => {
-    if (build.data === undefined) return;
-    navigator.clipboard.writeText(build.data).then(
-      () => {
-        setCopied('ok');
-      },
-      () => {
-        setCopied('failed');
-      },
-    );
-  };
-
+  const prompt = build.data;
   return (
     <Dialog title="Fix prompt" onClose={onClose} className="max-w-2xl">
       <div className="flex flex-col gap-4 p-4" data-testid="prompt-panel">
@@ -104,26 +101,35 @@ function PromptPanel({
           </p>
         ) : (
           <textarea
+            ref={textRef}
             readOnly
             aria-label="Prompt text"
             aria-busy={build.isPending || undefined}
-            value={build.data ?? 'Building the prompt...'}
+            value={prompt?.text ?? 'Building the prompt...'}
             data-testid="prompt-text"
-            className="h-72 w-full resize-y rounded-card border border-line bg-raised p-4 font-mono text-xs"
+            className="h-72 w-full resize-none overflow-auto rounded-card border border-line bg-raised p-4 font-mono text-xs"
           />
+        )}
+        {prompt !== undefined && (
+          <p className="text-sm text-muted" data-testid="prompt-size">
+            {promptSize(prompt.findings, prompt.text)}
+          </p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
           <p role="status" data-testid="prompt-toast" className="mr-auto text-sm text-muted">
-            {copied === 'ok'
-              ? 'Copied'
-              : copied === 'failed'
-                ? 'Copy failed. Select the text and copy it.'
-                : ''}
+            {copied ? 'Copied. Paste it into your AI tool.' : ''}
           </p>
-          <Button variant="primary" onClick={copy} disabled={build.data === undefined}>
-            <Icon name="copy" />
+          <CopyButton
+            variant="primary"
+            text={prompt?.text}
+            what="Prompt"
+            select={() => textRef.current}
+            onCopied={() => {
+              setCopied(true);
+            }}
+          >
             Copy prompt
-          </Button>
+          </CopyButton>
           <Button onClick={onClose}>Close prompt</Button>
         </div>
       </div>

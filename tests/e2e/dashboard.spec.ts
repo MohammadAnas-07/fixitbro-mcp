@@ -106,7 +106,7 @@ test('detail panel: location, redacted evidence, diff; assisted issues explain t
   ).toEqual(['normal', 'break-word']);
   // Desktop: the panel is at least 460px wide.
   expect((await detail.boundingBox())?.width).toBeGreaterThanOrEqual(460);
-  await expect(detail.getByRole('button', { name: 'Copy for AI' })).toBeEnabled();
+  await expect(detail.getByRole('button', { name: 'Copy issue details' })).toBeEnabled();
   await expect(detail.getByRole('button', { name: 'Preview fix' })).toHaveCount(0);
   await expect(detail.getByText(/FixItBro does not guess code here/)).toBeVisible();
   // Enabled outline buttons are full-contrast text, never faded like a disabled one.
