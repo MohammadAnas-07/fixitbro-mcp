@@ -2,6 +2,7 @@ import type { Severity } from '@fixitbro/shared/wire';
 import type { ReactNode } from 'react';
 import { SeverityBadge } from '../components/Badges';
 import { FixHistory } from '../components/fix/FixHistory';
+import { BUTTON } from '../components/Button';
 import { PromptButton } from '../components/PromptButton';
 import { Icon } from '../components/Icon';
 import { useUi } from '../hooks/context';
@@ -129,7 +130,7 @@ export function OverviewPage() {
                   onClick={() => {
                     showSeverity(s);
                   }}
-                  className="press col-span-2 grid min-h-11 grid-cols-subgrid items-center rounded-pill px-2 hover:bg-raised disabled:hover:bg-transparent"
+                  className={`col-span-2 grid min-h-11 grid-cols-subgrid items-center rounded-pill px-2 ${BUTTON.secondary}`}
                 >
                   <span className="justify-self-start">
                     <SeverityBadge severity={s} />
@@ -156,7 +157,6 @@ export function OverviewPage() {
                 <PromptButton
                   kind="top_issues"
                   findingIds={first.map((i) => i.id)}
-                  label="Copy fix prompt"
                   title="Prompt for your AI tool to fix these findings, check them and report back"
                 />
                 <IssuesLink>All issues</IssuesLink>
@@ -175,18 +175,18 @@ export function OverviewPage() {
               Nothing to fix right now. <IssuesLink>All issues</IssuesLink>
             </p>
           ) : (
-            <ol className="flex flex-col rounded-card border border-line bg-panel">
+            <ol className="flex flex-col gap-2">
               {first.map((issue) => {
                 const loc = where(issue);
                 return (
-                  <li key={issue.id} className="border-line not-last:border-b">
+                  <li key={issue.id}>
                     <button
                       type="button"
                       data-risk-row={issue.id}
                       onClick={() => {
                         open(issue.id);
                       }}
-                      className="press flex min-h-11 w-full items-center gap-4 rounded-card px-4 py-2 text-left hover:bg-raised"
+                      className={`flex min-h-11 w-full items-center gap-4 rounded-card px-4 py-2 text-left ${BUTTON.secondary}`}
                     >
                       <span className="w-sev-badge shrink-0">
                         <SeverityBadge severity={issue.severity} />

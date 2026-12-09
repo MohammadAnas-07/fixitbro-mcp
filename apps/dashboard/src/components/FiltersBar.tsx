@@ -4,7 +4,7 @@ import { useUi } from '../hooks/context';
 import { useDebounced } from '../hooks/timing';
 import { hasFilters, SEVERITIES, SORT_LABEL, type Filters, type Sort } from '../lib/filters';
 import { SEVERITY_LABEL, STATUS_LABEL, TYPE_LABEL } from '../lib/format';
-import { Button } from './Button';
+import { BUTTON, Button } from './Button';
 
 const control = 'min-h-11 border border-line-control bg-bg text-sm text-fg';
 const field = `${control} rounded-card px-4`;
@@ -95,7 +95,7 @@ function SeverityTabs({
             onClick={() => {
               onChange(v);
             }}
-            className={`press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill border px-4 text-sm ${on ? 'border-line-control bg-raised font-medium text-fg' : 'border-transparent text-muted hover:bg-raised hover:text-fg'}`}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill px-4 text-sm ${BUTTON.secondary} ${on ? 'bg-raised font-medium' : ''}`}
           >
             {text}
             <span className="font-mono text-xs tabular-nums">{counts[v]}</span>

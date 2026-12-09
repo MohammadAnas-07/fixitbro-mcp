@@ -37,12 +37,7 @@ function CopyRow({ label, value, testId }: { label: string; value: string; testI
       <code className="min-w-0 flex-1 font-mono text-sm break-all" data-testid={testId}>
         {value}
       </code>
-      <CopyButton
-        variant="ghost"
-        text={value}
-        what={label}
-        aria-label={`Copy ${label.toLowerCase()}`}
-      />
+      <CopyButton text={value} what={label} aria-label={`Copy ${label.toLowerCase()}`} />
     </div>
   );
 }
@@ -85,7 +80,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
         >
           {issue.title}
         </h2>
-        <Button variant="ghost" onClick={onClose} aria-label="Close issue details">
+        <Button onClick={onClose} aria-label="Close issue details">
           <Icon name="close" />
         </Button>
       </div>

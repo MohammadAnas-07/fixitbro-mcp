@@ -16,7 +16,7 @@ export function SettingsPage() {
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 label-mono">Theme</legend>
         {(['dark', 'light'] as const).map((t) => (
-          <label key={t} className="flex min-h-11 items-center gap-2 text-sm">
+          <label key={t} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
             <input
               type="radio"
               name="theme"

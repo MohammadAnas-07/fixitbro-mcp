@@ -62,7 +62,7 @@ for (const theme of ['dark', 'light'] as const) {
       await shot(page, `issues-${String(width)}-${theme}`);
 
       await open(page, theme, '/history');
-      await expect(page.getByRole('grid', { name: 'Scans' })).toBeVisible();
+      await expect(page.getByRole('table', { name: 'Scans' })).toBeVisible();
       await shot(page, `history-${String(width)}-${theme}`);
     });
   }

@@ -93,7 +93,6 @@ export function CopyProvider({ children }: { children: ReactNode }) {
             </p>
             {toast.kind === 'manual' && (
               <Button
-                variant="ghost"
                 onClick={() => {
                   setToast(null);
                 }}
