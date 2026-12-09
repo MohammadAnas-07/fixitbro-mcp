@@ -46,6 +46,23 @@ function Select<K extends string>({
   );
 }
 
+/** Left/Right (and Home/End) move between the severity tabs; Enter or Space picks one. */
+function moveFocus(e: React.KeyboardEvent<HTMLDivElement>) {
+  const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+  if (!keys.includes(e.key)) return;
+  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
+  const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if (at === -1) return;
+  e.preventDefault();
+  const next =
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? buttons.length - 1
+        : (at + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+  buttons[next]?.focus();
+}
+
 /** Severity as tabs with counts: the filter used most, one click away. */
 function SeverityTabs({
   value,
@@ -64,6 +81,7 @@ function SeverityTabs({
     <div
       role="group"
       aria-label="Severity"
+      onKeyDown={moveFocus}
       className="flex w-full gap-1 overflow-x-auto"
       data-testid="severity-tabs"
     >

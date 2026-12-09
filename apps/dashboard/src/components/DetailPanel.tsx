@@ -33,7 +33,7 @@ function useCopy() {
       },
     );
   };
-  return { copied, copy };
+  return { copied, copy, note: setCopied };
 }
 
 const COPIED: Record<string, string> = {
@@ -43,6 +43,8 @@ const COPIED: Record<string, string> = {
   id: 'Issue id copied.',
   path: 'Path copied.',
   command: 'Fix command copied. Paste it into your AI tool.',
+  ignored: 'Issue ignored. Set Status to Ignored to see it again.',
+  restored: 'Issue is back in the list.',
 };
 
 /** One mono value with a small copy button (issue id, file path). */
@@ -84,7 +86,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
   const heading = useRef<HTMLHeadingElement>(null);
   const ignore = useIgnore();
   const state = useLoadedDashboard();
-  const { copied, copy } = useCopy();
+  const { copied, copy, note } = useCopy();
   const ignored = issue.status === 'ignored';
   const loc = where(issue);
   useEffect(() => {
@@ -96,7 +98,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
       id="detail"
       aria-labelledby="detail-title"
       data-testid="detail"
-      className="anim-panel flex flex-col gap-4 overflow-y-auto border-line bg-panel p-6 max-md:fixed max-md:inset-0 max-md:z-40 md:border-l"
+      className="anim-panel flex flex-col gap-4 overflow-y-auto border-line bg-panel p-6 max-md:fixed max-md:inset-0 max-md:z-40 md:sticky md:top-topbar md:max-h-panel md:self-start md:border-l"
     >
       <div className="flex items-start gap-2">
         <h2
@@ -190,7 +192,8 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
         )}
       </Card>
 
-      <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
+      {/* Actions stay in reach at the bottom of the panel while its content scrolls. */}
+      <div className="sticky bottom-0 -mx-6 mt-auto -mb-6 flex flex-wrap gap-2 border-t border-line bg-panel px-6 py-4">
         <FixActions
           key={issue.id}
           issue={issue}
@@ -217,7 +220,14 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
               label: ignored ? 'Stop ignoring' : 'Ignore issue',
               disabled: ignore.isPending,
               onSelect: () => {
-                ignore.mutate({ id: issue.id, ignored: !ignored });
+                ignore.mutate(
+                  { id: issue.id, ignored: !ignored },
+                  {
+                    onSuccess: () => {
+                      note(ignored ? 'restored' : 'ignored');
+                    },
+                  },
+                );
               },
             },
           ]}

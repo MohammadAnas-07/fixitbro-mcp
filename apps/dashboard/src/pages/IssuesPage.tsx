@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '../components/Button';
 import { DetailPanel } from '../components/DetailPanel';
 import { Feed } from '../components/Feed';
 import { FiltersBar } from '../components/FiltersBar';
+import { NAV } from '../components/Sidebar';
 import { StateBox } from '../components/States';
 import { useUi } from '../hooks/context';
 import { useLoadedDashboard } from '../hooks/useDashboard';
@@ -10,11 +11,15 @@ import {
   applyFilters,
   groupIssues,
   hasFilters,
+  limitGroups,
   severityCounts,
   type Section,
 } from '../lib/filters';
 import { latestFixes } from '../lib/fixes';
 import { timeAgo } from '../lib/format';
+
+/** Rows rendered at first; "Show more" adds this many again (long lists stay fast). */
+const PAGE = 50;
 
 export function IssuesPage({
   section,
@@ -33,6 +38,14 @@ export function IssuesPage({
 
   const filters = { ...ui.filters, section };
   const visible = applyFilters(state.issues, filters);
+  const title = NAV.find(
+    (n) => n.path === (section === 'all' ? '/issues' : `/issues/${section}`),
+  )?.label;
+  const [limit, setLimit] = useState(PAGE);
+  const filterKey = JSON.stringify(filters);
+  useEffect(() => {
+    setLimit(PAGE);
+  }, [filterKey]);
   const selected = state.issues.find((i) => i.id === ui.selectedId);
   const lastRun = state.runs.find((r) => r.finished_at !== null);
   const close = () => {
@@ -83,7 +96,7 @@ export function IssuesPage({
         title="No issues found"
         action={
           <Button onClick={onRescan} disabled={scanDisabled}>
-            Re-scan
+            Scan now
           </Button>
         }
       >
@@ -91,16 +104,33 @@ export function IssuesPage({
       </StateBox>
     );
   } else {
+    const more = visible.length - limit;
     body = (
-      <Feed
-        groups={groupIssues(visible, filters.sort)}
-        selectedId={ui.selectedId}
-        fresh={state.live.fresh}
-        fixes={latestFixes(state)}
-        onToggle={(id) => {
-          dispatch({ type: 'select', id: id === ui.selectedId ? null : id });
-        }}
-      />
+      <>
+        <Feed
+          groups={limitGroups(groupIssues(visible, filters.sort), limit)}
+          selectedId={ui.selectedId}
+          fresh={state.live.fresh}
+          fixes={latestFixes(state)}
+          onToggle={(id) => {
+            dispatch({ type: 'select', id: id === ui.selectedId ? null : id });
+          }}
+        />
+        {more > 0 && (
+          <div className="flex items-center gap-4 px-4 pb-6">
+            <Button
+              onClick={() => {
+                setLimit((l) => l + PAGE);
+              }}
+            >
+              Show {Math.min(more, PAGE)} more
+            </Button>
+            <span className="font-mono text-xs text-muted">
+              {limit} of {visible.length} shown
+            </span>
+          </div>
+        )}
+      </>
     );
   }
 
@@ -109,6 +139,12 @@ export function IssuesPage({
       className={`grid min-h-0 flex-1 ${selected ? 'md:grid-cols-feed-detail lg:grid-cols-feed-detail-wide' : ''}`}
     >
       <div className="min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-6 max-sm:pt-4">
+          <h1 className="font-display text-title">{title ?? 'Issues'}</h1>
+          <p className="font-mono text-xs text-muted" aria-hidden="true">
+            {visible.length} shown
+          </p>
+        </div>
         <FiltersBar counts={severityCounts(state.issues, filters)} />
         <p className="sr-only" role="status">
           {visible.length} issues shown

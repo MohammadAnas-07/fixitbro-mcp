@@ -44,6 +44,31 @@ export const EMPTY_FILTERS: Filters = {
   sort: 'severity',
 };
 
+/** The filters kept between visits. The section comes from the address, so it is not stored. */
+export type StoredFilters = Omit<Filters, 'section'>;
+
+/**
+ * Reads stored filters back, field by field: anything missing, unknown or of the wrong type falls
+ * back to the default, so an old or hand-edited value can never break the page.
+ */
+export function parseStoredFilters(
+  raw: unknown,
+  options: { types: readonly string[]; statuses: readonly string[] },
+): StoredFilters {
+  const o = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const pick = <T extends string>(v: unknown, allowed: readonly string[], fallback: T): T =>
+    typeof v === 'string' && allowed.includes(v) ? (v as T) : fallback;
+  const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : '');
+  return {
+    severity: pick(o.severity, ['any', ...SEVERITIES], EMPTY_FILTERS.severity),
+    type: pick(o.type, ['any', ...options.types], EMPTY_FILTERS.type),
+    status: pick(o.status, ['open', 'any', ...options.statuses], EMPTY_FILTERS.status),
+    sort: pick(o.sort, Object.keys(SORT_LABEL), EMPTY_FILTERS.sort),
+    text: str(o.text),
+    file: str(o.file),
+  };
+}
+
 /** True when the user narrowed the list (the section is navigation and sort is order, not filters). */
 export function hasFilters(f: Filters): boolean {
   return (
@@ -108,6 +133,18 @@ const BY: Record<Exclude<Sort, 'severity'>, (a: Issue, b: Issue) => number> = {
     (a.line ?? 0) - (b.line ?? 0) ||
     newestFirst(a, b),
 };
+
+/** The first `limit` issues across the groups, in order; groups left empty are dropped. */
+export function limitGroups(groups: readonly FeedGroup[], limit: number): FeedGroup[] {
+  let left = limit;
+  return groups
+    .map((g) => {
+      const issues = g.issues.slice(0, Math.max(0, left));
+      left -= issues.length;
+      return { ...g, issues };
+    })
+    .filter((g) => g.issues.length > 0);
+}
 
 /**
  * Severity: critical first, newest first inside a group, empty groups dropped. Any other sort:
