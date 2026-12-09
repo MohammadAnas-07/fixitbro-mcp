@@ -153,7 +153,12 @@ export function OverviewPage() {
             scanned &&
             first.length > 0 && (
               <span className="flex items-center gap-2">
-                <PromptButton kind="system_design" findingIds={first.map((i) => i.id)} />
+                <PromptButton
+                  kind="top_issues"
+                  findingIds={first.map((i) => i.id)}
+                  label="Copy fix prompt"
+                  title="Prompt for your AI tool to fix these findings, check them and report back"
+                />
                 <IssuesLink>All issues</IssuesLink>
               </span>
             )

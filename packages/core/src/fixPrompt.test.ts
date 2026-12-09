@@ -13,9 +13,12 @@ describe('prompt templates', () => {
     expect(files).toEqual(KINDS.map((k) => `${k}.txt`).sort());
   });
 
-  it.each(KINDS)('%s uses every placeholder once and fills all of them', (kind) => {
+  it.each(KINDS)('%s uses each placeholder at most once and fills all of them', (kind) => {
     const template = promptTemplate(kind);
-    for (const p of PROMPT_PLACEHOLDERS) expect(template.split(`{{${p}}}`)).toHaveLength(2);
+    for (const p of PROMPT_PLACEHOLDERS) {
+      const uses = template.split(`{{${p}}}`).length - 1;
+      expect(uses).toBe(p === 'rules' && kind === 'top_issues' ? 0 : 1);
+    }
     const text = fillPrompt(kind, { findings: 'F', stack: 'S', rules: 'R' });
     expect(text).not.toMatch(/\{\{|\}\}/);
   });

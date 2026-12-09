@@ -216,7 +216,7 @@ export const TOOLS: ToolDef[] = [
   define({
     name: 'get_fix_prompt',
     description:
-      'Builds one ready-to-paste fix prompt from real findings. Only on request. kind: seo, ui_ux, security, performance, errors, system_design.',
+      'Builds one ready-to-paste fix prompt from real findings. Only on request. kind: seo, ui_ux, security, performance, errors, system_design (plan only), top_issues (fix up to 5).',
     input: z.strictObject({
       kind: PromptKindSchema,
       findingIds: z.array(issueId).min(1).max(50).optional(),

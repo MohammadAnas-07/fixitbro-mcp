@@ -16,11 +16,14 @@ export function PromptButton({
   kind,
   findingIds,
   label = 'Get prompt',
+  title,
   className = '',
 }: {
   kind: PromptKind;
   findingIds?: readonly string[];
   label?: string;
+  /** Tooltip: what the prompt asks the AI tool to do. */
+  title?: string;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -28,6 +31,7 @@ export function PromptButton({
     <>
       <Button
         variant="ghost"
+        title={title}
         className={className}
         onClick={() => {
           setOpen(true);

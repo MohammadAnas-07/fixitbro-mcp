@@ -32,28 +32,35 @@ export const PromptKindSchema = z.enum([
   'performance',
   'errors',
   'system_design',
+  'top_issues',
 ]);
 export type PromptKind = z.infer<typeof PromptKindSchema>;
 
-/** Issue types each prompt kind covers. system_design covers all of them. */
+const ALL_TYPES: readonly IssueType[] = [
+  'console',
+  'network',
+  'server_log',
+  'secret',
+  'exposure',
+  'header',
+  'seo',
+  'asset',
+  'dependency',
+  'dev_prod',
+];
+
+/**
+ * Issue types each prompt kind covers. system_design (a review plan, no code changes) and
+ * top_issues (fix the most severe findings) cover all of them.
+ */
 export const PROMPT_KIND_TYPES: Record<PromptKind, readonly IssueType[]> = {
   seo: ['seo'],
   ui_ux: ['asset'],
   security: ['secret', 'exposure', 'header', 'dev_prod', 'dependency'],
   performance: ['asset'],
   errors: ['console', 'network', 'server_log'],
-  system_design: [
-    'console',
-    'network',
-    'server_log',
-    'secret',
-    'exposure',
-    'header',
-    'seo',
-    'asset',
-    'dependency',
-    'dev_prod',
-  ],
+  system_design: ALL_TYPES,
+  top_issues: ALL_TYPES,
 };
 
 /** The prompt kind for one issue (asset issues get the performance prompt). */

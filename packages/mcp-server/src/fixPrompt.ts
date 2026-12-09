@@ -71,7 +71,15 @@ export function topPromptKind(issues: readonly Issue[]): PromptKind {
   return best === undefined ? 'system_design' : promptKindOf(best.type);
 }
 
+/** top_issues fixes the "Fix these first" list: at most this many findings. */
+const TOP_ISSUES_MAX = 5;
+
 function pick(session: PromptSource, input: FixPromptInput): Issue[] {
+  const found = pickAll(session, input);
+  return input.kind === 'top_issues' ? found.slice(0, TOP_ISSUES_MAX) : found;
+}
+
+function pickAll(session: PromptSource, input: FixPromptInput): Issue[] {
   if (input.findingIds !== undefined && input.findingIds.length > 0) {
     return bySeverity([...new Set(input.findingIds)].map((id) => session.getIssue(id)));
   }
@@ -99,6 +107,7 @@ function findingRows(i: Issue, history: readonly string[]): string {
 
 function findingsBlock(rows: readonly string[], total: number, kind: PromptKind): string {
   if (total === 0) {
+    if (kind === 'top_issues') return 'none open. Run run_full_scan first.';
     return `none found by FixItBro yet for ${kind.replace('_', '/')}. Audit the project for the items below instead.`;
   }
   const more =

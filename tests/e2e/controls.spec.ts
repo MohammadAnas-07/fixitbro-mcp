@@ -234,7 +234,7 @@ const SCENES: Record<string, Scene> = {
   overview: {
     path: '/',
     scope: 'main',
-    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/, /^button\|Get prompt/],
+    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/, /^button\|Copy fix prompt/],
   },
   'issues: tabs, search, filters, sort, rows': {
     path: '/issues',
@@ -248,7 +248,7 @@ const SCENES: Record<string, Scene> = {
       /^select\|Status/,
       /^input:text\|File/,
       /^issue-row$/,
-      /^button\|Get prompt/,
+      /^button\|Review design/,
     ],
   },
   'category prompts': {
@@ -510,4 +510,16 @@ test('Get prompt opens a panel with real findings, copies it and is keyboard usa
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(open).toBeFocused();
+});
+
+test('Fix these first gives a prompt that fixes exactly those findings', async ({ page }) => {
+  await installKey(page);
+  await load(page, '/');
+  await page.getByRole('button', { name: 'Copy fix prompt' }).click();
+  const text = page.getByRole('dialog', { name: 'Fix prompt' }).getByTestId('prompt-text');
+  await expect(text).toHaveValue(/^Fix these findings in a /);
+  const value = await text.inputValue();
+  expect(value).not.toMatch(/do not change code/i);
+  expect(value.match(/[0-9a-f-]{36} \| /g)?.length ?? 0).toBeGreaterThan(0);
+  expect(value.match(/[0-9a-f-]{36} \| /g)?.length ?? 0).toBeLessThanOrEqual(5);
 });

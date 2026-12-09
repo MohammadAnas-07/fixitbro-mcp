@@ -4,10 +4,12 @@ import type { PromptKind } from '@fixitbro/shared';
 
 /**
  * Prompt templates live as plain text in ./prompts/<kind>.txt (copied next to the built and the
- * bundled code). Each has the placeholders {{findings}}, {{stack}} and {{rules}}.
+ * bundled code). Each has {{findings}} and {{stack}}; {{rules}} is optional (top_issues carries its
+ * own rules).
  */
 export const PROMPT_PLACEHOLDERS = ['findings', 'stack', 'rules'] as const;
 type Placeholder = (typeof PROMPT_PLACEHOLDERS)[number];
+const REQUIRED: readonly Placeholder[] = ['findings', 'stack'];
 
 const templates = new Map<PromptKind, string>();
 
@@ -22,11 +24,11 @@ export function promptTemplate(kind: PromptKind): string {
 
 /**
  * Fills every placeholder in one pass, so placeholder-like text inside a value is never expanded.
- * Throws when the template has an unknown or missing placeholder.
+ * Throws when the template has an unknown or missing required placeholder.
  */
 export function fillPrompt(kind: PromptKind, values: Record<Placeholder, string>): string {
   const template = promptTemplate(kind);
-  for (const p of PROMPT_PLACEHOLDERS) {
+  for (const p of REQUIRED) {
     if (!template.includes(`{{${p}}}`)) throw new Error(`Template ${kind} has no {{${p}}}.`);
   }
   return template.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => {

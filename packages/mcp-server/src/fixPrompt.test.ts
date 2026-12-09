@@ -100,13 +100,35 @@ describe('get_fix_prompt', () => {
     expect(text).not.toMatch(/\{\{|\}\}/);
     expect(text).not.toContain(FAKE_KEY);
     expect(text).toContain('preview_fix then apply_fix');
-    expect(text).toContain('Do not run git commands');
+    expect(text).toMatch(/Do not run git commands|No git commands/);
     // No git command for the AI to run anywhere in the prompt.
     expect(text).not.toMatch(/\bgit (add|commit|push|reset|checkout|rebase|stash)\b/);
     const ids = FIXTURE.map((i) => i.id).filter((id) => text.includes(id));
     if (kind === 'ui_ux' || kind === 'performance') expect(ids).toEqual([FIXTURE[1]?.id]);
-    if (kind === 'system_design') expect(ids).toHaveLength(FIXTURE.length);
+    if (kind === 'system_design' || kind === 'top_issues') expect(ids).toHaveLength(FIXTURE.length);
     if (ids.length > 0) expect(text).toContain(UNTRUSTED_LINE);
+  });
+
+  it('top_issues fixes exactly the listed ids (max 5), never prints the key', () => {
+    const listed = [FIXTURE[2], FIXTURE[0], FIXTURE[4]].map((i) => String(i?.id));
+    const text = buildFixPrompt(source(FIXTURE), { kind: 'top_issues', findingIds: listed });
+    const ids = FIXTURE.map((i) => i.id).filter((id) => text.includes(id));
+    expect(ids.sort()).toEqual([...listed].sort());
+    expect(text).toMatch(/^Fix these findings in a next 15\.1\.0, react 19\.0\.0 app\./);
+    expect(text).toContain('read_file_and_fix');
+    expect(text).toContain('check_if_fixed');
+    expect(text).not.toMatch(/\{\{|\}\}/);
+    expect(text).not.toContain(FAKE_KEY);
+    expect(text).not.toMatch(/\bgit (add|commit|push|reset|checkout|rebase|stash)\b/);
+    expect(text).not.toMatch(/do not change code/i);
+    expect(text.length).toBeLessThanOrEqual(PROMPT_CHARS.summary);
+
+    const many = Array.from({ length: 8 }, () => issue({}));
+    const capped = buildFixPrompt(source(many), {
+      kind: 'top_issues',
+      findingIds: many.map((i) => i.id),
+    });
+    expect(many.filter((i) => capped.includes(i.id))).toHaveLength(5);
   });
 
   it('shows a secret finding by file:line only', () => {
