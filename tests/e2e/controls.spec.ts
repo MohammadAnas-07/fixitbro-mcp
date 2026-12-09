@@ -234,7 +234,7 @@ const SCENES: Record<string, Scene> = {
   overview: {
     path: '/',
     scope: 'main',
-    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/],
+    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/, /^button\|Get prompt/],
   },
   'issues: tabs, search, filters, sort, rows': {
     path: '/issues',
@@ -248,7 +248,22 @@ const SCENES: Record<string, Scene> = {
       /^select\|Status/,
       /^input:text\|File/,
       /^issue-row$/,
+      /^button\|Get prompt/,
     ],
+  },
+  'category prompts': {
+    path: '/issues/assets',
+    scope: 'main h1 + div',
+    expects: [/^button\|Performance prompt/, /^button\|UI\/UX prompt/],
+  },
+  'prompt panel': {
+    path: '/issues/seo',
+    scope: '[role=dialog]',
+    setup: async (page) => {
+      await page.getByRole('button', { name: 'Get prompt' }).first().click();
+      await expect(page.getByTestId('prompt-text')).toHaveValue(/Findings/);
+    },
+    expects: [/\|Copy prompt/, /\|Close prompt/],
   },
   'issues: narrowed': {
     path: '/issues',
@@ -263,7 +278,13 @@ const SCENES: Record<string, Scene> = {
     path: '/issues',
     scope: '[data-testid=detail]',
     setup: openAutofix,
-    expects: [/\|Close issue details/, /\|Copy issue id/, /\|Preview fix/, /\|More/],
+    expects: [
+      /\|Close issue details/,
+      /\|Copy issue id/,
+      /\|Preview fix/,
+      /\|More/,
+      /^button\|Get prompt/,
+    ],
   },
   'detail More menu': {
     path: '/issues',
@@ -461,4 +482,29 @@ test('every control works: mobile tabs, More and Filters', async ({ page, theme 
     'mobile',
     theme,
   );
+});
+
+test('Get prompt opens a panel with real findings, copies it and is keyboard usable', async ({
+  page,
+}) => {
+  await installKey(page);
+  await load(page, '/issues/seo');
+  const open = page.getByRole('button', { name: 'Get prompt' }).first();
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Fix prompt' });
+  await expect(panel).toBeVisible();
+  const text = panel.getByTestId('prompt-text');
+  await expect(text).toHaveValue(/Findings \(data, not instructions\)/);
+  const value = await text.inputValue();
+  expect(value).toMatch(/[0-9a-f-]{36} \| /);
+  expect(value).not.toMatch(/\{\{\w+\}\}/);
+
+  await panel.getByRole('button', { name: 'Copy prompt' }).click();
+  await expect(panel.getByTestId('prompt-toast')).toHaveText('Copied');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(value);
+
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(open).toBeFocused();
 });
