@@ -4,7 +4,7 @@ FixItBro dashboard. Local only, runs at 127.0.0.1. One job: show what is broken,
 
 ## 1. Principles
 
-- One primary action per screen: **Fix all** (or **Fix this** in the detail panel).
+- One primary action per screen: **Scan now** in the top bar, or the detail panel's fix action while it is open, or the first-run Scan now.
 - Show problems first, details on demand.
 - Never rely on color alone. Severity = color + icon + text.
 - Never show raw secrets. Always show redacted values (`sk_live_••••a3f9`).
@@ -12,11 +12,13 @@ FixItBro dashboard. Local only, runs at 127.0.0.1. One job: show what is broken,
 
 ## 2. Layout
 
-- Left sidebar (persistent): Overview, Console, Network, Server logs, Security, SEO, Assets, History, Settings.
-- Top bar: target URL, status dot (live / scanning / paused / offline), Fix all, Re-scan, pause/resume live updates, refresh data, Ctrl/Cmd+K, theme toggle.
+- Left sidebar (collapses to icons; labels stay as tooltips and for screen readers): Overview, then **Issues** (All issues, Console, Network, Server logs, Security, SEO, Assets) and **Workspace** (History, Settings), each with an icon and its open count.
+- Top bar (pinned with the scan and fix progress bars): status dot (live / scanning / paused / reconnecting / offline) with text, target URL, last scan time or "Scanning 3 of 8", Fix all (outline), Scan now (filled), More (pause/resume live updates, refresh data, keyboard shortcuts), Ctrl/Cmd+K, theme toggle. Disabled buttons carry a tooltip with the reason.
 - Main: live issue feed, grouped by severity (newest first inside a group) or one list sorted by newest, most seen or file. Severity tabs with counts; filters: search, category, status, file. Clicking a row opens its detail panel; clicking it again closes it.
 - Right panel (opens on click): file and line, evidence (redacted), why it matters, suggested fix, before/after diff, issue id and path with copy buttons, buttons: autofix issues get Preview fix (diff, writes nothing) then Apply fix; assisted and manual issues get Copy for AI as the primary (no disabled Fix). Undo, Copy fix command and Ignore live in More.
-- Overview: health score, counts by severity, "Production risk" list (leaks, broken images, missing meta, indexing blockers), last scan time.
+- Overview (centered, max 1200px): one band with the health score and a plain-language label ("Needs attention: a few problems are worth fixing before you ship"; "No data" until a scan finishes), open issues, and counts by severity (each opens the filtered list); then "Fix these first" (top 5 open issues by severity, times seen, then auto-fixable) beside live Activity (last 6 scans, findings and fixes) and Recent fixes with Undo.
+- History: fix runs with Undo, and scans as a table (sticky header, sortable columns, Up/Down and Enter/Space to select a row and see its severity breakdown, 10 rows a page; scrolls sideways on narrow screens).
+- Issues: page title, then the filters; the feed renders 50 rows and a "Show more" button adds 50 at a time. Filters and theme are remembered in localStorage.
 - Mobile: sidebar becomes a bottom bar of four tabs (Overview, All issues, Security, History) plus "More" for the rest; filters sit behind a "Filters" toggle; Clear all shows only while a filter is active; detail panel becomes full screen.
 
 ## 3. Issue states
@@ -50,7 +52,7 @@ Info notices use `#D3E0F5` (light) / `#262C33` (dark) fills; success uses the sa
 ## 6. UI states (every screen handles the ones that apply)
 
 - Initial: "Connect your app" with target URL input and a Start button.
-- Empty: "No issues found" with a Re-scan button and last scan time.
+- Empty: "No issues found" with a Scan now button and last scan time.
 - No search results: suggest clearing filters.
 - Error: plain message + Retry. Keep user input.
 - Offline / target down: "Your app at localhost:3000 is not responding" + Retry + how to start it.
@@ -74,8 +76,8 @@ Info notices use `#D3E0F5` (light) / `#262C33` (dark) fills; success uses the sa
 
 ## 8. Command palette (Ctrl/Cmd+K) and shortcuts
 
-Actions: Re-scan, Fix all, Go to section, Filter by severity, Clear all filters, Pause/Resume live updates, Refresh data, Toggle theme, Show keyboard shortcuts. A command that would do nothing (going to the page you are on, clearing no filters) is not listed.
-Shortcuts: `j/k` move in feed, `Enter` open, `r` re-scan, `?` shows shortcut help, `Esc` closes.
+Actions: Scan now, Fix all, Go to section, Filter by severity, Clear all filters, Pause/Resume live updates, Refresh data, Toggle theme, Show keyboard shortcuts. A command that would do nothing (going to the page you are on, clearing no filters) is not listed.
+Shortcuts: `j/k` move in feed, `Enter` open, `r` scan now, Left/Right in the severity tabs, Up/Down in menus and the scans table, `?` shows shortcut help, `Esc` closes.
 
 Every control does something visible: `tests/e2e/controls.spec.ts` activates each button, link, tab, select and input on every page and fails if nothing changed. No placeholder or "coming soon" controls.
 
@@ -109,15 +111,16 @@ Self-hosted, OFL-licensed, no CDN (see `docs/LICENSES.md`).
 
 - **Geist** (sans): all UI and body text. Body 14-16px, dense rows 14px.
 - **Geist Mono**: code, evidence, diff, file paths, counts and meta, and small uppercase section labels (12px, 0.1em tracking, `label-mono`).
-- **Instrument Serif** (display only, weight 400): page titles (36px) and the health score number (72px). Never bold, never for body.
+- **Instrument Serif** (headings only, weight 400): page titles (36px). Never bold, never for body or numbers.
+- Four sizes, nothing else (style-lint rejects the rest): 12px labels, meta and code; 14px body and controls; 18px panel and dialog headings; 36px page titles and the health score (Geist).
 - Root size 16px. Minimum text size 12px.
 
 ### Shape, depth and spacing
 
 - Pill radius (9999px) for buttons, chips, filters, nav items and status/severity badges. 8px for cards, inputs, panels, dialogs, toasts and the diff block. Nothing else.
-- No drop shadows, glows or gradients. Layers separate by a border and a surface step (`bg` -> `panel` -> `raised`). Dialogs sit on a dim scrim.
-- Spacing scale 4/8/12/16/24/32. Large 80/120 spacing only on empty and onboarding screens.
-- One filled primary per screen (Von Restorff): Fix all in the top bar, or Fix this while the detail panel is open (Fix all drops to an outline button then). Everything else is outline or ghost.
+- No glows or gradients. Layers on the page separate by a 1px border and a surface step (`bg` -> `panel` -> `raised`). The one shadow, `shadow-overlay` (scrim-tinted, soft), is for overlays only: menus, dialogs, toasts. Dialogs sit on a dim scrim.
+- Spacing on an 8px grid (8/16/24/32) with a 4px half step for tight inner gaps; style-lint rejects 12px and other off-grid steps. Large 80/120 spacing only on empty and onboarding screens.
+- One filled primary per screen (Von Restorff): Scan now in the top bar; it drops to an outline button while the detail panel (its fix action) or the first-run screen (its own Scan now) is shown. Everything else is outline or ghost.
 - Touch targets at least 44x44 px.
 
 ### Anti-template rules
@@ -127,11 +130,11 @@ No default Tailwind palette (it is reset in the tokens file, so `bg-blue-500` ge
 ## 10. Motion
 
 - Only `transform` and `opacity` animate. No layout animation. No 500 ms anything.
-- Durations: 150 ms for hover and press, 250 ms for panels, dialogs and rows entering.
+- Durations: 120 ms for hover and press, 180 ms for panels, dialogs, rows entering and the invalid-field shake. Only progress indicators (spinners, pulsing status dot, skeletons, progress bars) run longer.
 - Easing: `cubic-bezier(0.4,0,0.2,1)` for moves, `cubic-bezier(0,0,0.2,1)` for enter, `cubic-bezier(0.4,0,1,1)` for exit.
 - Entering: scale from 0.97 + fade. Dropdowns and popovers start at 0.95.
 - Press feedback on buttons: scale 0.97.
-- Invalid field: short horizontal shake, 250 ms.
+- Invalid field: short horizontal shake, 180 ms.
 - New feed rows: stagger 30-40 ms, cap at 8 rows.
 - Detail panel slides from the right; going back slides to the right.
 - Expand/collapse: `grid-template-rows 0fr -> 1fr`.
@@ -141,7 +144,7 @@ No default Tailwind palette (it is reset in the tokens file, so `bg-blue-500` ge
 
 ## 11. Accessibility
 
-- Contrast 4.5:1 for text, 3:1 for large text and control outlines. `tokens.test.ts` checks every pair in both themes; axe and Lighthouse check the rendered pages.
+- Contrast 4.5:1 for text, 3:1 for large text and control outlines. `tokens.test.ts` checks every pair in both themes; axe (WCAG 2.2 AA tags) checks every page, the detail panel, the top bar menu and the no-data states in both themes.
 - Focus ring: 2px solid, amber on dark, `#201F1A` on light, 2px offset.
 - Visible focus ring on everything. Focus moves into dialogs, is trapped inside, returns on close.
 - Every input has a visible label. Errors linked with `aria-describedby`.
@@ -152,20 +155,27 @@ No default Tailwind palette (it is reset in the tokens file, so `bg-blue-500` ge
 
 ## 12. Design laws -> where used
 
-- Von Restorff: one filled button per screen (Fix all, or Fix this while the detail panel is open).
+- Von Restorff: one filled button per screen (Scan now, or the detail panel's fix action while it is open).
+- Hick's law (shell): the top bar shows Fix all and Scan now; pause, refresh and shortcuts sit under More.
+- Jakob's law: sidebar, tabs, tables, menus and toasts behave the way they do in other dashboards.
+- Miller's law: sidebar in groups of at most seven; "Fix these first" shows five; Activity shows six.
+- Similarity: one name and icon per action everywhere (Scan now in the top bar, first-run screen, empty state and palette).
+- Doherty threshold: every action answers within 400 ms (spinner in the button, "Refreshing…", copied/ignored confirmations, optimistic row state).
+- Error prevention: Fix all confirms with the file list; fixes undo; disabled buttons say why.
+- Visibility of system status: status dot, last scan time or scan progress and fix progress stay pinned at the top.
 - Zeigarnik: scan and fix progress bar, "3 of 8 fixed" checklist.
 - Progressive disclosure: feed shows title and severity; detail panel shows evidence and diff.
 - Hick's law: max 2 primary actions per issue (autofix: Preview fix, More; others: Copy for AI, More); Undo, Ignore and the secondary copies go in More.
-- Fitts's law: large Fix button at the bottom of the detail panel, near the thumb on mobile.
+- Fitts's law: the detail panel's actions are pinned to its bottom edge, always in reach, near the thumb on mobile; every target is at least 44x44 px.
 - Proximity and common region: evidence, diff and actions grouped in divided sections of the detail panel.
 - Recognition over recall: command palette lists every action by name.
 - Pareto: Critical and High issues always on top; Fix all targets them first.
 - Default effect: the first fix step is always a preview; nothing is written until Apply fix.
-- Tesler's law: tool detects the file, line and fix; user just approves.
+- Tesler's law: tool detects the file, line and fix; user just approves. Sensible defaults (severity grouping, open issues only) and remembered filters and theme.
 - Cognitive load: one panel open at a time.
 - Aesthetic-usability: consistent spacing, type and icons.
 - Occam's razor: no settings page clutter; only target URL, project root, theme.
-- Serial position: Overview and Re-scan at the start and end of navigation.
+- Serial position: Overview and Scan now at the start and end of navigation.
 
 ## 13. Content tone
 

@@ -11,6 +11,12 @@ One entry per chunk. Not published to npm.
 - The lost-connection banner now says "Connection lost"; "Live updates paused" is only shown when you pause.
 - History and Settings use the same page width, padding and section labels as Overview. First-run button reads "Scan now".
 - Open in editor is not offered: the dashboard state has no project root and the API is unchanged, so the path is copyable instead.
+- Visual polish on the same tokens (no new colors or fonts): four type sizes (12/14/18/36), an 8px spacing grid (lint-enforced), one soft shadow for overlays only, motion under 200 ms. Instrument Serif is used for page titles only.
+- Shell: collapsible sidebar grouped into Issues and Workspace with icons and open counts; top bar with status dot, target URL, last scan or scan progress, Fix all and one filled **Scan now** (Re-scan is renamed everywhere). Pause, refresh and shortcuts moved under More. Status and progress stay pinned while scrolling. Disabled buttons say why.
+- Overview: health score with a plain-language label (never "Healthy" without a finished scan), severity counts that open the filtered list, "Fix these first" (top 5 by impact), live activity and recent fixes with Undo.
+- Issues: page heading, Show more after 50 rows, arrow keys on severity tabs, remembered filters (localStorage, validated, try/catch), sticky fix actions in the detail panel, a confirmation after Ignore.
+- History: scans in a table with a sticky header, sortable columns, keyboard row selection and paging.
+- Tests: the controls crawl runs in dark and light; axe checks WCAG 2.2 AA on every page, the detail panel, the top bar menu and the no-data states in both themes; the keyboard walk-through starts the scan by Tab and Enter. New screenshots in `docs/screens/redesign/` at three widths.
 - No API, scanner or MCP tool changes.
 
 ## v0.2.4 (2026-12-09), low-token tool output
