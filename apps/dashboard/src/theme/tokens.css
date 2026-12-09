@@ -128,23 +128,19 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
   --font-display: 'Instrument Serif', Georgia, serif;
 
-  /* Sizes at a 16px root. 12px is the floor. */
+  /*
+   * Four sizes at a 16px root, nothing else: xs 12 (labels, meta, code), sm 14 (body, controls),
+   * lg 18 (section and panel headings, key numbers), title 36 (page titles, the health score).
+   */
   --text-*: initial;
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.25rem;
-  --text-base: 1rem;
-  --text-base--line-height: 1.5rem;
   --text-lg: 1.125rem;
   --text-lg--line-height: 1.5rem;
-  --text-xl: 1.375rem;
-  --text-xl--line-height: 1.75rem;
-  /* Display serif: page titles and the health score number. */
   --text-title: 2.25rem;
   --text-title--line-height: 2.5rem;
-  --text-score: 4.5rem;
-  --text-score--line-height: 1;
 
   --tracking-label: 0.1em;
 
@@ -153,8 +149,12 @@
   --radius-pill: 9999px;
   --radius-card: 8px;
 
-  /* No drop shadows: layers are separated by borders and surface steps. */
+  /*
+   * Layers on the page are separated by borders and surface steps. The one shadow is a soft one
+   * for overlays (menus, dialogs, toasts), tinted with the scrim so it adds no new color.
+   */
   --shadow-*: initial;
+  --shadow-overlay: 0 0.5rem 1.5rem var(--scrim);
   --inset-shadow-*: initial;
   --drop-shadow-*: initial;
 
@@ -185,14 +185,16 @@
 /* Non-color tokens used directly as var(--...). */
 :root {
   --font-size-root: 16px;
+  /* 8px grid with a 4px half step. */
   --space-1: 4px;
   --space-2: 8px;
-  --space-3: 12px;
+  --space-4: 16px;
   --radius-control: 9999px;
   --focus-width: 2px;
   --focus-offset: 2px;
-  --duration-fast: 150ms;
-  --duration-panel: 250ms;
+  /* Everything but progress indicators finishes under 200 ms. */
+  --duration-fast: 120ms;
+  --duration-panel: 180ms;
 }
 
 /* Small uppercase section label: mono, 12px, 0.1em tracking. */

@@ -16,6 +16,7 @@ export function Menu({
   label,
   items,
   align = 'start',
+  side = 'top',
   variant,
   className,
 }: {
@@ -23,6 +24,8 @@ export function Menu({
   items: readonly MenuItem[];
   /** Which trigger edge the list lines up with; "end" keeps it on screen at the right edge. */
   align?: 'start' | 'end';
+  /** Opens above the trigger (bottom bars, panel footers) or below it (the top bar). */
+  side?: 'top' | 'bottom';
   variant?: ButtonProps['variant'];
   className?: string;
 }) {
@@ -84,7 +87,7 @@ export function Menu({
           role="menu"
           aria-label={label}
           onKeyDown={onKeyDown}
-          className={`anim-pop absolute bottom-full z-30 mb-1 flex min-w-menu flex-col rounded-card border border-line-strong bg-panel p-1 ${align === 'end' ? 'right-0' : 'left-0'}`}
+          className={`anim-pop absolute z-30 flex min-w-menu flex-col rounded-card border border-line-strong bg-panel p-1 shadow-overlay ${side === 'top' ? 'bottom-full mb-1' : 'top-full mt-1'} ${align === 'end' ? 'right-0' : 'left-0'}`}
         >
           {items.map((item) => (
             <li key={item.id} role="none">
@@ -97,7 +100,7 @@ export function Menu({
                   close(true);
                   item.onSelect();
                 }}
-                className={`flex min-h-11 w-full items-center gap-2 rounded-pill px-3 text-left text-sm hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60 ${item.current === true ? 'bg-raised font-medium' : ''}`}
+                className={`flex min-h-11 w-full items-center gap-2 rounded-pill px-4 text-left text-sm hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60 ${item.current === true ? 'bg-raised font-medium' : ''}`}
               >
                 {item.label}
               </button>

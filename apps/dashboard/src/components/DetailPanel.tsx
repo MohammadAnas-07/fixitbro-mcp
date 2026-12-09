@@ -111,7 +111,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           <Icon name="close" />
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <SeverityBadge severity={issue.severity} />
         <StatusBadge status={issue.status} />
         <span className="font-mono text-xs text-muted">{TYPE_LABEL[issue.type]}</span>
@@ -146,7 +146,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
         ) : (
           <>
             <pre
-              className="max-h-48 overflow-auto rounded-card border border-line bg-bg p-3 font-mono text-xs whitespace-pre-wrap break-words"
+              className="max-h-48 overflow-auto rounded-card border border-line bg-bg p-4 font-mono text-xs whitespace-pre-wrap break-words"
               data-testid="evidence"
             >
               {issue.evidence_redacted}

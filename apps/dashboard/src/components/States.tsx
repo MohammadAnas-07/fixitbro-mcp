@@ -19,12 +19,12 @@ export function StateBox({
   role?: 'alert' | 'status';
 }) {
   return (
-    <div role={role} className="flex max-w-lg flex-col items-start gap-3 px-6 py-20">
+    <div role={role} className="flex max-w-lg flex-col items-start gap-2 px-6 py-20">
       <Icon name={icon} className="size-6 text-icon" />
       {page ? (
         <h1 className="font-display text-title">{title}</h1>
       ) : (
-        <h2 className="text-xl font-medium">{title}</h2>
+        <h2 className="text-lg font-medium">{title}</h2>
       )}
       {children !== undefined && <div className="text-sm text-muted">{children}</div>}
       {action}
@@ -97,13 +97,13 @@ export function LoadError({ timeout, onRetry }: { timeout: boolean; onRetry: () 
 export function FullScreenLoader() {
   return (
     <div className="grid min-h-dvh place-items-center" aria-busy="true">
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex flex-col items-center gap-2">
         <span
           className="spinner size-8 rounded-pill border-2 border-accent border-t-transparent"
           aria-hidden="true"
         />
         <p className="font-mono text-xs text-muted" role="status">
-          Loading FixItBro…
+          Loading FixItBroâ€¦
         </p>
       </div>
     </div>

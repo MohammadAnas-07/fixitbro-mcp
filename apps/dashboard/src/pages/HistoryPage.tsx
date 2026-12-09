@@ -20,7 +20,7 @@ export function HistoryPage() {
   return (
     <div className="mx-auto flex w-full max-w-300 flex-col gap-6 p-6">
       <h1 className="font-display text-title">History</h1>
-      <section className="flex flex-col gap-3" aria-labelledby="h-fixes">
+      <section className="flex flex-col gap-2" aria-labelledby="h-fixes">
         <h2 id="h-fixes" className="label-mono">
           Fixes
         </h2>
@@ -39,7 +39,7 @@ export function HistoryPage() {
           </p>
         )}
       </section>
-      <section className="flex flex-col gap-3" aria-labelledby="h-scans">
+      <section className="flex flex-col gap-2" aria-labelledby="h-scans">
         <h2 id="h-scans" className="label-mono">
           Scans
         </h2>
@@ -58,7 +58,7 @@ export function HistoryPage() {
               return (
                 <li
                   key={run.id}
-                  className="flex min-h-14 flex-wrap items-center gap-4 rounded-card border border-line bg-panel px-3 py-2 text-sm"
+                  className="flex min-h-14 flex-wrap items-center gap-4 rounded-card border border-line bg-panel px-4 py-2 text-sm"
                 >
                   <span className="font-medium">{RUN_LABEL[run.status]}</span>
                   <span className="text-muted">{timeAgo(run.started_at)}</span>

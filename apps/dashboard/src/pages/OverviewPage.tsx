@@ -29,7 +29,7 @@ export function OverviewPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-300 flex-col gap-6 p-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="font-display text-title">Overview</h1>
         <p className="font-mono text-xs text-muted">
           Last scan {timeAgo(lastRun?.finished_at)}
@@ -44,9 +44,9 @@ export function OverviewPage() {
           <h2 id="health" className="label-mono">
             Health score
           </h2>
-          <p className="font-display text-score" data-testid="health">
+          <p className="text-title font-medium tabular-nums" data-testid="health">
             {scanned ? score : '—'}
-            {scanned && <span className="font-sans text-base text-muted"> / 100</span>}
+            {scanned && <span className="text-sm text-muted"> / 100</span>}
           </p>
           <p className="text-sm text-muted">{grade}</p>
         </section>
@@ -57,16 +57,16 @@ export function OverviewPage() {
           <h2 id="open" className="label-mono">
             Open issues
           </h2>
-          <p className="text-xl font-medium tabular-nums">{scanned ? state.counts.open : '—'}</p>
+          <p className="text-lg font-medium tabular-nums">{scanned ? state.counts.open : '—'}</p>
           <p className="text-sm text-muted">
             {scanned ? state.counts.by_status.ignored : '—'} ignored
           </p>
         </section>
-        <section className="flex flex-col gap-3 p-6 md:col-span-2" aria-labelledby="sev">
+        <section className="flex flex-col gap-2 p-6 md:col-span-2" aria-labelledby="sev">
           <h2 id="sev" className="label-mono">
             By severity
           </h2>
-          <ul className="grid grid-cols-sev-counts gap-x-6 gap-y-3">
+          <ul className="grid grid-cols-sev-counts gap-x-6 gap-y-2">
             {SEVERITIES.map((s) => (
               <li key={s} className="col-span-2 grid grid-cols-subgrid items-center">
                 <span>
@@ -80,7 +80,7 @@ export function OverviewPage() {
           </ul>
         </section>
       </div>
-      <section className="flex flex-col gap-3" aria-labelledby="risk">
+      <section className="flex flex-col gap-2" aria-labelledby="risk">
         <h2 id="risk" className="label-mono">
           Production risk
         </h2>
@@ -115,7 +115,7 @@ export function OverviewPage() {
                     onClick={() => {
                       open(issue.id);
                     }}
-                    className="press flex min-h-11 w-full items-center gap-3 rounded-card px-4 py-3 text-left hover:bg-raised"
+                    className="press flex min-h-11 w-full items-center gap-2 rounded-card px-4 py-2 text-left hover:bg-raised"
                   >
                     <span className="w-sev-badge shrink-0">
                       <SeverityBadge severity={issue.severity} />

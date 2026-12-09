@@ -37,7 +37,7 @@ html {
   left: var(--space-2);
   top: var(--space-2);
   z-index: 50;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line-control);
   border-radius: var(--radius-control);
   background: var(--panel);
@@ -47,7 +47,7 @@ html {
   transform: none;
 }
 
-/* Motion: transform/opacity only; 150 ms for hover/press, 250 ms for panels; no bounce. */
+/* Motion: transform/opacity only; 120 ms for hover/press, 180 ms for panels; no bounce. */
 @keyframes enter {
   from {
     opacity: 0;

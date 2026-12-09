@@ -94,7 +94,7 @@ export function FixActions({
   }, [hasPlan]);
 
   return (
-    <div className="flex w-full flex-col gap-3">
+    <div className="flex w-full flex-col gap-2">
       {fix !== null && <FixStatus fix={fix} onRetry={flow.preview} />}
       {flow.plan !== null && (
         <section

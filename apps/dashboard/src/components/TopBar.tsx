@@ -53,8 +53,8 @@ export function TopBar({
   const status = statusOf(state, connection);
   const tool = state.live.tool;
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b border-line bg-bg px-4 py-2">
-      <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
+    <header className="flex flex-wrap items-center gap-2 border-b border-line bg-bg px-4 py-2">
+      <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
         <span className="inline-flex shrink-0 items-center gap-2 text-sm" data-testid="connection">
           <span className={`size-2.5 rounded-pill ${status.dot}`} aria-hidden="true" />
           {status.text}
