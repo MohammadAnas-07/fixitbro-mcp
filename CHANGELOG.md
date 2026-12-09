@@ -6,6 +6,10 @@ One entry per chunk. Not published to npm.
 
 - Fix prompts, history hints, copy feedback, clearer button names and contrast fixes (PR #28).
 - E2E: the fixture is copied without a local `.fixitbro` store.
+- Button and text clarity pass: three button levels (Primary, Secondary, Tertiary), badges and section labels never look clickable, scan rows open from a real button, and the same action has the same name on every page; enforced by `jsx-a11y` lint rules and a per-page affordance e2e check (PR #30).
+- Sidebar nav items have no border: icon plus label, hover fill, filled current page and a focus ring (PR #30).
+- Screen readers hear one line when a scan finishes, such as "Scan finished: 5 issues, 2 critical", even when every issue was already stored (PR #30).
+- E2E: the scan test waits for the loaded list and checks a real new finding instead of only a changed row count (PR #30).
 - Versions bumped to 0.3.1.
 
 Details:
