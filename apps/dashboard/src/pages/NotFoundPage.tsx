@@ -5,9 +5,9 @@ export function NotFoundPage() {
   return (
     <StateBox icon="search" title="Page not found" page>
       <p>This page does not exist.</p>
-      <p className="mt-3">
+      <p className="mt-2">
         <a
-          className="link"
+          className="link inline-flex min-h-11 items-center"
           href="/"
           onClick={(e) => {
             e.preventDefault();

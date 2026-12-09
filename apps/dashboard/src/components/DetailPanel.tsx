@@ -33,7 +33,7 @@ function useCopy() {
       },
     );
   };
-  return { copied, copy };
+  return { copied, copy, note: setCopied };
 }
 
 const COPIED: Record<string, string> = {
@@ -43,6 +43,8 @@ const COPIED: Record<string, string> = {
   id: 'Issue id copied.',
   path: 'Path copied.',
   command: 'Fix command copied. Paste it into your AI tool.',
+  ignored: 'Issue ignored. Set Status to Ignored to see it again.',
+  restored: 'Issue is back in the list.',
 };
 
 /** One mono value with a small copy button (issue id, file path). */
@@ -79,12 +81,12 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-/** Right panel (full screen on mobile). */
+/** Right panel on wide (lg) screens; a full-screen overlay below that. */
 export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const ignore = useIgnore();
   const state = useLoadedDashboard();
-  const { copied, copy } = useCopy();
+  const { copied, copy, note } = useCopy();
   const ignored = issue.status === 'ignored';
   const loc = where(issue);
   useEffect(() => {
@@ -96,7 +98,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
       id="detail"
       aria-labelledby="detail-title"
       data-testid="detail"
-      className="anim-panel flex flex-col gap-4 overflow-y-auto border-line bg-panel p-6 max-md:fixed max-md:inset-0 max-md:z-40 md:border-l"
+      className="anim-panel flex flex-col gap-4 overflow-y-auto border-line bg-panel p-6 max-lg:fixed max-lg:inset-0 max-lg:z-40 lg:sticky lg:top-topbar lg:max-h-panel lg:self-start lg:border-l"
     >
       <div className="flex items-start gap-2">
         <h2
@@ -111,7 +113,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
           <Icon name="close" />
         </Button>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <SeverityBadge severity={issue.severity} />
         <StatusBadge status={issue.status} />
         <span className="font-mono text-xs text-muted">{TYPE_LABEL[issue.type]}</span>
@@ -146,7 +148,7 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
         ) : (
           <>
             <pre
-              className="max-h-48 overflow-auto rounded-card border border-line bg-bg p-3 font-mono text-xs whitespace-pre-wrap break-words"
+              className="max-h-48 overflow-auto rounded-card border border-line bg-bg p-4 font-mono text-xs whitespace-pre-wrap break-words"
               data-testid="evidence"
             >
               {issue.evidence_redacted}
@@ -190,7 +192,8 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
         )}
       </Card>
 
-      <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
+      {/* Actions stay in reach at the bottom of the panel while its content scrolls. */}
+      <div className="sticky bottom-0 -mx-6 mt-auto -mb-6 flex flex-wrap gap-2 border-t border-line bg-panel px-6 py-4">
         <FixActions
           key={issue.id}
           issue={issue}
@@ -217,7 +220,14 @@ export function DetailPanel({ issue, onClose }: { issue: Issue; onClose: () => v
               label: ignored ? 'Stop ignoring' : 'Ignore issue',
               disabled: ignore.isPending,
               onSelect: () => {
-                ignore.mutate({ id: issue.id, ignored: !ignored });
+                ignore.mutate(
+                  { id: issue.id, ignored: !ignored },
+                  {
+                    onSuccess: () => {
+                      note(ignored ? 'restored' : 'ignored');
+                    },
+                  },
+                );
               },
             },
           ]}

@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
       <main className="min-h-dvh">
         <ErrorState title="Something went wrong" page>
           <p>The dashboard hit an unexpected error. Your data is safe.</p>
-          <p className="mt-3">
+          <p className="mt-2">
             <a className="link" href="/">
               Back to Overview
             </a>

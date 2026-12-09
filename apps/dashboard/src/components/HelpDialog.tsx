@@ -5,7 +5,7 @@ const SHORTCUTS = [
   ['Ctrl/Cmd + K', 'Open the command palette'],
   ['j / k', 'Next / previous issue'],
   ['Enter', 'Open the focused issue'],
-  ['r', 'Re-scan'],
+  ['r', 'Scan now'],
   ['?', 'Show this help'],
   ['Esc', 'Close a dialog or the detail panel'],
 ] as const;
@@ -31,7 +31,7 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Keyboard shortcuts" onClose={onClose}>
       <div className="flex flex-col gap-4 p-4">
-        <h2 className="text-base font-semibold">Keyboard shortcuts</h2>
+        <h2 className="text-lg font-medium">Keyboard shortcuts</h2>
         <ShortcutList />
         <Button className="self-end" onClick={onClose}>
           Close help

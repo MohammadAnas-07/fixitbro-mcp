@@ -3,7 +3,6 @@ import { FIX_STATUS_LABEL, fixTone, runLine, UNDOABLE, type FixRunGroup } from '
 import { timeAgo } from '../../lib/format';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
-import { StateBox } from '../States';
 import { TONE_CLASS } from './FixActions';
 
 const RUN_STATUS: Record<FixRun['status'], string> = {
@@ -27,7 +26,7 @@ function FixRow({
 }) {
   return (
     <li
-      className="flex min-h-11 flex-wrap items-center gap-3 px-3 py-2 text-sm"
+      className="flex min-h-11 flex-wrap items-center gap-2 px-4 py-2 text-sm"
       data-testid="history-fix"
     >
       <span className={TONE_CLASS[fixTone(fix)]}>{FIX_STATUS_LABEL[fix.status]}</span>
@@ -67,9 +66,9 @@ export function FixHistory({
 }) {
   if (runs.length === 0 && single.length === 0) {
     return (
-      <StateBox icon="check" title="No fixes yet">
-        Fixes and Fix all runs appear here, with Undo.
-      </StateBox>
+      <p className="rounded-card border border-line bg-panel p-4 text-sm text-muted">
+        No fixes yet. Fixes and Fix all runs appear here, each with Undo.
+      </p>
     );
   }
   const row = (fix: Fix) => (
@@ -85,7 +84,7 @@ export function FixHistory({
     />
   );
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       {runs.map(({ run, fixes: members, canUndo }) => {
         return (
           <section
@@ -93,7 +92,7 @@ export function FixHistory({
             aria-label={`Fix all run, ${timeAgo(run.started_at)}`}
             className="rounded-card border border-line bg-panel"
           >
-            <header className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2 text-sm">
+            <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 text-sm">
               <span className="font-medium">Fix all</span>
               <span className="text-muted">{RUN_STATUS[run.status]}</span>
               <span className="text-muted">{runLine(run)}</span>

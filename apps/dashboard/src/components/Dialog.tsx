@@ -54,7 +54,7 @@ export function Dialog({
         aria-label={title}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`anim-pop relative w-full max-w-lg rounded-card border border-line-strong bg-panel outline-none ${className}`}
+        className={`anim-pop relative w-full max-w-lg rounded-card border border-line-strong bg-panel shadow-overlay outline-none ${className}`}
       >
         {children}
       </div>

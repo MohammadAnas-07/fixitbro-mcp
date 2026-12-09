@@ -7,8 +7,8 @@ import { SEVERITY_LABEL, STATUS_LABEL, TYPE_LABEL } from '../lib/format';
 import { Button } from './Button';
 
 const control = 'min-h-11 border border-line-control bg-bg text-sm text-fg';
-const field = `${control} rounded-card px-3`;
-const filter = `${control} rounded-pill px-3`;
+const field = `${control} rounded-card px-4`;
+const filter = `${control} rounded-pill px-4`;
 
 function Select<K extends string>({
   id,
@@ -46,6 +46,23 @@ function Select<K extends string>({
   );
 }
 
+/** Left/Right (and Home/End) move between the severity tabs; Enter or Space picks one. */
+function moveFocus(e: React.KeyboardEvent<HTMLDivElement>) {
+  const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+  if (!keys.includes(e.key)) return;
+  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button')];
+  const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+  if (at === -1) return;
+  e.preventDefault();
+  const next =
+    e.key === 'Home'
+      ? 0
+      : e.key === 'End'
+        ? buttons.length - 1
+        : (at + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
+  buttons[next]?.focus();
+}
+
 /** Severity as tabs with counts: the filter used most, one click away. */
 function SeverityTabs({
   value,
@@ -64,6 +81,7 @@ function SeverityTabs({
     <div
       role="group"
       aria-label="Severity"
+      onKeyDown={moveFocus}
       className="flex w-full gap-1 overflow-x-auto"
       data-testid="severity-tabs"
     >
@@ -77,7 +95,7 @@ function SeverityTabs({
             onClick={() => {
               onChange(v);
             }}
-            className={`press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill border px-3 text-sm ${on ? 'border-line-control bg-raised font-medium text-fg' : 'border-transparent text-muted hover:bg-raised hover:text-fg'}`}
+            className={`press inline-flex min-h-11 shrink-0 items-center gap-2 rounded-pill border px-4 text-sm ${on ? 'border-line-control bg-raised font-medium text-fg' : 'border-transparent text-muted hover:bg-raised hover:text-fg'}`}
           >
             {text}
             <span className="font-mono text-xs tabular-nums">{counts[v]}</span>
@@ -120,7 +138,7 @@ export function FiltersBar({ counts }: { counts: Record<Severity | 'any', number
     <form
       role="search"
       aria-label="Filter issues"
-      className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-4"
+      className="flex flex-wrap items-end gap-2 border-b border-line px-4 py-4"
       onSubmit={(e) => {
         e.preventDefault();
       }}
@@ -161,7 +179,7 @@ export function FiltersBar({ counts }: { counts: Record<Severity | 'any', number
       {/* `contents` on desktop: the fields sit in the form's row exactly as before. */}
       <div
         id="filter-fields"
-        className={`${open ? 'flex w-full flex-wrap items-end gap-3' : 'hidden'} md:contents`}
+        className={`${open ? 'flex w-full flex-wrap items-end gap-2' : 'hidden'} md:contents`}
       >
         <Select
           id="f-type"

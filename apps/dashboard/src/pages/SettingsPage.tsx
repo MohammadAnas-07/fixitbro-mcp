@@ -6,7 +6,7 @@ export function SettingsPage() {
   const { target_url } = useLoadedDashboard();
   const { theme } = useTheme();
   return (
-    <div className="mx-auto flex w-full max-w-300 flex-col gap-6 p-6">
+    <div className="mx-auto flex w-full max-w-300 flex-col gap-6 p-6 max-sm:p-4">
       <h1 className="font-display text-title">Settings</h1>
       <section className="flex flex-col gap-2">
         <h2 className="label-mono">Target</h2>

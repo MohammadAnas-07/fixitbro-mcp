@@ -1,30 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useNow } from '../hooks/timing';
 import { timeAgo } from '../lib/format';
 import type { Connection } from '../hooks/useLiveEvents';
 import type { LiveState } from '../state/live';
 import { Button } from './Button';
+import { Icon } from './Icon';
 
 const STALE_MS = 5 * 60_000;
 const SLOW_SCAN_MS = 120_000;
-
-function useNow(everyMs: number): number {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const t = setInterval(() => {
-      setNow(Date.now());
-    }, everyMs);
-    return () => {
-      clearInterval(t);
-    };
-  }, [everyMs]);
-  return now;
-}
 
 function Banner({ tone, children }: { tone: 'warn' | 'info'; children: React.ReactNode }) {
   return (
     <div
       role={tone === 'warn' ? 'alert' : 'status'}
-      className={`flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-sm ${tone === 'warn' ? 'bg-warn-bg' : 'bg-raised'}`}
+      className={`flex flex-wrap items-center gap-2 border-b border-line px-4 py-2 text-sm ${tone === 'warn' ? 'bg-warn-bg' : 'bg-raised'}`}
     >
       {children}
     </div>
@@ -73,7 +61,8 @@ export function Banners({
             example <code className="font-mono">pnpm dev</code>), then retry.
           </span>
           <Button onClick={onRescan} disabled={scanDisabled}>
-            Retry scan
+            <Icon name="refresh" />
+            Scan now
           </Button>
         </Banner>
       )}
@@ -98,7 +87,8 @@ export function Banners({
         <Banner tone="info">
           <span>Showing results from {timeAgo(finished.finished_at, now)}.</span>
           <Button onClick={onRescan} disabled={scanDisabled}>
-            Refresh results
+            <Icon name="refresh" />
+            Scan now
           </Button>
         </Banner>
       )}

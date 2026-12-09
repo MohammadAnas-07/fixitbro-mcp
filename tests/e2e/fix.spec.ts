@@ -40,7 +40,7 @@ async function axe(page: Page, include: string) {
     ),
   );
   const result = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
     .include(include)
     .analyze();
   return result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
@@ -153,7 +153,9 @@ test('History lists the run and its fixes with status', async ({ page }) => {
   expect(await axe(page, 'main')).toEqual([]);
 });
 
-test('keyboard-only walk-through: scan, open issue, fix, undo, history', async ({ page }) => {
+test('keyboard-only walk-through: scan, open issue, preview, apply, undo, history', async ({
+  page,
+}) => {
   const start = snapshot(e2e.root);
   await open(page, '/issues');
   const palette = page.getByRole('dialog', { name: 'Command palette' });
@@ -165,8 +167,17 @@ test('keyboard-only walk-through: scan, open issue, fix, undo, history', async (
     await expect(palette).toHaveCount(0);
   };
 
-  // 1. Scan.
-  await command('Re-scan');
+  // 1. Scan: Tab from the top of the page to the top bar's Scan now, Enter.
+  const scanNow = page.getByRole('banner').getByRole('button', { name: 'Scan now' });
+  for (
+    let i = 0;
+    i < 30 && !(await scanNow.evaluate((el) => el === document.activeElement));
+    i += 1
+  )
+    await page.keyboard.press('Tab');
+  await expect(scanNow).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Scan progress')).toBeVisible();
   await expect(page.getByLabel('Scan progress')).toHaveCount(0, { timeout: 90_000 });
   const rows = page.locator('[data-issue-row]');
   await expect(rows.first()).toBeVisible();

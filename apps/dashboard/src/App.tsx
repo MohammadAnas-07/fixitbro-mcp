@@ -23,10 +23,18 @@ import {
 import { useLiveEvents } from './hooks/useLiveEvents';
 import { navigate, useRoute } from './hooks/useRoute';
 import { useShortcuts } from './hooks/useShortcuts';
+import { useTopbarHeight } from './hooks/useTopbarHeight';
 import { setTheme } from './hooks/useTheme';
 import { useDelayedFlag } from './hooks/timing';
 import { ApiError } from './lib/api';
-import { hasFilters, SECTION_TYPES, SEVERITIES, type Section } from './lib/filters';
+import {
+  applyFilters,
+  EMPTY_FILTERS,
+  hasFilters,
+  SECTION_TYPES,
+  SEVERITIES,
+  type Section,
+} from './lib/filters';
 import { activeRun } from './lib/fixes';
 import { SEVERITY_LABEL } from './lib/format';
 import type { LiveState } from './state/live';
@@ -95,6 +103,8 @@ function Shell({ state }: { state: LiveState }) {
   const startId = useRef(state.last_event_id);
   const [attempt, setAttempt] = useState(0);
   const [paused, setPaused] = useState(false);
+  const pinned = useRef<HTMLDivElement>(null);
+  useTopbarHeight(pinned);
   const connection = useLiveEvents(startId.current, attempt, paused);
   const query = useDashboard();
   const togglePause = () => {
@@ -109,7 +119,13 @@ function Shell({ state }: { state: LiveState }) {
   const undo = useUndo();
   const toast = useUndoToast(state);
   const fixText = useFixAnnouncement(state);
-  const fixAllDisabled = state.fixing || state.scanning;
+  const fixAllBlocked = state.scanning
+    ? 'Wait for the scan to finish'
+    : state.fixing
+      ? 'A fix is running'
+      : state.counts.open === 0
+        ? 'No open issues to fix'
+        : null;
   const closeDialog = () => {
     dispatch({ type: 'dialog', dialog: null });
   };
@@ -154,8 +170,8 @@ function Shell({ state }: { state: LiveState }) {
   else page = <NotFoundPage />;
 
   const commands: Command[] = [
-    { id: 'scan', label: 'Re-scan', run: scan.start, disabled: scanDisabled },
-    { id: 'fix-all', label: 'Fix all', run: fixAll.open, disabled: fixAllDisabled },
+    { id: 'scan', label: 'Scan now', run: scan.start, disabled: scanDisabled },
+    { id: 'fix-all', label: 'Fix all', run: fixAll.open, disabled: fixAllBlocked !== null },
     ...NAV.map((n) => ({
       id: `go${n.path}`,
       label: `Go to ${n.label}`,
@@ -202,10 +218,18 @@ function Shell({ state }: { state: LiveState }) {
     },
   ];
 
-  const openCounts: Record<string, number> = { '/issues': state.counts.open };
-  // The detail panel's Fix this is the main action while it is open.
+  // Open issues per sidebar section.
+  const openCounts: Record<string, number> = Object.fromEntries(
+    (['all', ...Object.keys(SECTION_TYPES)] as Section[]).map((s) => [
+      s === 'all' ? '/issues' : `/issues/${s}`,
+      applyFilters(state.issues, { ...EMPTY_FILTERS, section: s }).length,
+    ]),
+  );
+  // One filled button per screen: the detail panel's fix action while it is open, the first-run
+  // screen's Scan now before any scan; otherwise the top bar's Scan now.
   const detailOpen =
     route.startsWith('/issues') && state.issues.some((i) => i.id === ui.selectedId);
+  const firstRun = section !== null && state.runs.length === 0 && state.issues.length === 0;
 
   return (
     <div className="flex min-h-dvh max-md:pb-bottom-nav">
@@ -214,23 +238,25 @@ function Shell({ state }: { state: LiveState }) {
       </a>
       <Sidebar route={route} openCounts={openCounts} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar
-          state={state}
-          connection={connection}
-          scan={scan}
-          fixAll={{
-            open: fixAll.open,
-            loading: fixAll.loading,
-            disabled: fixAllDisabled,
-            primary: state.issues.length > 0 && !detailOpen,
-          }}
-          data={{ refresh, refreshing: query.isRefetching, paused, togglePause }}
-          onPalette={() => {
-            dispatch({ type: 'dialog', dialog: 'palette' });
-          }}
-        />
-        <ProgressBar progress={state.live.progress} />
-        <FixRunProgress run={activeRun(state)} />
+        {/* Status stays in view while the page scrolls: connection, scan state, progress. */}
+        <div ref={pinned} className="sticky top-0 z-20">
+          <TopBar
+            state={state}
+            connection={connection}
+            scan={scan}
+            scanPrimary={!detailOpen && !firstRun}
+            fixAll={{ open: fixAll.open, loading: fixAll.loading, blocked: fixAllBlocked }}
+            data={{ refresh, refreshing: query.isRefetching, paused, togglePause }}
+            onPalette={() => {
+              dispatch({ type: 'dialog', dialog: 'palette' });
+            }}
+            onHelp={() => {
+              dispatch({ type: 'dialog', dialog: 'help' });
+            }}
+          />
+          <ProgressBar progress={state.live.progress} />
+          <FixRunProgress run={activeRun(state)} />
+        </div>
         <Banners
           state={state}
           connection={connection}

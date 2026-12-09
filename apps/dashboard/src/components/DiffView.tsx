@@ -37,7 +37,7 @@ function Cell({ line, side }: { line: DiffLine | null; side: 'old' | 'new' }) {
   const shown = visible(line);
   return (
     <>
-      <td className="w-10 select-none pr-3 pl-2 align-top text-right text-muted">{no}</td>
+      <td className="w-10 select-none pr-4 pl-2 align-top text-right text-muted">{no}</td>
       <td
         className={`pr-2 whitespace-pre-wrap break-words ${TONE[line.kind]}`}
         // A clipped line keeps its full text one hover away.

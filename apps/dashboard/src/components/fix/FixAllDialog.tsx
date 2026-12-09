@@ -21,8 +21,8 @@ export function FixAllDialog({
   const skipped = preview.manual.length + preview.needs_ai.length;
   return (
     <Dialog title="Fix all issues" onClose={onClose}>
-      <div className="flex flex-col gap-3 p-4" data-testid="fix-all-dialog">
-        <h2 className="text-base font-semibold">Fix all issues</h2>
+      <div className="flex flex-col gap-2 p-4" data-testid="fix-all-dialog">
+        <h2 className="text-lg font-medium">Fix all issues</h2>
         {count === 0 ? (
           <p className="text-sm">Nothing FixItBro can fix by itself right now.</p>
         ) : (

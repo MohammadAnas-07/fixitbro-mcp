@@ -12,6 +12,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   /** Shows a spinner inside, keeps the width, disables the button. */
   loading?: boolean;
+  /** Why the button is disabled, shown as a tooltip while it is (never a silent grey button). */
+  disabledReason?: string | null;
   children: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 }
@@ -20,12 +22,13 @@ export function Button({
   variant = 'secondary',
   loading = false,
   disabled,
+  disabledReason = null,
   className = '',
   children,
   type = 'button',
   ...rest
 }: ButtonProps) {
-  return (
+  const button = (
     <button
       type={type}
       disabled={disabled === true || loading}
@@ -42,5 +45,13 @@ export function Button({
         </span>
       )}
     </button>
+  );
+  // A disabled button gets no pointer events, so the tooltip sits on a wrapper.
+  return disabled === true && !loading && disabledReason !== null ? (
+    <span className="inline-flex" title={disabledReason} data-disabled-reason>
+      {button}
+    </span>
+  ) : (
+    button
   );
 }

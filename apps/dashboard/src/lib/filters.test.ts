@@ -1,6 +1,14 @@
 import type { Issue } from '@fixitbro/shared/wire';
 import { describe, expect, it } from 'vitest';
-import { applyFilters, EMPTY_FILTERS, groupIssues, hasFilters, severityCounts } from './filters';
+import {
+  applyFilters,
+  EMPTY_FILTERS,
+  groupIssues,
+  hasFilters,
+  limitGroups,
+  parseStoredFilters,
+  severityCounts,
+} from './filters';
 import { makeIssue } from './testing';
 
 describe('filters', () => {
@@ -73,5 +81,48 @@ describe('filters', () => {
     expect(ids('newest')).toEqual([a.id, b.id, c.id]);
     expect(ids('count')).toEqual([b.id, c.id, a.id]);
     expect(ids('file')).toEqual([c.id, a.id, b.id]);
+  });
+});
+
+describe('parseStoredFilters', () => {
+  const options = { types: ['console', 'seo'], statuses: ['found', 'ignored'] };
+  const { severity, type, status, sort, text, file } = EMPTY_FILTERS;
+  const defaults = { severity, type, status, sort, text, file };
+
+  it('keeps valid stored values', () => {
+    const stored = {
+      severity: 'high',
+      type: 'seo',
+      status: 'ignored',
+      sort: 'newest',
+      text: 'meta',
+      file: 'src',
+    };
+    expect(parseStoredFilters(stored, options)).toEqual(stored);
+  });
+
+  it('falls back to defaults for missing, unknown or wrong-typed fields', () => {
+    expect(parseStoredFilters(null, options)).toEqual(defaults);
+    expect(parseStoredFilters('x', options)).toEqual(defaults);
+    expect(
+      parseStoredFilters(
+        { severity: 'huge', type: 'nope', status: 1, sort: 'random', text: 5, section: 'seo' },
+        options,
+      ),
+    ).toEqual(defaults);
+  });
+});
+
+describe('limitGroups', () => {
+  it('keeps the first n issues across groups in order and drops emptied groups', () => {
+    const a = makeIssue();
+    const b = makeIssue();
+    const c = makeIssue();
+    const groups = [
+      { key: 'high', label: 'High', issues: [a, b] },
+      { key: 'low', label: 'Low', issues: [c] },
+    ];
+    expect(limitGroups(groups, 3)).toEqual(groups);
+    expect(limitGroups(groups, 1)).toEqual([{ key: 'high', label: 'High', issues: [a] }]);
   });
 });

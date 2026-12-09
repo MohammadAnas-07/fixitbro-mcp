@@ -1,9 +1,9 @@
 import { startApp, type E2eApp } from './app.js';
-import { expect, test, type Page } from './theme.js';
+import { expect, test, type Page, type Theme } from './theme.js';
 
 // Every control does something: each scene loads a page, finds every visible, enabled control in
 // a scope, activates it on a fresh load and checks that something visible changed (route, panel,
-// dialog, state attribute, focus, clipboard or a request). Dark project only (see config).
+// dialog, state attribute, focus, clipboard or a request). Runs in both theme projects.
 
 let e2e: E2eApp;
 let requests = 0;
@@ -70,6 +70,8 @@ function keysIn(page: Page, scope: string): Promise<string[]> {
 
 async function installKey(page: Page): Promise<void> {
   await page.addInitScript(() => {
+    // Remembered filters would carry one control's effect into the next fresh load.
+    localStorage.removeItem('fixitbro-filters');
     (window as unknown as { crawlKey: (e: Element) => string }).crawlKey = (el: Element) => {
       const h = el as HTMLElement;
       if (h.dataset.issueRow !== undefined) return 'issue-row';
@@ -173,7 +175,7 @@ interface Scene {
   expects: RegExp[];
 }
 
-async function crawl(page: Page, scene: Scene): Promise<void> {
+async function crawl(page: Page, scene: Scene, name: string, theme: Theme): Promise<void> {
   await installKey(page);
   await scene.before?.(page);
   const prepare = async () => {
@@ -184,6 +186,8 @@ async function crawl(page: Page, scene: Scene): Promise<void> {
   const keys = (await keysIn(page, scene.scope)).sort(
     (a, b) => Number(LAST.test(a)) - Number(LAST.test(b)),
   );
+  // Read by the final report: how many controls were exercised per scene and theme.
+  console.log(`[controls] ${theme} ${name}: ${String(keys.length)}`);
   const dead: string[] = [];
   const missing: string[] = [];
   for (const key of keys) {
@@ -209,9 +213,9 @@ const SCENES: Record<string, Scene> = {
     scope: 'header, nav, .skip-link',
     expects: [
       /\|Fix all/,
-      /\|Re-scan/,
-      /\|Pause live updates/,
-      /\|Refresh data/,
+      /\|Scan now/,
+      /\|More/,
+      /\|Collapse sidebar/,
       /\|Switch to (light|dark) theme/,
       /\|Open command palette/,
       /^a\|All issues/,
@@ -219,7 +223,19 @@ const SCENES: Record<string, Scene> = {
       /^a\|Skip to content/,
     ],
   },
-  overview: { path: '/', scope: 'main', expects: [/^risk-row$/] },
+  'top bar More menu': {
+    path: '/',
+    scope: '[role=menu]',
+    setup: async (page) => {
+      await page.getByRole('banner').getByRole('button', { name: 'More' }).click();
+    },
+    expects: [/\|Pause live updates/, /\|Refresh data/, /\|Keyboard shortcuts/],
+  },
+  overview: {
+    path: '/',
+    scope: 'main',
+    expects: [/^risk-row$/, /^button\|critical/i, /^a\|All issues/],
+  },
   'issues: tabs, search, filters, sort, rows': {
     path: '/issues',
     scope: 'main',
@@ -276,7 +292,7 @@ const SCENES: Record<string, Scene> = {
     },
     expects: [
       /^combobox:text\|/,
-      /^option\|Re-scan/,
+      /^option\|Scan now/,
       /^option\|Toggle theme/,
       /^option\|Pause live updates/,
       /^option\|Refresh data/,
@@ -325,7 +341,8 @@ const SCENES: Record<string, Scene> = {
         timeout: 60_000,
       });
     },
-    expects: [/\|Undo/],
+    // Column labels render uppercase (label-mono), and innerText follows text-transform.
+    expects: [/\|Undo/, /^button\|status/i, /^button\|issues/i],
   },
   'fix all dialog': {
     path: '/',
@@ -395,16 +412,26 @@ test('controls do what they say', async ({ page }) => {
   await expect(row).toHaveAttribute('aria-expanded', 'false');
 
   // Pause and resume live updates.
-  await page.getByRole('button', { name: 'Pause live updates' }).click();
+  const more = page.getByRole('banner').getByRole('button', { name: 'More' });
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Pause live updates' }).click();
   await expect(status).toHaveText('Paused');
   await expect(page.getByText('Live updates paused')).toBeVisible();
-  await page.getByRole('button', { name: 'Resume live updates' }).click();
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Resume live updates' }).click();
   await expect(status).toHaveText('Live');
 
   // Refresh reloads the state from the server.
   const reload = page.waitForRequest((r) => r.url().includes('/api/state'));
-  await page.getByRole('button', { name: 'Refresh data' }).click();
+  await more.click();
+  await page.getByRole('menuitem', { name: 'Refresh data' }).click();
   await reload;
+
+  // Sidebar collapses to icons; links keep their names.
+  const nav = page.getByRole('navigation', { name: 'Sections' });
+  await nav.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expect(nav.getByRole('link', { name: /^History/ })).toBeVisible();
+  await nav.getByRole('button', { name: 'Expand sidebar' }).click();
 
   // Theme toggle.
   const wasLight = await page.evaluate(() => document.documentElement.classList.contains('light'));
@@ -415,18 +442,23 @@ test('controls do what they say', async ({ page }) => {
 });
 
 for (const [name, scene] of Object.entries(SCENES)) {
-  test(`every control works: ${name}`, async ({ page }) => {
+  test(`every control works: ${name}`, async ({ page, theme }) => {
     test.setTimeout(300_000);
-    await crawl(page, scene);
+    await crawl(page, scene, name, theme);
   });
 }
 
-test('every control works: mobile tabs, More and Filters', async ({ page }) => {
+test('every control works: mobile tabs, More and Filters', async ({ page, theme }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 390, height: 780 });
-  await crawl(page, {
-    path: '/issues',
-    scope: 'nav, form[role=search]',
-    expects: [/^a\|Overview/, /^a\|Security/, /\|More/, /\|Filters/],
-  });
+  await crawl(
+    page,
+    {
+      path: '/issues',
+      scope: 'nav, form[role=search]',
+      expects: [/^a\|Overview/, /^a\|Security/, /\|More/, /\|Filters/],
+    },
+    'mobile',
+    theme,
+  );
 });

@@ -12,8 +12,7 @@ export default defineConfig({
   use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
   projects: [
     { name: 'dark', metadata: { theme: 'dark' } },
-    // Screenshots cover both themes inside screens.spec.ts; the controls crawl does not depend on
-    // the theme. Both run once.
-    { name: 'light', metadata: { theme: 'light' }, testIgnore: /(screens|controls)\.spec\.ts/ },
+    // Screenshots cover both themes inside screens.spec.ts, so they run once.
+    { name: 'light', metadata: { theme: 'light' }, testIgnore: /screens\.spec\.ts/ },
   ],
 });

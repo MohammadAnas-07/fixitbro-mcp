@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
  * This fails on any raw value that bypasses the tokens.
  */
 
-const SPACING_STEPS = new Set(['0', '1', '2', '3', '4', '6', '8', '20', '30']);
+// 8px grid (2 = 8px, 4 = 16px, ...) with one 4px half step (1) for tight inner gaps.
+const SPACING_STEPS = new Set(['0', '1', '2', '4', '6', '8', '20', '30']);
 const SPACING =
   /(?<![\w-])-?(?:p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|gap-x|gap-y|space-x|space-y)-([0-9.]+)(?![\w.])/g;
 
@@ -21,7 +22,10 @@ const RULES: readonly (readonly [string, RegExp])[] = [
     'non-token radius',
     /(?<![\w-])rounded(?:-[trblse]{1,2})?(?:-(?:none|xs|sm|md|lg|xl|[2-4]xl))?(?![\w-])/,
   ],
-  ['drop shadow', /(?<![\w-])(?:drop-)?shadow(?:-[a-z0-9]+)?(?![\w-])/],
+  // shadow-overlay (menus, dialogs, toasts) is the one shadow token.
+  ['drop shadow', /(?<![\w-])(?:drop-)?shadow(?!-overlay(?![\w-]))(?:-[a-z0-9]+)?(?![\w-])/],
+  // Four type sizes: xs, sm, lg, title. Others are reset in tokens.css and would render nothing.
+  ['off-scale type size', /(?<![\w-])text-(?:base|xl|[2-9]xl|score)(?![\w-])/],
   [
     'default Tailwind palette',
     /(?<![\w-])(?:bg|text|border|ring|outline|fill|stroke|divide|from|via|to|decoration|accent|caret)-(?:black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)(?![\w])/,
@@ -62,12 +66,15 @@ describe('style lint', () => {
     expect(violations('className="bg-black/50"')).toContain('default Tailwind palette');
     expect(violations('className="bg-linear-to-r"')).toContain('gradient');
     expect(violations('className="px-5 gap-1.5"')).toContain('off-scale spacing 5, 1.5');
+    expect(violations('className="gap-3"')).toContain('off-scale spacing 3');
+    expect(violations('className="text-base"')).toContain('off-scale type size');
+    expect(violations('className="text-xl"')).toContain('off-scale type size');
   });
 
   it('accepts token utilities', () => {
     expect(
       violations(
-        'className="rounded-pill rounded-card bg-panel text-muted border-line-control px-3 gap-2 p-4 font-display"',
+        'className="rounded-pill rounded-card bg-panel text-muted border-line-control px-4 gap-2 p-4 font-display text-xs text-sm text-lg text-title shadow-overlay"',
       ),
     ).toEqual([]);
   });

@@ -49,3 +49,17 @@ export function useCountdown(at: number | null): number {
   }, [at]);
   return left;
 }
+
+/** The current time, ticking every `everyMs` (for "3 min ago" labels). */
+export function useNow(everyMs: number): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => {
+      setNow(Date.now());
+    }, everyMs);
+    return () => {
+      clearInterval(t);
+    };
+  }, [everyMs]);
+  return now;
+}

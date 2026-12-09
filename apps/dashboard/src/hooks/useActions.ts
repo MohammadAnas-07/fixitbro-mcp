@@ -6,7 +6,7 @@ import { useApi } from './context';
 import { STATE_KEY } from './useDashboard';
 import { useCountdown } from './timing';
 
-/** Re-scan: one at a time, no double submit, 429 becomes a countdown. */
+/** Scan now: one at a time, no double submit, 429 becomes a countdown. */
 export function useScan() {
   const api = useApi();
   const client = useQueryClient();

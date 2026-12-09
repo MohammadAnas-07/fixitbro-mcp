@@ -64,9 +64,9 @@ export function Feed({
                     onClick={() => {
                       onToggle(issue.id);
                     }}
-                    className={`press flex w-full min-h-11 flex-col gap-2 rounded-card border px-4 py-3 text-left ${issue.id === selectedId ? 'border-accent bg-raised' : 'border-line bg-panel hover:bg-raised'}`}
+                    className={`press flex w-full min-h-11 flex-col gap-2 rounded-card border px-4 py-2 text-left ${issue.id === selectedId ? 'border-accent bg-raised' : 'border-line bg-panel hover:bg-raised'}`}
                   >
-                    <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
                       <SeverityBadge severity={issue.severity} />
                       <span className="font-mono text-xs text-muted">{TYPE_LABEL[issue.type]}</span>
                       {/* "Found" is every new row's state; only progress is worth a badge. */}
