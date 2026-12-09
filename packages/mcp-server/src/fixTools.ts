@@ -1,7 +1,7 @@
 import { FixItBroError, type FixAllReport, type Plan, type Session } from '@fixitbro/core';
 import { SeveritySchema, type Fix } from '@fixitbro/shared';
 import { z } from 'zod';
-import { compactDiff, line, moreHint, UNTRUSTED_LINE } from './compact.js';
+import { compactDiff, line, UNTRUSTED_LINE } from './compact.js';
 import type { ToolDef } from './tools.js';
 import { untrusted } from './untrusted.js';
 
@@ -134,7 +134,7 @@ function previewText(plan: Plan): string {
     ...(plan.needsRestart ? ['note: takes effect after a dev-server restart.'] : []),
     compactDiff(plan.diff),
     `Apply: apply_fix({issueId: "${plan.issueId}", planId: "${plan.planId}", confirm: true})`,
-    'Say (max 4 lines): file, what changes, risk. Ask before applying.',
+    `Say: One change in ${plural(plan.files.length, 'file')}, ${plan.risk} risk${isSafe(plan) ? '' : ', review it after'}. Apply it?`,
   ].join('\n');
 }
 
@@ -153,18 +153,32 @@ function fixOut(fix: Fix) {
   };
 }
 
-const SKIPPED_ROWS = 3;
+const REASON_GROUPS = 6;
+const IDS_PER_REASON = 3;
 const DONE: ReadonlySet<Fix['status']> = new Set(['fixed', 'verified']);
 
+/** Skipped issues grouped by reason: `- reason (N): id, id, id +K`. */
 function skippedLines(label: string, list: FixAllReport['manual']): string[] {
   if (list.length === 0) return [];
-  const shown = list.slice(0, SKIPPED_ROWS);
+  const groups = new Map<string, string[]>();
+  for (const s of list) {
+    const reason = line(s.reason, 140);
+    groups.set(reason, [...(groups.get(reason) ?? []), s.issue.id]);
+  }
+  const shown = [...groups].slice(0, REASON_GROUPS);
+  const rest = [...groups].slice(REASON_GROUPS).reduce((n, [, ids]) => n + ids.length, 0);
   return [
     `${label}: ${String(list.length)}`,
-    ...shown.map((s) => `${s.issue.id} | ${line(s.issue.title, 80)}`),
-    moreHint(list.length, shown.length).replace('call again with limit', 'use scan_* detail full'),
+    ...shown.map(([reason, ids]) => {
+      const more = ids.length > IDS_PER_REASON ? ` +${String(ids.length - IDS_PER_REASON)}` : '';
+      return `- ${reason} (${String(ids.length)}): ${ids.slice(0, IDS_PER_REASON).join(', ')}${more}`;
+    }),
+    rest > 0 ? `- ${String(rest)} more with other reasons; see the dashboard.` : '',
   ].filter((l) => l !== '');
 }
+
+const plural = (n: number, word: string) =>
+  `${String(n)} ${word}${n === 1 ? '' : word.endsWith('x') ? 'es' : 's'}`;
 
 function fixAllOut(session: Session, report: FixAllReport): string {
   const title = (id: string) => line(session.store.getIssue(id)?.title ?? id, 80);
@@ -177,6 +191,20 @@ function fixAllOut(session: Session, report: FixAllReport): string {
       (p) =>
         `${p.issueId} | ${p.files.join(', ')} | ${line(p.summary, 80)} | ${isSafe(p) ? 'yes' : 'no'}`,
     );
+    const safe = report.plans.filter(isSafe).length;
+    const others = report.manual.length + report.needsAi.length;
+    const say =
+      rows.length === 0
+        ? [
+            `Say: Nothing can be fixed automatically. ${plural(others, 'issue')} need a person or a code edit.`,
+          ]
+        : [
+            `Say: ${plural(rows.length, 'fix')} ready in ${plural(report.filesChanged.length, 'file')}; ${String(safe)} safe, ${String(rows.length - safe)} need a review after.`,
+            ...(others > 0
+              ? [`Say: ${plural(others, 'other issue')} need a person or a code edit.`]
+              : []),
+            'Say: Originals are backed up first. Apply them?',
+          ];
     return [
       UNTRUSTED_LINE,
       rows.length === 0
@@ -184,10 +212,8 @@ function fixAllOut(session: Session, report: FixAllReport): string {
         : `dry run: ${String(rows.length)} fixes, ${String(report.filesChanged.length)} files`,
       ...(rows.length === 0 ? [] : ['fix id | file | change | safe', ...rows]),
       ...skipped,
-      rows.length === 0
-        ? 'Say (max 3 lines): nothing auto-fixable; mention the lists above.'
-        : 'Next: fix_all({confirm: true}). Originals are backed up.',
-      ...(rows.length === 0 ? [] : ['Say (max 4 lines): count, files, safe or not, ask to apply.']),
+      ...(rows.length === 0 ? [] : ['Next: fix_all({confirm: true})']),
+      ...say,
     ].join('\n');
   }
   const rows = report.fixes.map((f) => {
@@ -198,12 +224,16 @@ function fixAllOut(session: Session, report: FixAllReport): string {
         : `${f.status === 'failed' ? 'failed' : 'skipped'}: ${line(f.reason ?? f.status, 100)}`;
     return `${f.id} | ${title(f.issue_id)} | ${state}`;
   });
+  const done = report.fixes.filter((f) => DONE.has(f.status)).length;
+  const back = report.fixes.filter((f) => f.status === 'rolled_back').length;
+  const failed = report.fixes.length - done - back;
   return [
     UNTRUSTED_LINE,
-    `run ${report.runId ?? '-'} | ${String(report.fixes.filter((f) => DONE.has(f.status)).length)}/${String(report.fixes.length)} done, ${String(report.filesChanged.length)} files`,
+    `run ${report.runId ?? '-'} | ${String(done)}/${String(report.fixes.length)} done, ${String(report.filesChanged.length)} files`,
     ...rows,
     ...skipped,
     `Undo: undo_fix({runId: "${report.runId ?? ''}"})`,
-    'Say (max 4 lines): done count, rolled back count, how to undo.',
+    `Say: Fixed ${String(done)} of ${String(report.fixes.length)} in ${plural(report.filesChanged.length, 'file')}.${back > 0 ? ` ${String(back)} rolled back.` : ''}${failed > 0 ? ` ${String(failed)} failed.` : ''}`,
+    'Say: Originals are backed up; I can undo the whole run.',
   ].join('\n');
 }

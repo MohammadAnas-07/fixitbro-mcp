@@ -75,9 +75,14 @@ describe('scanners against the broken fixture app', () => {
     const counts = /issues: (.*)$/m.exec(res.text)?.[1] ?? '';
     const sum = [...counts.matchAll(/\d+/g)].reduce((n, m) => n + Number(m[0]), 0);
     expect(sum).toBe(out.total);
+    // detail "full" with no limit: every finding (up to 50) with its category.
+    const full = parseScan((await h.call('run_full_scan', { detail: 'full' })).text);
+    expect(full.rows).toHaveLength(Math.min(out.total, 50));
+    expect(full.rows.map((i) => i.type)).toEqual(
+      expect.arrayContaining(['secret', 'exposure', 'header', 'seo', 'asset', 'dev_prod']),
+    );
     // Dependencies are opt-in: not part of the full scan.
-    const full = parseScan((await h.call('run_full_scan', { detail: 'full', limit: 50 })).text);
-    expect(full.rows.some((i) => i.title.startsWith('No lockfile'))).toBe(false);
+    expect(full.rows.map((i) => i.type)).not.toContain('dependency');
   }, 30_000);
 
   it('scan_security finds the leaked key, the stored token, /.env, the source map, CORS, cookie flags and dev leftovers', async () => {
@@ -85,7 +90,12 @@ describe('scanners against the broken fixture app', () => {
     const byTitle = new Map(found.map((i) => [i.title, i]));
 
     const leaked = byTitle.get('Stripe secret key exposed in JS bundle (/assets/bundle.js)');
-    expect(leaked).toMatchObject({ severity: 'critical', fixable: false });
+    expect(leaked).toMatchObject({
+      severity: 'critical',
+      type: 'secret',
+      fixKind: 'manual',
+      fixable: false,
+    });
     expect(leaked?.hint).toMatch(/rotate this key first/i);
 
     const stored = found.find((i) => i.title.includes('localStorage'));
@@ -108,6 +118,8 @@ describe('scanners against the broken fixture app', () => {
     expect(byTitle.get('No .gitignore: .env files can be committed')).toBeDefined();
 
     for (const i of found) {
+      expect(['autofix', 'assisted', 'manual']).toContain(i.fixKind);
+      expect(i.count).toBeGreaterThan(0);
       expect(i.hint.length).toBeGreaterThan(0);
       expect(i.risk.length).toBeGreaterThan(0);
     }

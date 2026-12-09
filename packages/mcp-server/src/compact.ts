@@ -18,7 +18,8 @@ const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
 /** One line of clean text, cut at `max` characters. Hidden characters are removed. */
 export function line(text: string, max = MSG_CHARS): string {
-  return cleanText(text.replace(/\s+/g, ' ').trim(), max);
+  // `|` separates cells: app text must not fake a column (a fake id or "fixable yes").
+  return cleanText(text.replace(/\s+/g, ' ').replace(/\|/g, '/').trim(), max);
 }
 
 /** Same scoring as the dashboard: 100 minus points per open issue. */

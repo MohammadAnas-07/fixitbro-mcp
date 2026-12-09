@@ -210,6 +210,9 @@ export interface Row {
   where: string;
   fixable: boolean;
   /** Only with detail: "full". */
+  type: string;
+  fixKind: string;
+  count: number;
   evidence: string;
   hint: string;
   risk: string;
@@ -229,6 +232,9 @@ export function parseScan(text: string): { total: number; score: number; rows: R
         title,
         where,
         fixable: fix === 'yes',
+        type: '',
+        fixKind: '',
+        count: 0,
         evidence: '',
         hint: '',
         risk: '',
@@ -236,6 +242,13 @@ export function parseScan(text: string): { total: number; score: number; rows: R
       continue;
     }
     const last = rows.at(-1);
+    const meta = /^ {2}type: (\S+) \| fix: (\S+) \| count: (\d+)$/.exec(raw);
+    if (last !== undefined && meta !== null) {
+      last.type = meta[1] ?? '';
+      last.fixKind = meta[2] ?? '';
+      last.count = Number(meta[3]);
+      continue;
+    }
     const m = /^ {2}(evidence|hint|risk): (.*)$/.exec(raw);
     if (last !== undefined && m !== null) {
       if (m[1] === 'evidence') last.evidence = m[2] ?? '';

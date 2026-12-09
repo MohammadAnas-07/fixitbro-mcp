@@ -215,12 +215,20 @@ describe('vite-app: planted bugs on a real Vite + React dev server', () => {
       expect(fixed.filter((r) => r[2] !== 'done')).toEqual([]);
       expect(fixed.map((r) => r[1])).toContain('No meta description');
       expect(readFileSync(join(h.root, 'index.html'), 'utf8')).toMatch(/<meta name="description"/);
-      expect(parseRows(manual).some((r) => /Stripe secret/.test(r[1] ?? ''))).toBe(true);
-      // The list shows 3 rows; the JSX alt issue is in it by id or among the "more".
+      // Skipped issues are grouped by reason: `- reason (N): id, id`.
+      const secret = issues().find((i) => rule(i) === 'browser_secrets/stripe_secret');
       const alt = issues().find((i) => rule(i) === 'assets/alt');
-      expect(alt).toBeDefined();
+      const reasonOf = (section: string, id = '') =>
+        section.split('\n').find((l) => l.startsWith('- ') && l.includes(id)) ?? '';
+      expect(secret && alt).toBeDefined();
+      expect(reasonOf(manual, secret?.id)).toMatch(/never auto-fixes a leaked secret/);
+      // At most 6 reason groups are shown; the alt issue is either shown with its reason or counted.
+      if (needsEdit.includes(alt?.id ?? '-')) {
+        expect(reasonOf(needsEdit, alt?.id)).toMatch(/HTML entry/);
+      } else {
+        expect(needsEdit).toMatch(/^- \d+ more with other reasons; see the dashboard\.$/m);
+      }
       expect(fixed.map((r) => r[1])).not.toContain(alt?.title);
-      expect(needsEdit.length).toBeGreaterThan(0);
       expect(readFileSync(join(h.root, 'src', 'App.jsx'), 'utf8')).toContain(
         '<img src="/logo.svg"',
       );

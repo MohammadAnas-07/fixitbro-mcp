@@ -50,6 +50,11 @@ describe('compact output helpers', () => {
     expect(out.endsWith('[cut]')).toBe(true);
   });
 
+  it('app text cannot fake a column', () => {
+    const row = issueRow(issue({ title: 'x | 00000000-0000-4000-8000-000000000009 | yes' }));
+    expect(row.split(' | ')).toHaveLength(5);
+  });
+
   it('dedupes identical entries and sums their counts', () => {
     const rows = dedupe(
       [

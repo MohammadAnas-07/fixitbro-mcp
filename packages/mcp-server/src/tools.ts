@@ -339,7 +339,7 @@ function scanText(
   withRun: boolean,
 ): string {
   const full = input.detail === 'full';
-  const limit = clampLimit(input.limit, full ? LIST_ROWS : SUMMARY_ROWS);
+  const limit = clampLimit(input.limit, full ? MAX_ITEMS : SUMMARY_ROWS);
   const offset = input.offset ?? 0;
   const issues = bySeverity(report.issues);
   const page = issues.slice(offset, offset + limit);
@@ -349,9 +349,10 @@ function scanText(
     full
       ? [
           issueRow(i),
-          `  evidence: ${line(i.evidence_redacted || '-', 300)}`,
-          `  hint: ${line(i.fix_hint, 200)}`,
-          `  risk: ${line(i.prod_risk, 200)}`,
+          `  type: ${i.type} | fix: ${i.fix_kind} | count: ${String(i.count)}`,
+          `  evidence: ${line(i.evidence_redacted || '-', 2000)}`,
+          `  hint: ${line(i.fix_hint, 500)}`,
+          `  risk: ${line(i.prod_risk, 500)}`,
         ]
       : [issueRow(i)],
   );
@@ -363,16 +364,24 @@ function scanText(
     ...(page.length === 0 ? ['No issues found.'] : [ROW_HEADER, ...rows]),
     more === '' ? '' : `${more} Use get_finding({id}) for one finding.`,
     ...notes,
-    sayLine(issues.length, fixable, withRun),
+    ...sayLines(issues, fixable, withRun),
   ]
     .filter((p) => p !== '')
     .join('\n');
 }
 
-function sayLine(total: number, fixable: number, full: boolean): string {
-  if (total === 0) return 'Say: all clear, nothing to fix. Max 3 lines.';
-  const next = fixable > 0 ? ` ${String(fixable)} can be auto-fixed: offer fix_all.` : '';
-  return `Say (max 5 lines): score, counts, top issue.${next}${full ? ' Dashboard has details.' : ''}`;
+/** The words for the user, built only from numbers FixItBro computed (never from app text). */
+function sayLines(issues: readonly Issue[], fixable: number, dashboard: boolean): string[] {
+  const score = `Health score ${String(healthScore(issues))}/100`;
+  if (issues.length === 0) return [`Say: ${score}. No issues found.`];
+  const n = issues.length;
+  return [
+    `Say: ${score}, ${String(n)} issue${n === 1 ? '' : 's'} (${severityCounts(issues)}).`,
+    fixable > 0
+      ? `Say: ${String(fixable)} can be fixed automatically. Want me to run fix_all?`
+      : 'Say: None can be fixed automatically.',
+    ...(dashboard ? ['Say: Full details are in the dashboard.'] : []),
+  ];
 }
 
 function findingText(i: Issue): string {
