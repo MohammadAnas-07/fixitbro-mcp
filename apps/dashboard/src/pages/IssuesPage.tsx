@@ -6,7 +6,13 @@ import { FiltersBar } from '../components/FiltersBar';
 import { StateBox } from '../components/States';
 import { useUi } from '../hooks/context';
 import { useLoadedDashboard } from '../hooks/useDashboard';
-import { applyFilters, hasFilters, type Section } from '../lib/filters';
+import {
+  applyFilters,
+  groupIssues,
+  hasFilters,
+  severityCounts,
+  type Section,
+} from '../lib/filters';
 import { latestFixes } from '../lib/fixes';
 import { timeAgo } from '../lib/format';
 
@@ -43,7 +49,7 @@ export function IssuesPage({
         title={state.scanning ? 'First scan running…' : 'Run your first scan'}
         action={
           <Button variant="primary" onClick={onRescan} disabled={scanDisabled}>
-            Start scan
+            Scan now
           </Button>
         }
       >
@@ -87,12 +93,12 @@ export function IssuesPage({
   } else {
     body = (
       <Feed
-        issues={visible}
+        groups={groupIssues(visible, filters.sort)}
         selectedId={ui.selectedId}
         fresh={state.live.fresh}
         fixes={latestFixes(state)}
-        onOpen={(id) => {
-          dispatch({ type: 'select', id });
+        onToggle={(id) => {
+          dispatch({ type: 'select', id: id === ui.selectedId ? null : id });
         }}
       />
     );
@@ -103,7 +109,7 @@ export function IssuesPage({
       className={`grid min-h-0 flex-1 ${selected ? 'md:grid-cols-feed-detail lg:grid-cols-feed-detail-wide' : ''}`}
     >
       <div className="min-w-0">
-        <FiltersBar />
+        <FiltersBar counts={severityCounts(state.issues, filters)} />
         <p className="sr-only" role="status">
           {visible.length} issues shown
         </p>
