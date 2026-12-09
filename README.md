@@ -14,7 +14,7 @@ FixItBro gives it that data. It also finds leaked keys and SEO problems, and it 
 
 ## What you get
 
-![FixItBro dashboard overview](docs/screens/redesign/overview-dark.png)
+![FixItBro dashboard overview](docs/screens/redesign/overview-1440-dark.jpg)
 
 - Console errors and uncaught exceptions, with file and line (`get_console_errors`).
 - Failed network calls with a likely cause (`get_network_errors`).
@@ -48,11 +48,11 @@ You need Node 22 or newer, an MCP client and your app's dev server.
 
 Say "open the fixitbro dashboard" or run `npx fixitbro dashboard`. It runs on 127.0.0.1 only.
 
-- Overview: health score, open issues by severity and the production risks.
+- Overview: health score in plain words, open issues by severity, "Fix these first" (top 5 by impact), live activity and recent fixes with Undo.
 - Issues: severity tabs with counts, search, category, status and file filters, and sort by severity, newest, most seen or file. Click an issue to open it, click again to close it.
 - Detail: evidence (redacted), why it matters, the suggested fix, and copy buttons for the issue id, the path and the fix command (`preview_fix {"issueId":"…"}`) to paste into your AI tool.
 - Fixes: Preview fix shows the diff and writes nothing; Apply fix writes it with a backup. Undo is in the toast, the More menu and History. Fix all asks first and lists the files.
-- Top bar: Re-scan, pause and resume live updates, refresh data, the command palette (Ctrl/Cmd+K) and the theme toggle. Press `?` for shortcuts.
+- Top bar: connection status, target URL, last scan time, Fix all and Scan now; pause/resume live updates, refresh data and shortcuts under More; the command palette (Ctrl/Cmd+K) and the theme toggle. Press `?` for shortcuts. Filters and theme are remembered.
 
 ## Use it with other tools
 
