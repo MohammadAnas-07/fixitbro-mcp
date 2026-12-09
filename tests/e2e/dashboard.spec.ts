@@ -55,13 +55,23 @@ test('opens with the token, strips it from the address bar, never shows it', asy
 test('runs a scan; issues stream in and are announced', async ({ page }) => {
   await open(page, '/issues');
   const rows = page.locator('[data-issue-row]');
+  // The seed holds console errors only: wait for them, so `before` is the loaded list, not 0.
+  await expect(rows.filter({ hasText: "reading 'name'" }).first()).toBeVisible();
   const before = await rows.count();
+  expect(before).toBeGreaterThan(0);
+  const missingTitle = rows.filter({ hasText: /Missing <title>/ });
+  await expect(missingTitle).toHaveCount(0);
   const rescan = page.getByRole('button', { name: /Scan now/ });
   await rescan.click();
   await expect(page.getByRole('progressbar', { name: 'Scan progress' })).toBeVisible();
-  await expect(rows).not.toHaveCount(before);
+  // The full scan adds findings the seed never had, such as the SEO check on <title>.
+  await expect(missingTitle.first()).toBeVisible({ timeout: 45_000 });
+  await expect.poll(() => rows.count()).toBeGreaterThan(before);
   await expect(page.getByTestId('announcer')).toContainText(/New .* issue/);
   await expect(page.getByRole('progressbar')).toHaveCount(0, { timeout: 45_000 });
+  await expect(page.getByTestId('scan-announcer')).toHaveText(
+    /^Scan finished: \d+ issues?, \d+ critical$/,
+  );
   // Cooldown: the second scan is refused with a countdown, not queued.
   await page.getByRole('button', { name: /Scan now/ }).click();
   await expect(page.getByText(/Wait \d+ s/).first()).toBeVisible();
@@ -158,7 +168,7 @@ test('search, no results and Clear all', async ({ page }) => {
   await open(page, '/issues');
   await page.getByLabel('Search').fill('zzzz-no-such-issue');
   await expect(page.getByRole('heading', { name: 'No issues match these filters' })).toBeVisible();
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('button', { name: 'Clear all filters' }).last().click();
   await expect(page.locator('[data-issue-row]').first()).toBeVisible();
   await expect(page.getByLabel('Search')).toHaveValue('');
 });
