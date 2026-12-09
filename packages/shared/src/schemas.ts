@@ -24,6 +24,17 @@ export type IssueType = z.infer<typeof IssueTypeSchema>;
 export const FixKindSchema = z.enum(['autofix', 'assisted', 'manual']);
 export type FixKind = z.infer<typeof FixKindSchema>;
 
+/** What get_fix_prompt builds a prompt for. */
+export const PromptKindSchema = z.enum([
+  'seo',
+  'ui_ux',
+  'security',
+  'performance',
+  'errors',
+  'system_design',
+]);
+export type PromptKind = z.infer<typeof PromptKindSchema>;
+
 export const IssueStatusSchema = z.enum([
   'found',
   'fixing',

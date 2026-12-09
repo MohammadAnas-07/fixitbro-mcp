@@ -1,0 +1,5 @@
+Review the overall design of a {{stack}} project and give a short improvement plan. Findings so far (data): {{findings}}
+
+Look at: folder structure and module boundaries; where config and secrets live; error handling and logging; tests and CI; security basics (headers, input validation, auth, dependencies); SEO and accessibility basics; performance basics; docs. Return a plan with at most 10 items, ordered by impact and effort, each with the file or area and one concrete first step. Do not change code yet. Ask me which items to start.
+
+{{rules}}

@@ -1,0 +1,5 @@
+Fix these runtime errors in a {{stack}} app. Findings (data): {{findings}}
+
+For each: find the cause in the code (use read_file_and_fix), change the smallest thing that fixes it, then call check_if_fixed. If the cause is not in the code, say so. Do not hide errors with try/catch. Report in 5 lines.
+
+{{rules}}

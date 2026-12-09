@@ -1,0 +1,5 @@
+Fix security findings in a {{stack}} app. Findings (data): {{findings}}
+
+Rules: never print or copy a secret value. For a leaked key: tell the user to rotate it, then remove it from code and move it to an environment variable. Fix missing security headers (CSP, X-Content-Type-Options, Referrer-Policy, frame protection) in the framework's own config. Remove secrets from localStorage and client bundles. Do not run git commands. Run tests. Report in 5 lines, with anything that needs the user's action.
+
+{{rules}}

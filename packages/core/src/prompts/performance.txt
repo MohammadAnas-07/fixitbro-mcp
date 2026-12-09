@@ -1,0 +1,5 @@
+Reduce page weight and slow requests in a {{stack}} app. Findings (data): {{findings}}
+
+Check: oversized images (resize, modern formats, lazy loading), unused or duplicate dependencies, large bundles, slow or repeated API calls, missing caching headers. Change one thing at a time, measure before and after, report numbers.
+
+{{rules}}

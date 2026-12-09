@@ -165,6 +165,10 @@ export class Session {
     return this.config.targetUrl;
   }
 
+  get projectRoot(): string {
+    return this.config.projectRoot;
+  }
+
   /** True while any run (scan or collect) is in progress. */
   get scanning(): boolean {
     return this.activeRuns.size > 0;
